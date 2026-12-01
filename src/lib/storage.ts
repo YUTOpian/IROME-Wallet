@@ -146,6 +146,7 @@ export class Storage {
       wallet.applyNetworkKeys(getNetwork());
       return wallet;
     });
+    wallets.fillAccountNamesAcrossChains();
     return wallets;
   }
 

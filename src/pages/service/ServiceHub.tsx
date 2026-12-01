@@ -42,21 +42,17 @@ export default function ServiceHub() {
   const daoTile = { icon: AccountBalanceOutlinedIcon, title: t('home.nav_dao'), desc: t('service.dao_desc'), to: '/dao' };
   // コンソール (コードを打ち込んで動かす)。Symbol / NEM どちらでも（中身はチェーンに合わせて切り替わる）。
   const consoleTile = { icon: TerminalOutlinedIcon, title: t('home.nav_console'), desc: t('service.console_desc'), to: '/console' };
-  const nemTiles = [
-    { icon: DnsOutlinedIcon, title: t('home.nav_supernode'), desc: t('service.supernode_desc'), to: '/supernode' },
-    apostilleTile,
-    signmsgTile,
-    nemonsterTile,
-    votingTile,
-    consoleTile,
-    // Symbol 事前オプトイン（NEM Wallet 2.5.0 当時の画面）の体験。実際の送信はしない。
-    { icon: SwapHorizOutlinedIcon, title: t('home.nav_optin'), desc: t('service.optin_desc'), to: '/optin' },
-    // Symbol 事後オプトイン（NEM Wallet 2.5.1 当時の画面）の体験。実際の送信はしない。パスワードは画面の中で聞く（事前オプトインも、確定のところで聞く）。
-    { icon: SwapHorizOutlinedIcon, title: t('home.nav_post_optin'), desc: t('service.post_optin_desc'), to: '/post-optin' },
-  ];
+  // 並び順は Symbol と NEM でそろえる：アポスティーユ → 署名付きメッセージ → NEMonster → 投票 → コンソール、そのあとにチェーンだけのもの（Symbol: DAO / NEM: SuperNode・オプトイン）。
+  const supernodeTile = { icon: DnsOutlinedIcon, title: t('home.nav_supernode'), desc: t('service.supernode_desc'), to: '/supernode' };
+  // Symbol 事前オプトイン（NEM Wallet 2.5.0 当時の画面）の体験。実際の送信はしない。
+  const optinTile = { icon: SwapHorizOutlinedIcon, title: t('home.nav_optin'), desc: t('service.optin_desc'), to: '/optin' };
+  // Symbol 事後オプトイン（NEM Wallet 2.5.1 当時の画面）の体験。実際の送信はしない。パスワードは画面の中で聞く（事前オプトインも、確定のところで聞く）。
+  const postOptinTile = { icon: SwapHorizOutlinedIcon, title: t('home.nav_post_optin'), desc: t('service.post_optin_desc'), to: '/post-optin' };
+  const nemTiles = [apostilleTile, signmsgTile, nemonsterTile, votingTile, consoleTile, supernodeTile, optinTile, postOptinTile];
+  const symbolTiles = [apostilleTile, signmsgTile, nemonsterTile, votingTile, consoleTile, daoTile];
   const tiles = keyless ? [apostilleTile]
-    : sss ? (chain === 'symbol' ? [apostilleTile, nemonsterTile, votingTile, daoTile, consoleTile] : [apostilleTile, consoleTile])
-    : chain === 'symbol' ? [apostilleTile, signmsgTile, nemonsterTile, votingTile, daoTile, consoleTile] : nemTiles;
+    : sss ? (chain === 'symbol' ? [apostilleTile, nemonsterTile, votingTile, consoleTile, daoTile] : [apostilleTile, consoleTile])
+    : chain === 'symbol' ? symbolTiles : nemTiles;
   return (
     <Box sx={{ minHeight: '100vh', pb: 4 }}>
       <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
