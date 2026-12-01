@@ -413,6 +413,17 @@ export class Wallets {
       .sort(compareAccounts);
   }
 
+  // すでに保存されているデータ向け：名前が空のアカウントに、同じプロファイル・同じインデックスの他チェーンの名前を写す
+  // （Symbol で付けた名前を、まだ名前のない NEM 側にも出す。Symbol を優先する）。
+  fillAccountNamesAcrossChains() {
+    for (const w of this.wallets) {
+      if (w.accountName || w.accountIndex === null) continue;
+      const mates = this.wallets.filter((o) => o !== w && o.profileKey === w.profileKey && o.accountIndex === w.accountIndex && o.accountName);
+      const mate = mates.find((o) => o.chain === 'symbol') ?? mates[0];
+      if (mate) w.accountName = mate.accountName;
+    }
+  }
+
   // 1つのアカウント（インデックス）だけの設定を書き換える：インデックス名・表示／非表示。
   updateAccount(id: string, patch: { accountName?: string; hidden?: boolean; isDefault?: true; nemRemotePublicKey?: string }) {
     const wallet = this.get(id);
@@ -431,6 +442,14 @@ export class Wallets {
     }
     if (patch.accountName !== undefined) {
       wallet.accountName = patch.accountName;
+      // 同じプロファイルの同じインデックスは、Symbol と NEM で同じ名前にする（片方で付けた名前がもう片方にも出る）。
+      if (wallet.accountIndex !== null) {
+        for (const w of this.wallets) {
+          if (w !== wallet && w.profileKey === wallet.profileKey && w.accountIndex === wallet.accountIndex) {
+            w.accountName = patch.accountName;
+          }
+        }
+      }
     }
     if (patch.hidden !== undefined && !(patch.hidden && wallet.isDefault)) {
       // 使っているアカウントを隠すときは、先に次のアカウントへ切り替える（切り替え先が無ければ隠さない）。
