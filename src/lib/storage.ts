@@ -144,9 +144,10 @@ export class Storage {
       }
       // 公式互換のテストネット鍵を使う設定なら、テストネットのときだけその鍵に差し替える。
       wallet.applyNetworkKeys(getNetwork());
+      // アカウント名は、メインネットとテストネットで別々（テストネットを選んでいるときは、テストネットの名前を出す）。
+      wallet.applyNetworkName(getNetwork());
       return wallet;
     });
-    wallets.fillAccountNamesAcrossChains();
     return wallets;
   }
 
