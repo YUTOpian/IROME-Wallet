@@ -343,7 +343,8 @@ export default function Home() {
             <Box>
               {walletName && (
                 <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, mb: 0.75 }}>
-                  {accountList.length > 1 ? (
+                  {/* アカウントが1つだけでも「名前 #0 ⌄」にする（開くと、そこから次のアカウントを足せる）。閲覧用・秘密鍵インポートの単独アカウントは今までどおり名前だけ。 */}
+                  {accountList.length > 1 || (accountList.length === 1 && !watchOnly && accountList[0].accountIndex !== null) ? (
                     <>
                       <ButtonBase
                         onClick={(e) => setAccountMenu(e.currentTarget)}
