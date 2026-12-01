@@ -1,3 +1,10 @@
+## 修正: 旧形式（CryptoJS）の暗号文の復号が、Node で動かすテストで失敗する（CI の Test が赤）
+- 症状: CI の Test で `legacy-migration-complete.test.ts` が失敗した（旧形式の鍵が、正しいパスワードでも開かない）。
+- 原因: `secretCrypto.ts` が `import * as CryptoJS from 'crypto-js'` としていた。Node ではこの形だと `AES` が取れず（`default` だけが入る）、旧形式の復号が例外になって `null` を返していた。ブラウザ向けのビルドでは動くので、画面では気づけなかった。
+- 対応: ほかのファイルと同じ既定のインポート（`import CryptoJS from 'crypto-js'`）にした。
+- 変更: `src/lib/secretCrypto.ts`。
+- 確認: `npm run check`（lint・全テスト・ビルド）が通った。
+
 ## 変更: アカウントの名前を、メインネットとテストネットで別々にした
 - 要望: アカウントの名前は、チェーン（Symbol / NEM）ごとに別々であるだけでなく、メインネットとテストネットでも別々にしてほしい（連動させない）。
 - 症状: 名前は1つのアカウントに1つだけ保存されていて、メインネットで付けた名前がテストネットでもそのまま出ていた。
