@@ -15,7 +15,8 @@
 //
 // v2 と旧形式は、WalletsHelper の移行（decryptKey / decryptMnemonic が成功したとき、または設定のパスワード変更）で
 // v3 になる。移行できないものは WalletsHelper.deleteLegacyProfiles で消せる。
-import * as CryptoJS from 'crypto-js';
+// 既定のインポート（`import * as` だと、Node で動かすテストでは AES が取れず、旧形式の復号が必ず失敗する）。
+import CryptoJS from 'crypto-js';
 import { scryptAsync } from '@noble/hashes/scrypt.js';
 
 export const V2_PREFIX = 'v2:';
