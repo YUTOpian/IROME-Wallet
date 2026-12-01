@@ -14,6 +14,8 @@ import TransactionUriCard from './TransactionUriCard';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import { useTrust } from '../../hooks/useAddressBook';
 import { displayName } from '../../lib/addressBook';
+import { recipientInputAllowed } from '../../lib/ledgerGuard';
+import { useLedgerProfile } from '../../hooks/useWatchOnly';
 import QrImageButton from '../../components/QrImageButton';
 import Scan from './Scan';
 import RecipientInfoCard from './RecipientInfoCard';
@@ -199,6 +201,8 @@ export default function SendForm() {
   const availableAtomic = selected?.amount ?? 0n;
   const xymAtomic = assets[0]?.amount ?? 0n;
 
+  // Ledger のプロファイル：複数モザイクの同時送金と、ネームスペース名・公開鍵での宛先は使えない（lib/ledgerGuard.ts）。
+  const ledger = useLedgerProfile();
   // Further mosaics sent together with the main one (Symbol and NEM). Each line has its own balance and divisibility.
   const extras = sendExtraMosaics;
   // A transfer loaded from a transaction URI that carried no mosaic (Symbol): no mosaic and no amount are asked for or added.
@@ -214,7 +218,7 @@ export default function SendForm() {
   const mainId = (selected?.id ?? (sendMosaicId || nativeAssetId())).toUpperCase();
   const usedIds = new Set([mainId, ...extras.map((l) => l.id.toUpperCase())]);
   const unusedHeld = assets.filter((o) => o.amount > 0n && !usedIds.has(o.id.toUpperCase()));
-  const canAddMosaic = !loadingAssets && unusedHeld.length > 0 && extras.length + 1 < MAX_MOSAICS_PER_SEND;
+  const canAddMosaic = !ledger && !loadingAssets && unusedHeld.length > 0 && extras.length + 1 < MAX_MOSAICS_PER_SEND;
   const addExtra = () => {
     const next = unusedHeld[0];
     if (next) setSendExtraMosaics([...extras, { id: isNem ? next.id : next.id.toUpperCase(), amount: '' }]);
@@ -229,7 +233,9 @@ export default function SendForm() {
   const typedAddress = normalizeChainAddress(address);
   const typedAddressValid = isValidChainAddress(typedAddress, activeNetworkByte());
   const recipientInput: RecipientInput = !isNem && !typedAddressValid ? classifyRecipientInput(address) : { kind: 'other' };
-  const lookupKey = recipientInput.kind === 'alias' ? `a:${recipientInput.name}` : recipientInput.kind === 'publicKey' ? `k:${recipientInput.publicKey}` : '';
+  // Ledger: the name / key is not looked up (the node's answer would decide where the money goes); only an address is taken.
+  const ledgerNoLookup = !recipientInputAllowed(ledger, recipientInput.kind === 'alias' || recipientInput.kind === 'publicKey' ? recipientInput.kind : 'other');
+  const lookupKey = ledgerNoLookup ? '' : recipientInput.kind === 'alias' ? `a:${recipientInput.name}` : recipientInput.kind === 'publicKey' ? `k:${recipientInput.publicKey}` : '';
   // 'loading' while looked up; the lookup it belongs to is kept so a stale answer is never used for other text.
   const [resolution, setResolution] = useState<{ key: string; result: RecipientResolution | 'loading' | 'failed' } | null>(null);
   const resolved = lookupKey !== '' && resolution?.key === lookupKey ? resolution.result : null;
@@ -241,7 +247,9 @@ export default function SendForm() {
   const { trust: recipientTrust, entry: recipientContact } = useTrust(addressValid ? normalizedAddress : '');
   const lookupPending = lookupKey !== '' && (resolved === null || resolved === 'loading');
   let addressError = '';
-  if (lookupKey !== '' && resolved !== null && resolved !== 'loading') {
+  if (ledgerNoLookup && address.trim().length > 0) {
+    addressError = t('ledger.guard_address_only');
+  } else if (lookupKey !== '' && resolved !== null && resolved !== 'loading') {
     // The alias / key was understood but could not be used.
     addressError = resolved === 'failed' ? t('send.alias_lookup_failed') : resolved.ok ? '' : t(`send.alias_${resolved.reason}`);
   } else if (lookupKey === '' && address.trim().length > 0 && !addressValid) {
@@ -372,7 +380,9 @@ export default function SendForm() {
   // While the recipient's public key is still being looked up, an encrypted send has to wait: going on
   // now would send the message in the clear.
   const waitingForKey = sendEncrypt && recipient === 'loading';
-  const canGo = addressValid && (noMosaics || amountAtomic !== null) && !overBalance && !loadingAssets && !messageTooLong && !waitingForKey && extrasOk;
+  // Ledger: a leftover draft with more than one mosaic cannot be sent (the screen of the device cannot show them all).
+  const ledgerMulti = ledger && !noMosaics && extras.length > 0;
+  const canGo = addressValid && (noMosaics || amountAtomic !== null) && !overBalance && !loadingAssets && !messageTooLong && !waitingForKey && extrasOk && !ledgerMulti;
 
   // Fee. Symbol: re-quoted (debounced) whenever the message changes; it depends only on the
   // transaction size. NEM: a fixed formula of the amount sent and the message length.
@@ -642,6 +652,9 @@ export default function SendForm() {
         ))}
         <Box sx={{ mt: 1.5 }}>
           <Button size="small" startIcon={<AddIcon />} disabled={!canAddMosaic} onClick={addExtra}>{t('send.add_mosaic')}</Button>
+          {ledger && (
+            <Typography sx={{ color: ledgerMulti ? 'error.main' : 'text.secondary', fontSize: 12 }}>{t(ledgerMulti ? 'ledger.guard_multi_blocked' : 'ledger.guard_single_mosaic')}</Typography>
+          )}
           {extras.length + 1 >= MAX_MOSAICS_PER_SEND && (
             <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>{t('send.mosaic_limit', { count: MAX_MOSAICS_PER_SEND })}</Typography>
           )}

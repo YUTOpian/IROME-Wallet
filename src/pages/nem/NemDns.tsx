@@ -5,7 +5,6 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import SearchIcon from '@mui/icons-material/Search';
 import UsbOutlinedIcon from '@mui/icons-material/UsbOutlined';
-import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import PasswordDialog from '../../components/PasswordDialog';
@@ -26,12 +25,13 @@ import type { NemDnsLookup } from '../../lib/nem/dnsApi';
 import { fetchNemMultisigInfo } from '../../lib/nem/multisigApi';
 import { prettyNemAddress } from '../../lib/nem/crypto';
 import { useAppStore } from '../../store/appStore';
-import DesktopPage, { EmptyPanel, FormStack, TwoColumns } from '../../components/DesktopPage';
+import { EmptyPanel, FormStack, TwoColumns } from '../../components/DesktopPage';
 import { Field, SectionCard, ValueBox } from '../multisig/parts';
 
 // NEM の 「DNS」(Domain Name System): ネームスペース（"kasane.nem"）に、ポインタアカウント経由で連絡先などを紐づける。
-// 検索（左）: 名前から登録内容を調べる（持ち主が署名した最新のものだけが表示される）。
-// 設定（右）: 自分（または自分が連署するマルチシグ）のネームスペースの登録内容を、書き込む・更新する。
+// 単独の画面ではなく、「ネームスペース」画面（pages/nem/NemNamespaceList.tsx）の「ネームスペース検索」「DNS設定」タブとして使う（/dns は /namespace/dns へ移した）。
+// 検索（SearchPanel）: 名前から登録内容を調べる（持ち主が署名した最新のものだけが表示される）。
+// 設定（ConfigurePanel）: 自分（または自分が連署するマルチシグ）のネームスペースの登録内容を、書き込む・更新する。
 // しくみは lib/nem/dns.ts。ブロックチェーンに記録されるので、だれでも読める。
 
 const nemTime = (nemSeconds: number) => new Date((nemSeconds + NEM_EPOCH_SECONDS) * 1000).toLocaleString();
@@ -50,7 +50,7 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
 const fieldLabelKey = (field: NemDnsField) => `nemdns.field_${field}`;
 
 // --- 検索 -------------------------------------------------------------------------------------------------------
-function SearchPanel({ initialName }: { initialName: string }) {
+export function SearchPanel({ initialName }: { initialName: string }) {
   const { t } = useTranslation();
   const network = useAppStore((s) => s.network);
   const [name, setName] = useState(initialName);
@@ -164,7 +164,7 @@ function SearchPanel({ initialName }: { initialName: string }) {
 // --- 設定 -------------------------------------------------------------------------------------------------------
 interface OwnerOption { key: string; address: string; multisigPublicKey?: string }
 
-function ConfigurePanel() {
+export function ConfigurePanel() {
   const { t } = useTranslation();
   const network = useAppStore((s) => s.network);
   const [wallet, setWallet] = useState<Wallet | null>(null);
@@ -316,7 +316,7 @@ function ConfigurePanel() {
 
   return (
     <>
-      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2, lineHeight: 1.8 }}>{t('nemdns.configure_about')}</Typography>
+      <Alert severity="info" sx={{ mb: 2 }}>{t('nemdns.configure_about')}</Alert>
       <Alert severity="warning" sx={{ mb: 2 }}>{t('nemdns.public_warning')}</Alert>
 
       <TwoColumns>
@@ -423,26 +423,5 @@ function ConfigurePanel() {
       <PasswordDialog open={showPassword} mode="check" popup onClose={() => setShowPassword(false)} onPass={(password) => { setShowPassword(false); void onPassed(password); }} />
       <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
     </>
-  );
-}
-
-export default function NemDns() {
-  const { t } = useTranslation();
-  const [params] = useSearchParams();
-  const initialName = params.get('name') ?? '';
-  return (
-    <DesktopPage title={t('nemdns.title')} about={t('nemdns.about')}>
-      {/* 左: 検索 / 右: 設定（タブでなく、ひとつの画面） */}
-      <TwoColumns columns>
-        <Box>
-          <Typography component="h2" sx={{ fontWeight: 'bold', fontSize: '1.15rem', color: 'primary.main', mb: 1 }}>{t('nemdns.tab_search')}</Typography>
-          <SearchPanel initialName={initialName} />
-        </Box>
-        <Box>
-          <Typography component="h2" sx={{ fontWeight: 'bold', fontSize: '1.15rem', color: 'primary.main', mb: 1 }}>{t('nemdns.tab_configure')}</Typography>
-          <ConfigurePanel />
-        </Box>
-      </TwoColumns>
-    </DesktopPage>
   );
 }

@@ -1,3 +1,68 @@
+## 変更: メタデータの設定フォームを、同じ幅で縦に並べた
+- 要望: フォームのサイズを、スクリーンショットの大きさ（行の半分の幅）に統一する。「対象アカウントのアドレス」は横ではなく下に置く。「付ける対象」を指定したら、その入力を下に出す。「付ける相手」が自分のときも、この大きさにする。
+- 対応: 「付ける相手」「対象アカウントのアドレス」「付ける対象」「対象の選択（モザイク／ネームスペース）」を、すべて同じ幅（広い画面では行の半分、狭い画面では全幅）の縦並びにした。以前は2列に並べていたので、自分のときは全幅、他のアカウントのときは半幅と、幅がばらついていた。付ける対象が「アカウント」のときは、そのアドレス（自分のとき=自分のアドレス、他のアカウントのとき=入力したアカウントのアドレス）を下に出す。
+- 変更: `src/pages/metadata/MetadataPage.tsx`（共通の幅 `FIELD_COL`）。
+- 確認: 構文の検査のみ。`tsc -b`・ビルド・ブラウザでの見た目は**未確認**（この環境に `node_modules` が無いため）。
+
+## 整理: 重複していた ID 生成と並べ替えを、`lib/random.ts` にまとめた
+- 要望: 重複しているコードをすっきりさせてほしい。
+- 対応: 同じ中身が複数の場所に書かれていた 2 種類の処理を、共通の部品にした。動きと ID の形は変えていない。
+  - 画面の中だけで使う目印（`${時刻}${乱数}`）: `aggregateUri.ts` の `newUid`、`AggregateCsvImport.tsx` と `AggregateItemForm.tsx` の `uid`、`customLinks.ts` の `newLinkId` → `newLocalId()`。
+  - 保存する項目の目印（`randomUUID`、無ければ時刻 + 乱数）: `addressBook.ts` の `newId`、`customTheme.ts` の `newThemeId` → `newUuid(prefix)`（接頭辞 `c` / `t` も今までどおり）。
+  - 配列の並べ替え（Fisher-Yates）: `MnemonicQuiz.tsx`、`nem/api.ts`、`nem/live.ts`（元は配列を直接入れ替えていた）→ `shuffled()`。
+- 残したもの: `Wallet.createId()`（保存済みのウォレット ID の形式なので変えない）。`newLinkId` / `newId` / `newThemeId` の名前は、呼び出し側を変えないよう残した。
+- 変更: `src/lib/random.ts`（新規）・上記 8 ファイル・`dev-tests/random-helpers.test.ts`（新規）。
+- 確認: 新しいテストを含め、依存パッケージなしで動く 33 本は通った（失敗 0）。`tsc -b`・`vite build`・`oxlint` と、残り 93 本は**未実行**（この環境に `node_modules` が無いため）。手元で `npm run check` を実行してほしい。
+
+## 修正: 旧形式の暗号文の移行で、テストネット鍵とハーベスト鍵が旧形式のまま残る不具合（点検）
+- 要望: アプリ全体のリファクタリングと、安全性・機能の不具合の点検。
+- 症状: 旧形式（CryptoJS / v2）の暗号文が残るアカウントを、鍵を開いたときの自動移行（`migrateLegacyEncryptionIfNeeded`）で v3 にするとき、秘密鍵・預かっている元の鍵・ニーモニックだけが保存され、テストネット鍵（`encryptedTestnetSecret`）とハーベスト鍵（`encryptedHarvestKeys`）は旧形式のまま残った。そのため「旧形式が残っている」判定が消えず、鍵を開くたびに移行（scrypt）が走り、旧形式の検証器（bcrypt ハッシュ）も捨てられなかった。
+- 対応: 移行で作り直した値を、保存側にもすべて写すようにした。移行の最中に画面で保存し直された値を古い値で上書きしないよう、テストネット鍵とハーベスト鍵は、保存側がまだ旧形式のときだけ写す。
+- あわせて: `secretCrypto.ts` の冒頭コメントが「PIN」「PBKDF2」「from now on」と古い説明のまま食い違っていたので、現在の形式（v3 / v2 / 旧形式）の説明に書き直した（コードは変えていない）。
+- 変更: `src/lib/storage.ts`・`src/lib/secretCrypto.ts`（コメントのみ）・`dev-tests/legacy-migration-complete.test.ts`（新規）。
+- 点検して問題が見つからなかった範囲: CSP（ビルド時にハッシュ方式へ差し替え、unsafe-eval なし、worker-src は blob: のみ）、`eval` / `new Function` / `innerHTML` / `dangerouslySetInnerHTML` の不使用、`window.open` / `target=_blank` の noopener、外部 URL の http(s) 検査、秘密のクリップボード自動消去、暗号（scrypt + AES-GCM、保存値が持つコストの上限検査）、パスワード確認（旧形式のときは bcrypt で確かめる）、コンソールの Worker（秘密鍵を渡さない・署名は都度確認・内部ネットワークへの通信を制限）、CI / リリースの権限（contents: read、ジョブごとに最小権限）。
+- 確認: この環境には `node_modules` が無く通信もできないため、`tsc -b`・`vite build`・`oxlint` は**未実行**。依存パッケージなしで動く 32 本のテストは通った（失敗 0）。残りの 92 本と新しいテストは**未実行**。手元で `npm ci` のあと `npm run check` を実行してほしい。
+
+## 変更: ホームのアカウント選択の行を、アイコン・名前・アドレスのチップ・残高・「⋮」の並びにした
+- 要望: アカウント選択のレイアウトを、参考画像（左にアイコン、名前の下にアドレスのチップ、右に残高と「⋮」）のようにしてほしい。
+- 対応: 各行を、左にインデックスのアイコン（`#0` など）、名前、その下にコピー付きのアドレスのチップ、右に残高と「⋮」にした。「⋮」からは「アカウントの詳細を開く」（そのアカウントに切り替えてアカウント画面へ）が選べる。
+- 変更: `src/pages/top/Home.tsx`・`i18n`（`account.row_menu`・`account.row_open_detail`、4言語）。
+- 確認: `tsc --noEmit` は通った。ブラウザでの見た目は**未確認**。
+
+## 変更: ホームの「アカウントの追加」を、アカウント画面へ移動せず、一覧の下に次のインデックスを足す動きにした
+- 要望: 名前の「∨」で開くマイアカウントの一覧で「アカウントの追加」を押したとき、アドレス（アカウント）画面へ移動するのではなく、次のインデックス番号のアカウントを一覧の下に追加してほしい。
+- 対応: ボタンを押すと、一覧を開いたまま、次のインデックスのアカウントを下に1つ足す（追加した行が見えるよう一番下へスクロールし、「インデックス N を追加しました」と出す）。作成時に導出済みの分（非表示のもの）が残っていればいちばん若いインデックスを表示し、使い切っていればウォレットのパスワードを確認して、次のインデックスをリカバリーフレーズから導出する（アカウント画面の「アカウントの追加」と同じ処理）。リカバリーフレーズを持たないプロファイル（秘密鍵・Ledger）では、アカウント画面と同じ案内を出す。閲覧用プロファイルだけは、これまでどおりアカウント画面へ移動する。
+- 変更: `src/pages/top/Home.tsx`。
+- 確認: `tsc --noEmit` は通った。ブラウザでの見た目・動作は**未確認**。
+
+## 廃止: ノード構築（サービス > ノード）を、ウォレットから外した
+- 要望: ノード機能を廃止してほしい。
+- 対応: サービス > 「ノード」(`/node`) の画面と、同じ PC で動かすノード構築エージェント（`npm run node-agent` / `node-agent-service`）を、まるごと削除した。サービスのタイル、ルート、「ハーベスト > キーリンク」「投票鍵」にあった「ノード画面から受け取った公開鍵を入れる」連携（`nodeKeysStore`）、翻訳（`service.node_*` ほか 5 言語）、`docs/NODE.md`、README・`.env.example`・`docs/FEATURES.md` の説明、ノード構築のテスト 20 本（`node-*.test.ts` と `term-emu.test.ts`）も合わせて削除した。`package.json` からは `node-agent`・`node-agent-service` のスクリプトを外した。
+- 残したもの: 接続先ノードの選択・自動切替（設定 > ノード、`SymbolNodeDialog`・`NodeSwitchNotice`・`lib/nodePolicy.ts`）、ハーベストのノード指定、NEM のスーパーノード（`/supernode`）、コンソールの `NODE`。いずれもノード構築とは別の機能。以前の変更履歴（このファイルの下のほう）は、当時の記録としてそのまま残してある。
+- 削除: `src/pages/node/`・`src/lib/node/`・`src/server/node-agent/`・`src/store/nodeKeysStore.ts`・`src/store/nodeSettingsStore.ts`。変更: `router.tsx`・`pages/service/ServiceHub.tsx`・`pages/harvest/HarvestSettings.tsx`・`KeyLinkPanel.tsx`・`VotingKeyPanel.tsx`・`i18n`（5 ファイル）・`dev-tests/legacy-env.test.ts`（例に使っていた旧名を `DAO_BOT_PORT` に変更）。
+- 確認: 削除した部品への参照が残っていないことを検索で確認した。この環境には `node_modules` が無く通信もできないため、`tsc -b`・`vite build`・`npm test` は**未実行**。手元で `npm ci` のあと `npm run check` を実行してほしい。ブラウザでの見た目も**未確認**。
+
+## 追加: Ledger のプロファイルの送金ガード（初めての宛先・複数モザイク・名前宛て・ノード・署名直前の表示）
+- 要望: Ledger のプロファイルは資産としてのセキュリティを高めたいので、制限したほうがいい機能を制限する。
+- 対応（Symbol・NEM とも。Ledger 以外のプロファイルは変わらない）:
+  1. 初めての宛先（マイ連絡先にも自分のアカウントにも無い）: 確認画面で警告とアドレス全文を出し、チェックを入れるまで署名できない。設定「Ledgerの送金先を連絡先に限る」（既定オフ）をオンにすると、連絡先と自分のアカウント以外には送れない。
+  2. 複数モザイクの同時送金: Ledger では送れない（フォームで追加できない。確認画面・署名ボタンでも止める）。
+  3. ネームスペース名・公開鍵での宛先: Ledger では使えない（アドレスの直接入力だけ）。
+  5. 自分で選んだノード: 確認画面で警告し、チェックを求める。ノード管理（Symbol）にも注意を出す。
+  6. 署名の直前: Ledger の画面と見比べる案内と、宛先の先頭6文字・末尾6文字を、確認画面に出す。
+- 手数料の速度の上限は、今回はしていない。
+- 変更: `src/lib/ledgerGuard.ts`（新規）・`dev-tests/ledger-guard.test.ts`（新規）・`pages/send/SendConfirmation.tsx`・`pages/top/SendForm.tsx`・`pages/settings/SettingsTop.tsx`・`components/SymbolNodeDialog.tsx`・`store/appStore.ts`・`i18n`（`ledger.guard_*`、5言語）・`docs/FEATURES.md`。
+- 確認: 型チェック・ビルド・`npm test`（144本、うち新規1本）は通った。ブラウザでの見た目・実機の Ledger での動作は**未確認**。
+
+## 変更: サービスの「DNS」を、ネームスペース画面の2つのタブに統合
+- 要望: サービスのDNS機能を、ネームスペース画面と統合する。「サブネームスペース作成」の右に「ネームスペース検索」、その右に「DNS設定」。「ネームスペース検索」はDNS画面の検索、「DNS設定」はDNS画面の設定。
+- 対応: ネームスペース画面（Symbol・NEM とも）のタブを「保有ネームスペース／ネームスペース作成／サブネームスペース作成／ネームスペース検索／DNS設定」にした。DNS画面にあった検索（`SearchPanel`）と設定（`ConfigurePanel`）を、そのままタブの中身にした（動き・文言は同じ。検索タブの上には検索の説明、設定タブの上には設定の説明を、どちらも青い枠で出す。文言は既存の `search_about` / `configure_about`）。単独のDNS画面（`SymbolDns` / `NemDns` のページ）は無くし、パネルだけ残した。
+- サービス: 「サービス」のタイルから「DNS」を外した。メニュー「サービス」の強調の対象からも `/dns` を外した（ネームスペースの強調になる）。
+- アドレス: 新しいアドレスは `/namespace/dns`（「ネームスペース検索」タブが開く。`?name=` で検索する名前を渡せる）。古い `/dns`（`?name=` つきも）は、そこへ転送する。
+- 表示の条件: 「DNS設定」は署名が要るので、閲覧用・Ledger のプロファイルには出さない（これまでの `/dns` と同じ）。「ネームスペース検索」は読むだけなので、閲覧用・Ledger でも使える（これまでは使えなかった）。mijin v2（Symbol）では、これまでどおり DNS を使えず、DNS のタブは出ない。
+- 変更: `pages/namespace/NamespaceList.tsx`・`pages/nem/NemNamespaceList.tsx`・`pages/dns/SymbolDns.tsx`・`pages/nem/NemDns.tsx`・`pages/service/ServiceHub.tsx`・`components/NavigationDrawer.tsx`・`router.tsx`・`i18n`（`namespace.tab_dns_search` / `namespace.tab_dns_config`、5言語）・`docs/FEATURES.md`。`home.nav_dns` と `service.dns_desc` は使わなくなったが、残してある。
+- 確認: 型チェック・ビルド・`npm test`（143本）は通った。ブラウザでの見た目・動作は**未確認**。
+
 ## 修正: アプリを開いたとき、いきなりパスワード画面が出る
 - 症状: 起動時の画面がスタート画面・プロファイル選択画面でも、アプリを開くとすぐ全画面のパスワード入力が出た。
 - 対応: パスワードを求めるのは、起動時の画面が「ホーム画面」のときだけにした。そのときは、開いたプロファイルのホーム画面の上にポップアップで求める。ポップアップの外を押す・戻る・「パスワードを忘れた／プロファイル選択へ」・入力ミスの上限のときは、プロファイル選択画面へ移る。起動時の画面がスタート画面・プロファイル選択画面のときは、起動時には求めず、プロファイルを選んだときに求める（前回の変更のとおり）。スタート画面とプロファイル選択画面では、ゲートは何も求めない。

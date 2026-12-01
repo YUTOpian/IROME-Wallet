@@ -1,6 +1,7 @@
 // Links the person adds to the link collection themselves (new tools and sites keep appearing).
 // Each link is placed on NEM only, Symbol only, or both; stored only in this browser (store/customLinksStore.ts).
 import type { ChainKey } from './chain';
+import { newLocalId } from './random';
 
 /** Where a link is shown: one chain, or both. */
 export type LinkScope = ChainKey | 'both';
@@ -55,5 +56,5 @@ export function defaultLinkTitle(url: string): string {
 }
 
 export function newLinkId(): string {
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  return newLocalId();
 }

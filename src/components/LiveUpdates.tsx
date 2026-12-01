@@ -36,6 +36,7 @@ export default function LiveUpdates() {
   const sound = useAppStore((s) => s.liveSoundByChain[s.chain]);
   const soundTheme = useAppStore((s) => s.liveSoundThemeByChain[s.chain]);
   const bumpLiveTick = useAppStore((s) => s.bumpLiveTick);
+  const accountRev = useAppStore((s) => s.accountRev);
 
   // The account being followed, with the chain / network it was looked up for: right after a switch the chain is
   // already the new one while this still holds the previous account (a Symbol address would be sent to a NEM node).
@@ -60,7 +61,7 @@ export default function LiveUpdates() {
       if (!cancelled) setTarget({ address: wallet?.address ?? '', chain, network });
     })();
     return () => { cancelled = true; };
-  }, [chain, network, pathname]);
+  }, [chain, network, pathname, accountRev]);
 
   useEffect(() => {
     if (!address || !targetReady) return undefined;

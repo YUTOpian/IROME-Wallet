@@ -4,6 +4,7 @@ import { FlatSectionsContext } from '../pages/multisig/parts';
 
 // 白いカードの枠（ホームの「送る」などと同じ白地）。IROME模様の上に直接フォームを置くと模様と文字が
 // 重なって読みにくいので、モザイク・ネームスペース・メタデータ・アグリゲートの画面は、この中に入れる。
+// タブの高さは、アイコン付き（モザイク・ネームスペースの「作成」）に合わせて全画面でそろえる（アイコン無しのタブだけの画面が低くならないように）。
 // ピル型のタブはホーム画面だけのもの。ここでは今までの下線のタブを使い、タブが1つだけの画面では出さない。
 
 export interface TabCardTab<T extends string> {
@@ -34,7 +35,7 @@ export default function TabCard<T extends string>({ tabs, value, onChange, child
             sx={{ borderBottom: 1, borderColor: 'divider', px: { xs: 1, md: 3 } }}
           >
             {visible.map((tab) => (
-              <Tab key={tab.value} value={tab.value} label={tab.label} icon={tab.icon} iconPosition="start" />
+              <Tab key={tab.value} value={tab.value} label={tab.label} icon={tab.icon} iconPosition="start" sx={{ minHeight: 72, py: '9px' }} />
             ))}
           </Tabs>
         )}

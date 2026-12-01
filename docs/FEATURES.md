@@ -23,7 +23,6 @@
 
 - 手数料の5段階と既定値(Symbol)
 - Symbolのノード管理
-- ノード構築（symbol-bootstrap・Shoestring・Nodewatch をコマンドで動かす）— Symbol。ノード鍵・ハーベスト鍵・投票鍵の公開鍵を、ウォレットの「ハーベスト > キーリンク」へ渡して連携
 - モザイク供給量の変更（単独の画面）
 - エイリアスのリンク / 解除（アドレス・モザイク）
 - 他アカウント宛てのメタデータ（連署が必要な付与）— Symbol
@@ -577,6 +576,19 @@ Ledger アプリ自体が対応しない種類は、その画面で理由を案�
 
 # Symbol
 
+## Ledger の送金ガード（資産を守るための追加の制限）
+
+Ledger のプロファイルの送金に、次の制限・確認を足した。判定は `src/lib/ledgerGuard.ts`（画面に依存しない。テストは `dev-tests/ledger-guard.test.ts`）。Ledger 以外のプロファイルは、何も変わらない。Symbol・NEM とも。
+
+1. **初めての宛先**: 送金の確認画面で、宛先がマイ連絡先にも自分のアカウントにも無いとき、警告（アドレス全文を大きく表示）を出し、「上の内容を確認しました」にチェックを入れるまで署名できない。設定「Ledgerの送金先を連絡先に限る」（`ledgerStrictRecipients`、既定オフ）をオンにすると、連絡先（ホワイトリスト）と自分のアカウント以外には送れない（「マイ連絡先を開く」を出す）。署名ボタンを押した瞬間にも、最新の連絡先で調べ直す。
+2. **複数モザイクの同時送金**: Ledger では送れない（デバイスの画面で全部を確かめきれないため）。送金フォームでは「モザイクを追加」を使えず、下書きに残っていても進めない。確認画面と、署名ボタンを押した瞬間にも止める。
+3. **ネームスペース名・公開鍵での宛先**: Ledger では、宛先の欄に使えない（アドレスの直接入力だけ）。名前の解決をノードに頼らず、デバイスで見るアドレスと同じものを使うため。
+4. （手数料の速度の上限は、今回は入れていない）
+5. **自分で選んだノード**: ノードを自動選択でなく自分で選んでいるとき、確認画面で警告し、上の「確認しました」のチェックを求める。ノード管理の画面にも、Ledger のプロファイル向けの注意を出す（Symbol）。
+6. **署名の直前**: 確認画面に、「Ledgerの画面の宛先と金額がこの画面と同じときだけ承認」と、宛先の先頭6文字・末尾6文字を出す。
+
+**ファイル**: `src/lib/ledgerGuard.ts`／`src/pages/send/SendConfirmation.tsx`／`src/pages/top/SendForm.tsx`／`src/pages/settings/SettingsTop.tsx`／`src/components/SymbolNodeDialog.tsx`／`src/store/appStore.ts`／i18n 5言語（`ledger.guard_*`）
+
 ## 手数料の5段階と既定値(Symbol)
 
 ### 5段階の手数料速度
@@ -633,23 +645,6 @@ Ledger アプリ自体が対応しない種類は、その画面で理由を案�
 - `src/store/appStore.ts`: `symbolNodeLists`、`autoSwitchNode`(端末に保存)。以前に選んだノードは一覧にも表示されます。
 - `src/components/SymbolNodeDialog.tsx`、`NodeSwitchNotice.tsx`
 - テスト: `npx tsx dev-tests/symbol-node-switch.test.ts`(12項目)
-
----
-
-## ノード構築（symbol-bootstrap・Shoestring・Nodewatch）— Symbol
-
-サービス > 「ノード」(`/node`)。Symbol のみ（NEM・mijin では出ない）。閲覧用・SSS のプロファイルでも開ける（ウォレットの鍵は使わないため）。Ledger は、サービスに出せるものが無いので出ない。
-
-- ブラウザのウォレットはシェルも Docker も触れないので、**同じ PC で別に起動する小さなエージェント**（`npm run node-agent`）が、許可されたコマンドだけを実行して出力を返す。接続先とトークンは、エージェントの起動時に表示される。
-- ウォレットの秘密鍵・ニーモニックは、画面にもエージェントにも渡らない。エージェントは 127.0.0.1 だけで待ち受け、トークン・Origin・Host を検査し、root では起動しない。
-- 常駐: `npm run node-agent-service -- install` で、systemd のユーザーサービス（Linux）・LaunchAgent（macOS）・タスク スケジューラ（Windows）に登録できる（ログインで自動起動・落ちたら再起動）。トークンは、設定フォルダの自分だけが読めるファイルに 1 回作り、ログには出さない。待ち受けは 127.0.0.1 のまま。
-- 画面: 接続 / Shoestring でノードを建てる手順（公式の順に、説明とコマンドのひな型。overrides.ini のひな形・config.ini を開くボタン）/ ノードの状態ウォッチ（REST の health・高さ・止まり・他ノードとの差・接続数を見て、正常 / 注意 / 異常。エージェント不要。繋がっていれば Docker のコンテナも。見ているノードをウォレットの接続先に登録もできる）/ この PC の環境（Docker・Node.js・Python・各ツールの有無と、導入・削除。Node.js・Python は tools/ に専用を足せる。Docker は、Linux の Ubuntu・Debian 系は sudo を 1 回使う手順、Mac は sudo を使わず Docker Desktop を署名の確認つきで置いて起動する手順、Windows は Docker Desktop を署名（Authenticode）の確認つきで取得し、Windows の確認画面（UAC）をご自身が押して入れる手順（いずれも確認つき。エージェントは昇格しない）で入れられる）/ コマンドのひな型 / ターミナル / 設定ファイル（`.ini` `.yml` `.json` など）の編集。
-- ビルド成果物（`dist/index.html`）には、エージェントのコードは入らない（`src/server/` はビルドにも型チェックにも含まれない）。
-
-詳しい使い方・許可するコマンド・安全のための決まり・環境変数は [NODE.md](NODE.md)。
-
-実装: `lib/node/nodeCommands.ts`（許可の決まり。画面とエージェントで同じ判定）、`lib/node/shoestringGuide.ts`・`pages/node/ShoestringGuide.tsx`（Shoestring の手順）、`lib/node/nodeWatch.ts`・`pages/node/NodeWatchCard.tsx`（状態ウォッチ）、`lib/node/agentClient.ts`、`pages/node/NodePage.tsx`、`server/node-agent/agent.ts`・`run.ts`・`service.ts`・`service-run.ts`。
-テスト: `dev-tests/node-commands.test.ts`（149 項目）・`node-agent.test.ts`（96 項目）・`node-policy.test.ts`。
 
 ---
 
@@ -1558,7 +1553,7 @@ Symbol の「ネームスペースの更新」タブと同じ並びの画面（v
 
 ## NEM DNS（Domain Name System）
 
-NEM Wallet（NanoWallet）の「DNS」（設定 `domainNameSystem` / 検索 `dnsSearch`）と**同じしくみ・互換**の機能です。**サービス > DNS**（`/dns`）。ネームスペースに、サイトのアドレスや連絡先を紐づけます。Symbol 版は下の「Symbol DNS」。
+NEM Wallet（NanoWallet）の「DNS」（設定 `domainNameSystem` / 検索 `dnsSearch`）と**同じしくみ・互換**の機能です。**ネームスペース > 「ネームスペース検索」「DNS設定」タブ**（`/namespace/dns`。旧「サービス > DNS」は、ここへ移した。`/dns` は `/namespace/dns` へ転送）。ネームスペースに、サイトのアドレスや連絡先を紐づけます。Symbol 版は下の「Symbol DNS」。
 
 **しくみ（NanoWallet と同じ）**
 - ネームスペース名（例 `kasane`。画面では `kasane.nem`）ごとに「ポインタアカウント」が決まる。秘密鍵 = Keccak-256( SHA-256( 名前のUTF-8 ) )（NanoWallet の `derivePassSha(SHA256(名前), 1)`）。鍵は名前から**だれでも計算できる**ので、ポインタアカウントには資産を送らない（画面でも注意する）。
@@ -1581,7 +1576,7 @@ NEM Wallet（NanoWallet）の「DNS」（設定 `domainNameSystem` / 検索 `dns
 - NanoWallet は DNS 以外の自分のメッセージ（JSON でないもの）を読むと止まるが、IROME は読み飛ばす。
 - メッセージの16進は UTF-8 として戻す（NanoWallet は1バイトずつ文字にするので日本語が化ける）。
 
-**ファイル**: `src/lib/nem/dns.ts`（名前・ポインタ鍵・メッセージ・履歴からの検索。SDK なし）／`src/lib/nem/dnsApi.ts`（ノードへの問い合わせ・登録）／`src/pages/nem/NemDns.tsx`／`router.tsx`・`ServiceHub.tsx`・`NavigationDrawer.tsx`・i18n 5言語（`nemdns.*`）
+**ファイル**: `src/lib/nem/dns.ts`（名前・ポインタ鍵・メッセージ・履歴からの検索。SDK なし）／`src/lib/nem/dnsApi.ts`（ノードへの問い合わせ・登録）／`src/pages/nem/NemDns.tsx`（検索・設定のパネル。`NemNamespaceList.tsx` のタブで使う）／`router.tsx`・`ServiceHub.tsx`・`NavigationDrawer.tsx`・i18n 5言語（`nemdns.*`）
 
 **テスト**
 - `npx tsx dev-tests/nem-dns.test.ts` … SDK なし。ポインタの秘密鍵が NanoWallet（nem-sdk 本体を実際に動かして計算）と一致すること、名前の正規化、メッセージ、サイトのアドレス、偽の登録の無視、マルチシグ
@@ -1589,7 +1584,7 @@ NEM Wallet（NanoWallet）の「DNS」（設定 `domainNameSystem` / 検索 `dns
 
 ## Symbol DNS（v229）
 
-NEM の DNS（上）と**同じしくみ**を、Symbol のネームスペースに当てはめた機能です。**サービス > DNS**（`/dns`。Symbol でも同じ入り口。mijin v2 では「サービス」自体が出ません）。画面は検索タブと設定タブの2つで、NEM と同じ並び。
+NEM の DNS（上）と**同じしくみ**を、Symbol のネームスペースに当てはめた機能です。**ネームスペース > 「ネームスペース検索」「DNS設定」タブ**（`/namespace/dns`。「サブネームスペース作成」の右に並ぶ。旧「サービス > DNS」は、ここへ移した。mijin v2 では DNS のタブは出ません）。「ネームスペース検索」は DNS の検索、「DNS設定」は DNS の設定の画面で、NEM と同じ並び。閲覧用・Ledger のプロファイルには「DNS設定」は出ない（検索だけ）。
 
 **しくみ（NEM と同じ。違いは下）**
 - ネームスペース名（例 `kasane`、`company.team`）ごとに「ポインタアカウント」が決まる。秘密鍵は NEM と**同じ式**（Keccak-256( SHA-256( 名前のUTF-8 ) )。`nemDnsPointerPrivateKey` をそのまま使う）。この秘密鍵から Symbol の鍵（Ed25519 / SHA-512）でアドレスを作る。**同じ名前でも NEM と Symbol のポインタのアドレスは別物**で、メインネットとテストネットでも別。鍵は名前から**だれでも計算できる**ので、ポインタアカウントには資産を送らない（画面でも注意する）。
@@ -1609,7 +1604,7 @@ NEM の DNS（上）と**同じしくみ**を、Symbol のネームスペース�
 - 登録するアカウント（自分／自分が連署するマルチシグ。階層のあるマルチシグも。Ledger・閲覧用プロファイルでは自分だけ）→ そのアカウントの有効なネームスペース → ポインタアカウントと現在の登録内容 → 7項目を入力 → 手数料 → 送信（パスワード。Ledger は本体で確認。モザイクなしの送金なので Ledger でも署名できるが、マルチシグ名義は不可）。
 - マルチシグは `planApproval` で、このアカウントが署名できるか（連署者か）・自分の署名だけで足りるかを判断する。署名できないときは送れない。
 
-**ファイル**: `src/lib/symbol/dns.ts`（名前・メッセージの読み取り・履歴からの検索。SDK なし）／`src/lib/symbol/dnsApi.ts`（ポインタのアドレス・ノードへの問い合わせ・手数料・登録）／`src/pages/dns/SymbolDns.tsx`／`router.tsx`（`/dns` は `ByChain`）・`ServiceHub.tsx`（Symbol のタイルに追加）・i18n 5言語（`symboldns.*`）
+**ファイル**: `src/lib/symbol/dns.ts`（名前・メッセージの読み取り・履歴からの検索。SDK なし）／`src/lib/symbol/dnsApi.ts`（ポインタのアドレス・ノードへの問い合わせ・手数料・登録）／`src/pages/dns/SymbolDns.tsx`（検索・設定のパネル。`NamespaceList.tsx` のタブで使う）／`router.tsx`（`/dns` は `ByChain`）・`ServiceHub.tsx`（Symbol のタイルに追加）・i18n 5言語（`symboldns.*`）
 
 **テスト**
 - `npx tsx dev-tests/symbol-dns.test.ts` … SDK なし。名前の正規化、ポインタの秘密鍵（NEM と同じ）、メッセージの読み取り、履歴からの検索（持ち主以外・宛先違い・暗号化メッセージの無視、アグリゲートの中の送金、新しい方の選び方）

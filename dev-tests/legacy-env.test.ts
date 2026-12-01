@@ -5,14 +5,14 @@ let fails = 0, checks = 0;
 function ok(cond: boolean, what: string, extra?: unknown) { checks++; if (!cond) { fails++; console.log('FAIL:', what, extra ?? ''); } }
 
 {
-  const e = withLegacyEnv({ KASANE_NODE_AGENT_PORT: '8000', KASANE_DAO_BOT: '1', PATH: '/bin' });
-  ok(e.IROME_NODE_AGENT_PORT === '8000', 'old node-agent name is read');
+  const e = withLegacyEnv({ KASANE_DAO_BOT_PORT: '8000', KASANE_DAO_BOT: '1', PATH: '/bin' });
+  ok(e.IROME_DAO_BOT_PORT === '8000', 'old dao-bot port name is read');
   ok(e.IROME_DAO_BOT === '1', 'old dao-bot name is read');
   ok(e.PATH === '/bin', 'other variables stay');
 }
 {
-  const e = withLegacyEnv({ KASANE_NODE_AGENT_PORT: '8000', IROME_NODE_AGENT_PORT: '9000' });
-  ok(e.IROME_NODE_AGENT_PORT === '9000', 'the new name wins');
+  const e = withLegacyEnv({ KASANE_DAO_BOT_PORT: '8000', IROME_DAO_BOT_PORT: '9000' });
+  ok(e.IROME_DAO_BOT_PORT === '9000', 'the new name wins');
 }
 {
   const input = { KASANE_DAO_BOT: '1' };

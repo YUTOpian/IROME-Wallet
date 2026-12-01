@@ -24,6 +24,7 @@ import { getNetworkConfig } from '../../lib/symbol/network';
 import { MOSAIC_FLAG_LABELS } from '../mosaic/mosaicFlags';
 import { Field, FormPair, FormRow } from '../multisig/parts';
 import { fieldRadius } from '../../theme/fieldRadius';
+import { newLocalId } from '../../lib/random';
 
 const MAX_MOSAIC_DAYS = 3650;
 
@@ -47,7 +48,7 @@ interface Props {
   onAdd: (items: AggregateItem[]) => void;
 }
 
-const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+const uid = newLocalId;
 
 // Keep only what a decimal amount can contain: digits and a single '.', limited to `decimals` places.
 function sanitizeAmount(raw: string, decimals: number): string {

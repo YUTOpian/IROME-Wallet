@@ -1,14 +1,15 @@
 import type { ReactElement, ReactNode } from 'react';
-import { lazy, Suspense, useEffect, useState, useCallback } from 'react';
-import { Alert, Box, Button, ButtonBase, Card, Chip, IconButton, Tab, Tabs, Tooltip, Typography, CircularProgress, Divider, Snackbar } from '@mui/material';
+import { lazy, Suspense, useEffect, useRef, useState, useCallback } from 'react';
+import { Alert, Box, Button, ButtonBase, Card, Chip, IconButton, Menu, MenuItem, Popover, Tab, Tabs, Tooltip, Typography, CircularProgress, Divider, Snackbar } from '@mui/material';
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
 import QrCode2Icon from '@mui/icons-material/QrCode2';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import PublicIcon from '@mui/icons-material/Public';
-import VerifiedOutlinedIcon from '@mui/icons-material/VerifiedOutlined';
 import TokenOutlinedIcon from '@mui/icons-material/TokenOutlined';
 import SendOutlinedIcon from '@mui/icons-material/SendOutlined';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -23,15 +24,16 @@ import NemHistoryPanel from './NemHistoryPanel';
 // The import sections are only needed when opened; the QR reader pulls in the camera scanner and the signing screens.
 const NetworkStatsPanel = lazy(() => import('./NetworkStatsPanel'));
 const NemNetworkStatsPanel = lazy(() => import('./NemNetworkStatsPanel'));
-const ApostilleRibbon = lazy(() => import('../apostille/ApostilleRibbon'));
 const ImportQrDialog = lazy(() => import('../settings/ImportQrDialog'));
 import { useSymbolBalance } from '../../hooks/useSymbolBalance';
 import { useAppStore } from '../../store/appStore';
 import type { HomePanel } from '../../store/appStore';
 import { WalletsHelper } from '../../lib/storage';
-import { activeNetworkLabel, prettyChainAddress } from '../../lib/chainApi';
+import type { Wallet } from '../../lib/wallet';
+import { activeNetworkLabel, currencySymbol, fetchChainBalances, prettyChainAddress } from '../../lib/chainApi';
 import { chainMeta } from '../../lib/chain';
 import NemSetup from './NemSetup';
+import PasswordDialog from '../../components/PasswordDialog';
 import WatchAddressEmpty from './WatchAddressEmpty';
 import { useNoKey, useWatchOnly } from '../../hooks/useWatchOnly';
 import { getBalanceCardMosaic, getBalanceHidden, getHomeCache, setBalanceCardMosaic, setBalanceHidden, setHomeCache } from '../../lib/homeCache';
@@ -85,6 +87,21 @@ export default function Home() {
   const [balanceFailed, setBalanceFailed] = useState(false);
   const [address, setAddress] = useState('');
   const [walletName, setWalletName] = useState('');
+  // 同じプロファイルのアカウント一覧（名前の「∨」から選べる）。
+  const [accountList, setAccountList] = useState<Wallet[]>([]);
+  const [activeAccountId, setActiveAccountId] = useState('');
+  const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null);
+  // 一覧に出す各アカウントの残高（開いたときに読む）。
+  const [listBalances, setListBalances] = useState<Record<string, string>>({});
+  // 「アカウントの追加」：次のインデックスをこの一覧の下に足す（アカウント画面へは移動しない）。
+  const [deriveNext, setDeriveNext] = useState(false);
+  // 各行の「⋮」メニュー（対象のアカウントと、押したボタン）。
+  const [rowMenu, setRowMenu] = useState<{ el: HTMLElement; w: Wallet } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [addMessage, setAddMessage] = useState('');
+  const accountListEndRef = useRef<HTMLDivElement | null>(null);
+  const accountRev = useAppStore((s) => s.accountRev);
+  const bumpAccountRev = useAppStore((s) => s.bumpAccountRev);
   const [addressCopied, setAddressCopied] = useState(false);
   // Importing a signing QR code / transaction URI is a Symbol feature that needs the key (a view-only profile cannot sign).
 
@@ -110,6 +127,111 @@ export default function Home() {
     }
   }, [address]);
 
+  // カードに出すアカウント名（名前の決まりは、これまでのカードの表示と同じ）。
+  const accountLabel = (w: Wallet): string => {
+    if (w.watchOnly) {
+      // 閲覧用：プロファイル名（アドレスに名前をつけていればそれも添える）。
+      return w.accountName ? `${w.name} · ${w.accountName}` : w.name;
+    }
+    if (w.accountIndex === null) {
+      // 秘密鍵でインポートしたアカウント。プロファイルに追加したものだけ、名前を添えて区別する。
+      const addedToProfile = w.profileId !== '' && w.profileId !== w.id;
+      return addedToProfile ? `${w.name} · ${w.accountName || t('wallet.account_imported')}` : w.name;
+    }
+    return w.accountName ? `${w.name} · ${w.accountName}` : `${w.name} #${w.accountIndex}`;
+  };
+
+  // マイアカウント一覧の各行: 名前をつけたアカウントは、その名前だけを出す（プロファイル名は一覧の見出しに出す）。名前がないものは、これまでどおり。
+  const rowLabel = (w: Wallet): string => (w.accountName ? w.accountName : accountLabel(w));
+  // 一覧の見出しに出すプロファイル名（同じプロファイルのアカウントは同じ名前）。
+  const profileLabel = (accountList.find((w) => w.id === activeAccountId) ?? accountList[0])?.name ?? '';
+
+  useEffect(() => {
+    if (accountMenu === null) return undefined;
+    let cancelled = false;
+    setListBalances({});
+    accountList.forEach(async (w) => {
+      let balance = '-';
+      try { balance = (await fetchChainBalances(w.address))[0]?.balance ?? '0'; } catch { /* shown as - */ }
+      if (!cancelled) setListBalances((prev) => ({ ...prev, [w.id]: balance }));
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountMenu !== null, accountList.length]);
+
+  // 「アカウントの追加」：まだ表示していないシードアカウントのうち、いちばん若いインデックスを1つ表示する。
+  // 導出済みの分を使い切っていたら、パスワードを確認して次のインデックスをニーモニックから導出する。
+  // どちらも、いま開いている一覧の下に足す（アカウント画面へは移動しない）。
+  const afterAccountAdded = async (message: string) => {
+    await update();
+    bumpAccountRev();
+    setAddMessage(message);
+    // 追加された行が見えるように、一覧のいちばん下へ。
+    setTimeout(() => accountListEndRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50);
+  };
+
+  const onAddAccount = async () => {
+    if (adding) return;
+    // 閲覧用プロファイルはインデックスを持たない（アドレスの追加はアカウント画面）。
+    if (watchOnly) {
+      setAccountMenu(null);
+      navigate('/account');
+      return;
+    }
+    setAdding(true);
+    try {
+      const profile = await WalletsHelper.getActiveAny();
+      if (!profile) return;
+      const list = await WalletsHelper.getProfileWallets(profile.id, chain);
+      const next = list
+        .filter((w) => w.hidden && w.accountIndex !== null)
+        .sort((a, b) => (a.accountIndex ?? 0) - (b.accountIndex ?? 0))[0];
+      if (!next) {
+        setDeriveNext(true);
+        return;
+      }
+      await WalletsHelper.updateAccount(next.id, { hidden: false });
+      await afterAccountAdded(t('account.index_added', { index: next.accountIndex }));
+    } catch (e) {
+      console.error('Failed to add the next account', e);
+      setAddMessage(t('account.add_failed'));
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const deriveNextWithPassword = async (password: string) => {
+    setDeriveNext(false);
+    setAdding(true);
+    try {
+      const profile = await WalletsHelper.getActiveAny();
+      if (!profile) return;
+      const result = await WalletsHelper.addNextDerivedAccount(profile.id, password);
+      if (result.status !== 'added') {
+        setAddMessage(t(result.status === 'no-mnemonic' ? 'account.add_no_mnemonic' : 'wallet.invalid_key'));
+        return;
+      }
+      await afterAccountAdded(t('account.index_added', { index: result.index }));
+    } catch (e) {
+      console.error('Failed to derive the next account', e);
+      setAddMessage(t('account.add_failed'));
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const onPickAccount = async (w: Wallet) => {
+    setAccountMenu(null);
+    if (w.id === activeAccountId) return;
+    try {
+      await WalletsHelper.setActive(w.id);
+      bumpAccountRev();
+      await update();
+    } catch (e) {
+      console.error('Failed to switch the active account', e);
+    }
+  };
+
   const update = useCallback(async () => {
     const activeWallet = await WalletsHelper.getActive();
     if (activeWallet == null) {
@@ -123,18 +245,11 @@ export default function Home() {
     }
     setNoWallet(false);
     setAddress(activeWallet.address);
-    if (activeWallet.watchOnly) {
-      // 閲覧用：プロファイル名（アドレスに名前をつけていればそれも添える）。
-      setWalletName(activeWallet.accountName ? `${activeWallet.name} · ${activeWallet.accountName}` : activeWallet.name);
-    } else if (activeWallet.accountIndex === null) {
-      // 秘密鍵でインポートしたアカウント。プロファイルに追加したものだけ、名前を添えて区別する。
-      const addedToProfile = activeWallet.profileId !== '' && activeWallet.profileId !== activeWallet.id;
-      setWalletName(addedToProfile
-        ? `${activeWallet.name} · ${activeWallet.accountName || t('wallet.account_imported')}`
-        : activeWallet.name);
-    } else {
-      setWalletName(activeWallet.accountName ? `${activeWallet.name} · ${activeWallet.accountName}` : `${activeWallet.name} #${activeWallet.accountIndex}`);
-    }
+    setWalletName(rowLabel(activeWallet));
+    setActiveAccountId(activeWallet.id);
+    const profile = await WalletsHelper.getActiveAny();
+    const siblings = profile ? await WalletsHelper.getProfileWallets(profile.id, chain) : [];
+    setAccountList(siblings.filter((w) => !w.hidden || w.id === activeWallet.id));
 
     // Show the last-known balance for this wallet instantly (see lib/homeCache.ts) while a
     // fresh fetch runs underneath and silently corrects it. No cache hit -> spinner.
@@ -199,7 +314,6 @@ export default function Home() {
     { key: 'history', text: t('home.transaction_ribbon'), color: 'nemBlue', icon: <ReceiptLongOutlinedIcon /> },
     { key: 'send', text: t('home.send'), color: 'nemGreen', icon: <SendOutlinedIcon />, hidden: watchOnly },
     { key: 'invoice', text: t('home.invoice_ribbon'), color: 'ribbonBlue', icon: <QrCode2Icon /> },
-    { key: 'apostille', text: t('home.apostille_ribbon'), color: 'nemOrange', iconColor: 'onGradient', icon: <VerifiedOutlinedIcon /> },
     { key: 'network', text: t('home.network_ribbon'), color: 'nemGreen', icon: <PublicIcon /> },
   ];
   const tileSx = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, minHeight: 104, px: 0.5, py: 1.5, borderRadius: cardRadius, border: 1, borderColor: 'divider', bgcolor: 'action.hover', textAlign: 'center', width: '100%' } as const;
@@ -208,7 +322,7 @@ export default function Home() {
       {icon}
     </Box>
   );
-  // 「アポスティーユ」「ネットワーク統計」が途中で折り返されないよう、語の途中では改行しない（収まらない端末では文字を少し小さくする）。
+  // 「ネットワーク統計」などが途中で折り返されないよう、語の途中では改行しない（収まらない端末では文字を少し小さくする）。
   const tileLabel = (text: string) => <Typography sx={{ fontSize: 'clamp(0.75rem, 3.6vw, 0.95rem)', fontWeight: 'bold', lineHeight: 1.3, color: 'text.primary', wordBreak: 'keep-all', overflowWrap: 'normal', whiteSpace: 'nowrap' }}>{text}</Typography>;
   const activeTile = tileDefs.find((d) => d.key === panel);
 
@@ -229,9 +343,105 @@ export default function Home() {
             <Box>
               {walletName && (
                 <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, mb: 0.75 }}>
-                  <Typography sx={{ fontSize: '1.1rem', color: (t) => t.irome.heroText, fontWeight: 'bold', wordBreak: 'break-all', lineHeight: 1.3 }}>
-                    {walletName}
-                  </Typography>
+                  {accountList.length > 1 ? (
+                    <>
+                      <ButtonBase
+                        onClick={(e) => setAccountMenu(e.currentTarget)}
+                        aria-haspopup="menu"
+                        aria-expanded={accountMenu !== null}
+                        aria-label={walletName}
+                        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, minWidth: 0, textAlign: 'left', borderRadius: 1 }}
+                      >
+                        <Typography component="span" sx={{ fontSize: '1.1rem', color: (t) => t.irome.heroText, fontWeight: 'bold', wordBreak: 'break-all', lineHeight: 1.3 }}>
+                          {walletName}
+                        </Typography>
+                        <KeyboardArrowDownIcon sx={{ fontSize: 20, color: (t) => t.irome.heroText, flexShrink: 0 }} />
+                      </ButtonBase>
+                      <Popover
+                        open={accountMenu !== null}
+                        anchorEl={accountMenu}
+                        onClose={() => setAccountMenu(null)}
+                        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+                        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+                        slotProps={{ paper: { sx: { mt: 0.5, p: 1.5, borderRadius: cardRadius, textShadow: 'none', width: 'min(360px, calc(100vw - 32px))', maxHeight: '70vh', display: 'flex', flexDirection: 'column' } } }}
+                      >
+                        <Typography noWrap sx={{ color: 'text.secondary', fontSize: '0.95rem', px: 0.5, mb: 1 }}>{profileLabel || t('account.my_accounts')}</Typography>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, flexGrow: 1, overflowY: 'auto' }}>
+                          {accountList.map((w) => {
+                            const active = w.id === activeAccountId;
+                            const full = prettyChainAddress(w.address);
+                            const compact = w.address.length > 14 ? `${w.address.slice(0, 6)}...${w.address.slice(-4)}` : full;
+                            const bal = listBalances[w.id];
+                            return (
+                              <ButtonBase
+                                key={w.id}
+                                component="div"
+                                onClick={() => { void onPickAccount(w); }}
+                                sx={{ display: 'flex', alignItems: 'center', gap: 1.5, textAlign: 'left', width: '100%', borderRadius: cardRadius, px: 1.5, py: 1.25, border: active ? 2 : 1, borderColor: active ? 'primary.main' : 'divider', bgcolor: active ? 'action.selected' : 'transparent', color: 'text.primary' }}
+                              >
+                                <Box sx={{ width: 44, height: 44, flexShrink: 0, borderRadius: 1.5, bgcolor: 'action.hover', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '0.95rem', color: 'text.secondary' }}>
+                                  {w.accountIndex !== null ? `#${w.accountIndex}` : '•'}
+                                </Box>
+                                <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                                  <Typography noWrap sx={{ fontSize: '1.05rem', lineHeight: 1.3 }}>{rowLabel(w)}</Typography>
+                                  <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, mt: 0.5, px: 1, py: 0.25, borderRadius: 999, bgcolor: 'action.hover', color: 'text.secondary', maxWidth: '100%' }}>
+                                    <Typography noWrap sx={{ fontSize: '0.8rem' }}>{compact}</Typography>
+                                    <IconButton
+                                      size="small"
+                                      aria-label={t('addressbook.copy_address')}
+                                      onClick={(e) => { e.stopPropagation(); void navigator.clipboard.writeText(w.address).catch(() => undefined); }}
+                                      sx={{ p: 0.25, color: 'inherit' }}
+                                    >
+                                      <ContentCopyIcon sx={{ fontSize: 14 }} />
+                                    </IconButton>
+                                  </Box>
+                                </Box>
+                                <Typography sx={{ fontSize: '0.9rem', fontWeight: 'bold', flexShrink: 0, whiteSpace: 'nowrap' }}>{bal === undefined ? '…' : `${bal} ${currencySymbol()}`}</Typography>
+                                <IconButton
+                                  size="small"
+                                  aria-label={t('account.row_menu')}
+                                  onClick={(e) => { e.stopPropagation(); setRowMenu({ el: e.currentTarget, w }); }}
+                                  sx={{ flexShrink: 0, color: 'text.secondary' }}
+                                >
+                                  <MoreVertIcon fontSize="small" />
+                                </IconButton>
+                              </ButtonBase>
+                            );
+                          })}
+                          <div ref={accountListEndRef} />
+                        </Box>
+                        <Button
+                          variant="contained"
+                          fullWidth
+                          disabled={adding}
+                          onClick={() => { void onAddAccount(); }}
+                          sx={{ mt: 1.5, borderRadius: 999, py: 1, fontSize: '1rem', textTransform: 'none' }}
+                        >
+                          {t('account.add_show_index')}
+                        </Button>
+                      </Popover>
+                      <Menu anchorEl={rowMenu?.el ?? null} open={rowMenu !== null} onClose={() => setRowMenu(null)}>
+                        <MenuItem
+                          onClick={async () => {
+                            const target = rowMenu?.w;
+                            setRowMenu(null);
+                            setAccountMenu(null);
+                            if (!target) return;
+                            try {
+                              if (target.id !== activeAccountId) { await WalletsHelper.setActive(target.id); bumpAccountRev(); }
+                            } catch (e) { console.error('Failed to switch the active account', e); }
+                            navigate('/account');
+                          }}
+                        >
+                          {t('account.row_open_detail')}
+                        </MenuItem>
+                      </Menu>
+                    </>
+                  ) : (
+                    <Typography sx={{ fontSize: '1.1rem', color: (t) => t.irome.heroText, fontWeight: 'bold', wordBreak: 'break-all', lineHeight: 1.3 }}>
+                      {walletName}
+                    </Typography>
+                  )}
                   {watchOnly && (
                     <Chip size="small" label={t('watch.badge')} sx={{ height: 20, fontSize: '0.7rem', color: (t) => t.irome.heroText, bgcolor: (t) => t.irome.heroChipBg, textShadow: 'none' }} />
                   )}
@@ -240,14 +450,15 @@ export default function Home() {
               <Typography sx={{ fontSize: '0.75rem', color: (t) => t.irome.heroTextSoft }}>
                 {t('home.address_label')} ({activeNetworkLabel()})
               </Typography>
-              <Box
-                onClick={onCopyAddress}
-                sx={{ display: 'flex', alignItems: 'center', gap: 0.75, cursor: displayedAddress ? 'pointer' : 'default', minWidth: 0 }}
-              >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
                 <Typography sx={{ fontSize: '1rem', color: (t) => t.irome.heroText, fontWeight: 'bold', wordBreak: 'break-all', lineHeight: 1.4 }}>
                   {displayedAddress || '-'}
                 </Typography>
-                {displayedAddress && <ContentCopyIcon sx={{ fontSize: 16, color: (t) => t.irome.heroTextSoft, flexShrink: 0 }} />}
+                {displayedAddress && (
+                  <IconButton size="small" onClick={onCopyAddress} aria-label={t('addressbook.copy_address')} sx={{ p: 0.25, color: (t) => t.irome.heroTextSoft, flexShrink: 0 }}>
+                    <ContentCopyIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
+                )}
               </Box>
             </Box>
 
@@ -283,7 +494,7 @@ export default function Home() {
           </Box>
         </Card>
 
-        {/* 保有モザイク / 履歴 / 送る / インボイス / ネットワーク統計（NEM はアポスティーユ） ribbons side by side; the pressed one expands below the row. */}
+        {/* 保有モザイク / 履歴 / 送る / インボイス / ネットワーク統計 ribbons side by side; the pressed one expands below the row. */}
         <Card sx={{ mt: 2, mb: 2 }}>
           {mobile ? (
             !activeTile ? (
@@ -334,7 +545,7 @@ export default function Home() {
             </Box>
           )}
 
-          <Box>
+          <Box key={accountRev}>
                 {shown === 'mosaics' && (
                   <>
                     <Divider />
@@ -354,18 +565,6 @@ export default function Home() {
                   <>
                     <Divider />
                     <SendForm />
-                  </>
-                )}
-
-                {/* アポスティーユ（公証）: NEM と Symbol の両方。Home にはエクスプローラー（公開のアポスティーユの一覧）と履歴。作成と監査は サービス → アポスティーユ。 */}
-                {shown === 'apostille' && (
-                  <>
-                    <Divider />
-                    <Box sx={{ width: '100%', px: { xs: 2, md: 3 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
-                      <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={24} /></Box>}>
-                        <ApostilleRibbon />
-                      </Suspense>
-                    </Box>
                   </>
                 )}
 
@@ -396,6 +595,19 @@ export default function Home() {
         </Suspense>
       )}
 
+      <PasswordDialog
+        open={deriveNext}
+        mode="check"
+        popup
+        onClose={() => setDeriveNext(false)}
+        onPass={(pw) => { void deriveNextWithPassword(pw); }}
+      />
+      <Snackbar
+        open={addMessage !== ''}
+        autoHideDuration={2500}
+        onClose={() => setAddMessage('')}
+        message={addMessage}
+      />
       <Snackbar
         open={addressCopied}
         autoHideDuration={2000}

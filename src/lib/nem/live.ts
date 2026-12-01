@@ -13,6 +13,7 @@ import { onNemAnnounced } from './liveSignal';
 import { createLiveReporter, liveIds } from './liveReporter';
 import { nemSocketUrlFor, startNemSocket } from './liveSocket';
 import { getNemCustomNode, getNemNetworkConfig } from './network';
+import { shuffled } from '../random';
 
 const POLL_MS = 6000;
 // While the WebSocket is up, looking is only a safety net (it also notices what the socket missed).
@@ -53,11 +54,7 @@ async function socketUrls(): Promise<string[]> {
     // No REST node yet; the next round asks again.
   }
   if (!custom) {
-    const others = [...getNemNetworkConfig(getNetwork()).fallbackNodes];
-    for (let i = others.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [others[i], others[j]] = [others[j], others[i]];
-    }
+    const others = shuffled(getNemNetworkConfig(getNetwork()).fallbackNodes);
     others.slice(0, EXTRA_SOCKET_NODES).forEach(add);
   }
   return urls;

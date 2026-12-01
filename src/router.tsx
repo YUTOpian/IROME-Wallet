@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import BackButton from './components/BackButton';
-import { createHashRouter, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { createHashRouter, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, CircularProgress } from '@mui/material';
 import PlaceholderPage from './pages/PlaceholderPage';
 import PasswordExposureGuard from './components/PasswordExposureGuard';
@@ -45,8 +45,6 @@ const WalletPasswordRequired = lazy(() => import('./pages/wallet/WalletPasswordR
 const MosaicList = lazy(() => import('./pages/mosaic/MosaicList'));
 const NamespaceList = lazy(() => import('./pages/namespace/NamespaceList'));
 const MetadataPage = lazy(() => import('./pages/metadata/MetadataPage'));
-const SocialMetadataPage = lazy(() => import('./pages/social/SocialMetadataPage'));
-const SocialDirectoryPage = lazy(() => import('./pages/social/SocialDirectoryPage'));
 const NemMosaicList = lazy(() => import('./pages/nem/NemMosaicList'));
 const NemNamespaceList = lazy(() => import('./pages/nem/NemNamespaceList'));
 const NemMultisigTop = lazy(() => import('./pages/nem/NemMultisigTop'));
@@ -61,13 +59,10 @@ const ApostillePage = lazy(() => import('./pages/apostille/ApostillePage'));
 const NemMonster = lazy(() => import('./pages/nem/NemMonster'));
 const NemSignedMessage = lazy(() => import('./pages/nem/NemSignedMessage'));
 const SymbolSignedMessage = lazy(() => import('./pages/signmsg/SymbolSignedMessage'));
-const NemDns = lazy(() => import('./pages/nem/NemDns'));
-const SymbolDns = lazy(() => import('./pages/dns/SymbolDns'));
 const NemVotingList = lazy(() => import('./pages/nem/NemVotingList'));
 const NemVotingDetail = lazy(() => import('./pages/nem/NemVotingDetail'));
 const NemVotingCreate = lazy(() => import('./pages/nem/NemVotingCreate'));
 const ConsolePage = lazy(() => import('./pages/console/ConsolePage'));
-const NodePage = lazy(() => import('./pages/node/NodePage'));
 const SymbolVotingList = lazy(() => import('./pages/voting/SymbolVotingList'));
 const SymbolVotingDetail = lazy(() => import('./pages/voting/SymbolVotingDetail'));
 const SymbolVotingCreate = lazy(() => import('./pages/voting/SymbolVotingCreate'));
@@ -116,6 +111,12 @@ function SymbolOnly({ children }: { children: ReactElement }) {
 function NemMosaicEditRoute() {
   const [params] = useSearchParams();
   return <NemMosaicList initialEditId={params.get('id')} />;
+}
+
+// DNS はネームスペース画面のタブになった。古い /dns（と ?name=）は、そのタブへ。
+function DnsRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/namespace/dns${search}`} replace />;
 }
 
 // Namespaces and mosaics exist on both chains with different screens (NIS1 vs Symbol).
@@ -335,12 +336,16 @@ const routeDefs: { path: string; name: string; element?: ReactElement }[] = [
   { path: '/namespace/alias', name: 'NamespaceAlias', element: <KeyRequired sssOk><ByChain symbol={<Navigate to="/namespace" replace />} nem={<Navigate to="/namespace" replace />} /></KeyRequired> },
   // ネームスペースの更新（NEM のみ）: /namespace の「ネームスペースの更新」タブを開く。Symbol は一覧へ戻る。
   { path: '/namespace/renew', name: 'NamespaceRenew', element: <KeyRequired sssOk><ByChain symbol={<Navigate to="/namespace" replace />} nem={<Navigate to="/namespace" replace />} /></KeyRequired> },
+  // DNS（ネームスペースにサイトや連絡先を紐づける）は、「ネームスペース」画面の「ネームスペース検索」「DNS設定」タブ。ここは「ネームスペース検索」タブを開く（?name= で名前を渡せる）。
+  { path: '/namespace/dns', name: 'NamespaceDns', element: <NotMijin><ByChain symbol={<NamespaceList initialTab="dns_search" />} nem={<NemNamespaceList initialTab="dns_search" />} /></NotMijin> },
+  // 古い「サービス > DNS」のアドレス（ブックマーク・?name= のリンク）は、ネームスペース画面へ。
+  { path: '/dns', name: 'Dns', element: <DnsRedirect /> },
   { path: '/namespace/register', name: 'NamespaceRegister', element: <KeyRequired sssOk><ByChain symbol={<NamespaceList initialTab="create_root" />} nem={<NemNamespaceList initialTab="create_root" />} /></KeyRequired> },
   // メタデータ（Symbol のみ）: サイドメニューの項目。アカウント・モザイク・ネームスペースにキーと値を付ける。
-  { path: '/metadata', name: 'MetadataPage', element: <KeyRequired><SymbolOnly><MetadataPage /></SymbolOnly></KeyRequired> },
-  // S.M.D（登録されているソーシャルメタデータの一覧）: 「サービス」の「ソーシャルメタデータ」から開く。戻るは「サービス」へ。
-  { path: '/social-directory', name: 'SocialDirectoryPage', element: <KeyRequired sssOk><SymbolOnly><ServiceFrame><SocialDirectoryPage /></ServiceFrame></SymbolOnly></KeyRequired> },
-  { path: '/social-metadata', name: 'SocialMetadataPage', element: <KeyRequired><SymbolOnly><SocialMetadataPage /></SymbolOnly></KeyRequired> },
+  { path: '/metadata', name: 'MetadataPage', element: <KeyRequired sssOk><SymbolOnly><MetadataPage /></SymbolOnly></KeyRequired> },
+  // ソーシャルメタデータは「メタデータ」画面の「ソーシャルメタデータ」タブに統合した。昔の URL（ブックマーク・iOS のホーム画面アプリ）はそこへ。
+  { path: '/social-directory', name: 'SocialDirectoryPage', element: <Navigate to="/metadata?tab=social" replace /> },
+  { path: '/social-metadata', name: 'SocialMetadataPage', element: <Navigate to="/metadata?tab=social" replace /> },
   // アカウント制限（アドレス / モザイク / オペレーション）：Symbol のみ。現在の設定は閲覧用プロファイルでも見られる（変更は画面側で隠す）。
   { path: '/multisig', name: 'MultisigTop', element: <KeyRequired sssOk><ByChain symbol={<MultisigTop />} nem={<NemMultisigTop />} /></KeyRequired> },
   { path: '/multisig/convert', name: 'MultisigConvert', element: <KeyRequired sssOk><ByChain symbol={<MultisigConvert />} nem={<NemMultisigConvert />} /></KeyRequired> },
@@ -361,20 +366,18 @@ const routeDefs: { path: string; name: string; element?: ReactElement }[] = [
   // Old address of the screen (it used to be an item of the Symbol menu).
   { path: '/offline-sign', name: 'OfflineSignOld', element: <Navigate to="/offline/sign" replace /> },
   { path: '/harvest', name: 'HarvestSettings', element: <KeyRequired ledgerOk sssOk><NotMijin><ByChain symbol={<HarvestSettings />} nem={<NemHarvestKeyed />} /></NotMijin></KeyRequired> },
-  // 「サービス」: NEM has the SuperNode Program, Apostille, DNS, NEMonster, Voting ...; Symbol has Apostille, DNS and NEMonster.
-  { path: '/service', name: 'ServiceHub', element: <KeyRequired ledgerOk sssOk><NotMijin><ServiceHub /></NotMijin></KeyRequired> },
+  // 「サービス」: NEM has the SuperNode Program, Apostille, DNS, NEMonster, Voting ...; Symbol has Apostille, DNS and NEMonster. 閲覧用・Ledger のプロファイルにはアポスティーユだけを出す（ServiceHub が絞る）。
+  { path: '/service', name: 'ServiceHub', element: <NotMijin><ServiceHub /></NotMijin> },
   // Symbol 事前オプトインの体験（デモ）。全画面で自前の「閉じる」を持つので ServiceFrame は付けない。
   { path: '/optin', name: 'OptinPage', element: <KeyRequired><NemOnly><OptinPage /></NemOnly></KeyRequired> },
   { path: '/post-optin', name: 'PostOptinPage', element: <KeyRequired><NemOnly><PostOptinPage /></NemOnly></KeyRequired> },
   { path: '/supernode', name: 'SupernodePage', element: <KeyRequired><NemOnly><ServiceFrame><SupernodePage /></ServiceFrame></NemOnly></KeyRequired> },
-  { path: '/apostille', name: 'ApostillePage', element: <KeyRequired><ServiceFrame><ApostillePage /></ServiceFrame></KeyRequired> },
-  { path: '/dns', name: 'Dns', element: <KeyRequired sssOk><NotMijin><ServiceFrame><ByChain symbol={<SymbolDns />} nem={<NemDns />} /></ServiceFrame></NotMijin></KeyRequired> },
+  // アポスティーユ: 監査・履歴・エクスプローラーは鍵が要らないので、閲覧用・Ledger・SSS のプロファイルでも開ける（作成は鍵のあるプロファイルだけ。画面が絞る）。
+  { path: '/apostille', name: 'ApostillePage', element: <ServiceFrame><ApostillePage /></ServiceFrame> },
   { path: '/signed-message', name: 'SignedMessage', element: <KeyRequired><NotMijin><ServiceFrame><ByChain symbol={<SymbolSignedMessage />} nem={<NemSignedMessage />} /></ServiceFrame></NotMijin></KeyRequired> },
   { path: '/nemonster', name: 'NemMonster', element: <KeyRequired sssOk><NotMijin><ServiceFrame><NemMonster /></ServiceFrame></NotMijin></KeyRequired> },
   // コンソール (Symbol / NEM): コードを、ウォレットのアカウントで動かす。
   { path: '/console', name: 'ConsolePage', element: <KeyRequired sssOk><ServiceFrame><ConsolePage /></ServiceFrame></KeyRequired> },
-  // ノード（Symbol のみ）: symbol-bootstrap・Shoestring・Nodewatch を、ローカルのエージェント経由でコマンド実行して、ノードの環境を作る。ウォレットの鍵は使わないので、閲覧用・SSS のプロファイルでも開ける（Ledger のサービスは NFT ビューアーだけ）。
-  { path: '/node', name: 'NodePage', element: <KeyRequired sssOk><SymbolOnly><NotMijin><ServiceFrame><NodePage /></ServiceFrame></NotMijin></SymbolOnly></KeyRequired> },
   { path: '/voting', name: 'NemVotingList', element: <KeyRequired sssOk><NotMijin><ServiceFrame><ByChain symbol={<SymbolVotingList />} nem={<NemVotingList />} /></ServiceFrame></NotMijin></KeyRequired> },
   { path: '/voting/create', name: 'NemVotingCreate', element: <KeyRequired sssOk><NotMijin><ByChain symbol={<SymbolVotingCreate />} nem={<NemVotingCreate />} /></NotMijin></KeyRequired> },
   { path: '/voting/poll/:address', name: 'NemVotingDetail', element: <KeyRequired sssOk><NotMijin><ByChain symbol={<SymbolVotingDetail />} nem={<NemVotingDetail />} /></NotMijin></KeyRequired> },

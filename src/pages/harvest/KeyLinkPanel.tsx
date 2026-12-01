@@ -5,8 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { FEE_SPEEDS, quoteHarvestLinkFees } from '../../lib/symbol/api';
 import { isBelowAverageFee } from '../../lib/symbol/feeSpeed';
 import { useAppStore } from '../../store/appStore';
-import { useNodeKeysStore } from '../../store/nodeKeysStore';
-import type { PendingNodeKeys } from '../../store/nodeKeysStore';
 import type { FeeSpeed, HarvestStatus } from '../../lib/symbol/api';
 import { formatAtomic } from '../../lib/symbol/amount';
 import { CURRENCY_DIVISIBILITY, CURRENCY_SYMBOL } from '../../lib/symbol/constants';
@@ -19,17 +17,7 @@ import type { VotingChangeRequest } from './VotingKeyPanel';
 
 type Inputs = Record<HarvestLinkKind, string>;
 
-/**
- * 「ノード」画面から渡された公開鍵（あれば）で、入力欄の初めの値を作る。すでにその鍵がリンクされている種類は、空のまま。
- * 渡されたものは入力欄に入るだけで、リンクは、この画面の確認とパスワードを通ったときにだけ送られる。
- */
-const initialInputs = (status: HarvestStatus, pending: PendingNodeKeys | null): Inputs => {
-  const pick = (kind: HarvestLinkKind): string => {
-    const key = pending?.[kind] ?? null;
-    return key !== null && key !== currentKey(status, kind) ? key : '';
-  };
-  return { remote: pick('remote'), vrf: pick('vrf'), node: pick('node') };
-};
+const emptyInputs = (): Inputs => ({ remote: '', vrf: '', node: '' });
 
 /** A change the person asked for, handed to the page (which shows the confirmation, asks for the password and sends it). */
 export interface KeyChangeRequest { links: HarvestLink[]; fee: bigint | null; feeSpeed: FeeSpeed }
@@ -47,9 +35,7 @@ export default function KeyLinkPanel({ status, ownPublicKey, busy, hasStored, ex
   onReveal: () => void; // show the kept keys (after the password)
 }) {
   const { t } = useTranslation();
-  const pending = useNodeKeysStore((st) => st.pending);
-  const clearPending = useNodeKeysStore((st) => st.clear);
-  const [inputs, setInputs] = useState<Inputs>(() => initialInputs(status, pending));
+  const [inputs, setInputs] = useState<Inputs>(emptyInputs);
   // Fee of a one-key change and of a replacement (two keys), at each level; the chosen level is what the change pays.
   const [allFees, setAllFees] = useState<Record<FeeSpeed, { one: bigint; two: bigint }> | null>(null);
   const [feeSpeed, setFeeSpeed] = useState<FeeSpeed>(() => useAppStore.getState().defaultFeeSpeed);
@@ -66,15 +52,8 @@ export default function KeyLinkPanel({ status, ownPublicKey, busy, hasStored, ex
     return () => { cancelled = true; };
   }, [extraFeeBytes]);
 
-  // The links on the chain changed (a change went through, or the status was reloaded): start the fields afresh
-  // (with the keys handed over from the node screen, for the kinds that are not linked to them yet).
-  useEffect(() => { setInputs(initialInputs(status, pending)); }, [status.remotePublicKey, status.vrfPublicKey, status.nodePublicKey, pending]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // 渡された鍵が、すべてリンクされたら、渡された分は役目を終える。
-  const handedOver = pending !== null && HARVEST_LINK_KINDS.some((kind) => pending[kind] !== null && pending[kind] !== currentKey(status, kind));
-  const handedVoting = pending?.voting ?? null;
-  const votingHanded = handedVoting !== null && !status.votingKeys.some((k) => k.publicKey.toUpperCase() === handedVoting);
-  useEffect(() => { if (pending !== null && !handedOver && !votingHanded) clearPending(); }, [pending, handedOver, votingHanded, clearPending]);
+  // The links on the chain changed (a change went through, or the status was reloaded): start the fields afresh.
+  useEffect(() => { setInputs(emptyInputs()); }, [status.remotePublicKey, status.vrfPublicKey, status.nodePublicKey]);
 
   const xym = (amount: bigint) => `${formatAtomic(amount, CURRENCY_DIVISIBILITY)} ${CURRENCY_SYMBOL}`;
   const feeFor = (links: HarvestLink[]): bigint | null => (fees === null ? null : links.length >= 2 ? fees.two : fees.one);
@@ -101,11 +80,6 @@ export default function KeyLinkPanel({ status, ownPublicKey, busy, hasStored, ex
   return (
     <Box>
       <Alert severity="info" sx={{ mb: 2 }}>{t('harvest.keys_intro')}</Alert>
-      {pending !== null && (handedOver || votingHanded) && (
-        <Alert severity="success" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={clearPending}>{t('harvest.keys_from_node_clear')}</Button>}>
-          {t('harvest.keys_from_node')}
-        </Alert>
-      )}
       {HARVEST_LINK_KINDS.map((kind) => {
         const current = currentKey(status, kind);
         const input = inputs[kind];

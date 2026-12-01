@@ -22,6 +22,7 @@ import { isDeviceOffline, isNetworkFailure, issueNemTransactions, readNemAnnounc
 import type { NemMosaicAmount, NemMosaicParams, NemMosaicSupplyChangeParams } from './tx';
 import { nemLevyFromRaw, nemMosaicEditAccess } from './mosaicEdit';
 import type { NemMosaicDefinition, NemMosaicEditAccess } from './mosaicEdit';
+import { shuffled } from '../random';
 
 // --- plumbing -------------------------------------------------------------------------------
 async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 15000): Promise<T> {
@@ -62,15 +63,6 @@ async function fetchText(url: string, timeoutMs = 8000): Promise<string> {
   } finally {
     clearTimeout(timer);
   }
-}
-
-function shuffled<T>(items: T[]): T[] {
-  const a = items.slice();
-  for (let i = a.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
 }
 
 const activeNode: Partial<Record<SymbolNetwork, string>> = {};

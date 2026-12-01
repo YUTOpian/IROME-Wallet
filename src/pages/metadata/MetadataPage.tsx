@@ -1,15 +1,18 @@
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, Card, CardActionArea, Chip, CircularProgress, Divider, Link, MenuItem, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardActionArea, Chip, CircularProgress, Dialog, DialogTitle, Divider, IconButton, Link, MenuItem, Typography } from '@mui/material';
 import TextField from '../../components/TextField';
 import OptionSelect, { OptionItem } from '../../components/OptionSelect';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import type { SxProps, Theme } from '@mui/material/styles';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import BackButton from '../../components/BackButton';
 import TabCard from '../../components/TabCard';
-import DataObjectOutlinedIcon from '@mui/icons-material/DataObjectOutlined';
+import CloseIcon from '@mui/icons-material/Close';
+import { SocialDirectoryView } from '../../components/SocialDirectory';
+import SocialMetadataEditor from '../social/SocialMetadataEditor';
+import { useSssProfile } from '../../hooks/useWatchOnly';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import MessageDialog from '../../components/MessageDialog';
 import PasswordDialog from '../../components/PasswordDialog';
@@ -42,6 +45,9 @@ import { useAppStore } from '../../store/appStore';
 import { showTxNotice } from '../../store/txNoticeStore';
 import { fieldBoxSx } from '../../components/fieldBox';
 import { cardRadius } from '../../theme/cardRadius';
+
+// フォームの各欄の幅。広い画面では、行の半分の幅にそろえる（付ける相手・対象アカウントのアドレス・付ける対象・対象の選択、すべて同じ）。
+const FIELD_COL = { width: '100%', minWidth: 0, maxWidth: { md: 'calc(50% - 12px)' } } as const;
 
 const TYPES: MetadataTargetType[] = ['account', 'mosaic', 'namespace'];
 
@@ -85,6 +91,14 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
   const navigate = useNavigate();
   const network = useAppStore((s) => s.network);
   const netCfg = getNetworkConfig(network);
+
+  // 画面として開いたときの上部タブ: 「メタデータの設定」と「ソーシャルメタデータ」。?tab=social で後者を直接開く。
+  // SSS Extension のプロファイルは、メタデータを設定する画面（秘密鍵での署名）が使えないので、ソーシャルメタデータだけを出す。
+  // ソーシャルメタデータの登録は、自分のアドレスへの1件だけなので、SSS Extension で署名できる（登録ボタンも出す）。
+  const sssProfile = useSssProfile();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const pageTab: 'metadata' | 'social' = sssProfile || searchParams.get('tab') === 'social' ? 'social' : 'metadata';
+  const [registerOpen, setRegisterOpen] = useState(false);
 
   const [step, setStep] = useState<Step>('form');
 
@@ -501,9 +515,10 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
 
         {ownerMode === 'self' && <CosignAccountPicker accounts={accounts} onPick={() => setTargetId('')} lockText={otherQuote && otherQuote.bonded ? xym(otherQuote.lockAmount) : null} />}
 
-        {/* 付ける相手: 左に自分/他のアカウントの選択、「他のアカウント」のときは右に対象アカウントの入力を並べる */}
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: ownerMode === 'other' ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)' }, columnGap: 3, rowGap: 1.5, alignItems: 'start', mb: 2 }}>
-          <Box>
+        {/* 付ける相手: 自分/他のアカウントの選択。「他のアカウント」のときは、その下に対象アカウントの入力を縦に並べる。
+            どの欄も同じ幅（広い画面では半分）にそろえる（FIELD_COL）。 */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 2 }}>
+          <Box sx={FIELD_COL}>
             <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('metadata.who_label')}</Typography>
             <OptionSelect
               exclusive
@@ -517,7 +532,7 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
             </OptionSelect>
           </Box>
           {ownerMode === 'other' && (
-            <Box sx={{ minWidth: 0 }}>
+            <Box sx={FIELD_COL}>
             <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('metadata.other_address_label')}</Typography>
             <TextField
               slotProps={{ htmlInput: { 'aria-label': t('metadata.other_address_label'), autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } }}
@@ -559,10 +574,10 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
           )}
         </Box>
 
-        {/* 付ける対象: 左に種類の選択、右に対象のモザイク／ネームスペース（アカウントのときはそのアドレス）を並べる */}
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: lockedType === undefined ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)' }, columnGap: 3, rowGap: 1.5, alignItems: 'start', mb: 2 }}>
+        {/* 付ける対象: 種類の選択。選んだ種類の入力（モザイク／ネームスペースの選択、アカウントならそのアドレス）は、その下に出す。 */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 2 }}>
           {lockedType === undefined && (
-            <Box>
+            <Box sx={FIELD_COL}>
               <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('metadata.target_label')}</Typography>
               <OptionSelect
                 exclusive
@@ -575,13 +590,13 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
               </OptionSelect>
             </Box>
           )}
-          <Box sx={{ minWidth: 0 }}>
+          <Box sx={FIELD_COL}>
             <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{type === 'mosaic' ? t('metadata.mosaic_label') : type === 'namespace' ? t('metadata.namespace_label') : t('metadata.type_account')}</Typography>
             {loadingTargets && (
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={24} /></Box>
             )}
-            {type === 'account' && ownerMode === 'self' && address !== '' && (
-              <Typography variant="body2" sx={{ wordBreak: 'break-all', fontFamily: 'monospace', py: 1.5 }}>{address}</Typography>
+            {type === 'account' && (ownerMode === 'self' ? address : other?.address ?? '') !== '' && (
+              <Typography variant="body2" sx={{ wordBreak: 'break-all', fontFamily: 'monospace', py: 1.5 }}>{ownerMode === 'self' ? address : other?.address}</Typography>
             )}
             {type === 'mosaic' && mosaics.length > 0 && (
               <TextField select slotProps={{ htmlInput: { 'aria-label': t('metadata.mosaic_label') } }} value={targetId} onChange={(e) => setTargetId(e.target.value)} fullWidth>
@@ -735,9 +750,29 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
   if (embedded) return formBody;
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <TabCard value="metadata" tabs={[{ value: 'metadata', label: t('home.nav_metadata'), icon: <DataObjectOutlinedIcon sx={{ fontSize: 14 }} /> }]}>
-        {formBody}
+      <TabCard
+        value={pageTab}
+        onChange={(v) => setSearchParams(v === 'social' ? { tab: 'social' } : {}, { replace: true })}
+        tabs={[
+          { value: 'metadata', label: t('metadata.tab_settings'), hidden: sssProfile },
+          { value: 'social', label: t('social.title') },
+        ]}
+      >
+        {pageTab === 'social'
+          ? <SocialDirectoryView hideTitle onRegister={() => setRegisterOpen(true)} />
+          : formBody}
       </TabCard>
+
+      {/* ソーシャルメタデータの登録設定: 一覧の検索窓の右の「登録」から開くポップアップ。 */}
+      <Dialog open={registerOpen} onClose={() => setRegisterOpen(false)} maxWidth="sm" fullWidth scroll="paper">
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 1 }}>
+          {t('social.register_title')}
+          <IconButton aria-label={t('common.close')} onClick={() => setRegisterOpen(false)}><CloseIcon /></IconButton>
+        </DialogTitle>
+        <Box sx={{ overflowY: 'auto' }}>
+          <SocialMetadataEditor embedded onClose={() => setRegisterOpen(false)} />
+        </Box>
+      </Dialog>
     </Box>
   );
 }

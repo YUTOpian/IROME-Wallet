@@ -17,6 +17,7 @@ import { getNetworkConfig } from './network';
 import { BONDED_LIFETIME_MS } from './tx';
 import { buildTransactionUri, parseTransactionUri } from './txUri';
 import type { FeeSpeed } from './feeSpeed';
+import { newLocalId } from '../random';
 
 const TX_TYPE_MOSAIC_DEFINITION = 0x414d;
 const TX_TYPE_MOSAIC_SUPPLY_CHANGE = 0x424d;
@@ -98,7 +99,7 @@ interface LooseAggregate extends LooseInner {
 
 const num = (v: { value: number } | number | undefined): number => (v === undefined ? 0 : typeof v === 'number' ? v : v.value);
 const hex16 = (v: bigint) => v.toString(16).toUpperCase().padStart(16, '0');
-const newUid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+const newUid = newLocalId;
 
 export interface ParseAggregateUriWallet {
   address: string; // base32

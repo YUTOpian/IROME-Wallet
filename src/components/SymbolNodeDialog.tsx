@@ -9,7 +9,7 @@ import { diagnoseSymbolNodes, isNodeSwitched, resolveNode, testNode } from '../l
 import type { NodeDiagnosis } from '../lib/symbol/api';
 import { NETWORKS } from '../lib/symbol/constants';
 import { MijinReadFailure, detectNodeNetwork, normalizeNodeUrl } from '../lib/symbol/mijin';
-import { useSssProfile, useWatchOnly } from '../hooks/useWatchOnly';
+import { useLedgerProfile, useSssProfile, useWatchOnly } from '../hooks/useWatchOnly';
 import { isAllowedNodeUrl } from '../lib/nodePolicy';
 
 type TestState = NodeDiagnosis | 'loading';
@@ -41,6 +41,7 @@ export default function SymbolNodeDialog({ open, onClose }: { open: boolean; onC
   // A view-only / SSS profile is tied to the network of its address: the network cannot change under it.
   const watchOnly = useWatchOnly();
   const sssProfile = useSssProfile();
+  const ledgerProfile = useLedgerProfile();
   const networkLocked = watchOnly || sssProfile;
   // mijin v2: its settings were read from the node (until then there is no node list, only the form to add one).
   const isMijin = network === 'mijin';
@@ -165,6 +166,7 @@ export default function SymbolNodeDialog({ open, onClose }: { open: boolean; onC
     <Dialog open={open} onClose={() => !adding && onClose()} fullWidth maxWidth="xs">
       <DialogTitle>{t('settings.snode_title')} ({NETWORKS[network].label})</DialogTitle>
       <DialogContent sx={{ px: 1 }}>
+        {ledgerProfile && <Alert severity="warning" sx={{ mx: 2, mb: 1.5 }}>{t('ledger.guard_node_caution')}</Alert>}
         {notice && <Alert severity="success" sx={{ mx: 2, mb: 1.5 }}>{notice}</Alert>}
         {isMijin && (
           <Box sx={{ px: 2, pb: 1.5 }}>
