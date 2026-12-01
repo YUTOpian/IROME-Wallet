@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Box, Button, Typography, Alert, LinearProgress } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { shuffled } from '../lib/random';
 
 const QUESTION_COUNT = 4;
 const CHOICE_COUNT = 4;
@@ -12,22 +13,13 @@ interface Question {
   choices: string[];
 }
 
-function shuffle<T>(items: T[]): T[] {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
 // Wrong choices come from the person's own phrase, so none can be ruled out as "not even in my phrase".
 function buildQuestions(words: string[]): Question[] {
-  const positions = shuffle(words.map((_, i) => i)).slice(0, QUESTION_COUNT).sort((a, b) => a - b);
+  const positions = shuffled(words.map((_, i) => i)).slice(0, QUESTION_COUNT).sort((a, b) => a - b);
   return positions.map((position) => {
     const answer = words[position];
-    const others = shuffle([...new Set(words)].filter((w) => w !== answer)).slice(0, CHOICE_COUNT - 1);
-    return { position, answer, choices: shuffle([answer, ...others]) };
+    const others = shuffled([...new Set(words)].filter((w) => w !== answer)).slice(0, CHOICE_COUNT - 1);
+    return { position, answer, choices: shuffled([answer, ...others]) };
   });
 }
 

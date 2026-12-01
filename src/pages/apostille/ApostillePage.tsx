@@ -1,13 +1,16 @@
 import { useTranslation } from 'react-i18next';
 import DesktopPage from '../../components/DesktopPage';
+import { useNoKey } from '../../hooks/useWatchOnly';
 import ApostilleTabs from './ApostilleTabs';
 
-// NEM の「アポスティーユ」（公証）の単独の画面（サービス → アポスティーユ）。Home の「アポスティーユ」リボンと同じ内容。
+// 「アポスティーユ」（公証）の画面（サービス → アポスティーユ）: 作成 / 監査 / 履歴 / エクスプローラー。
+// 作成には鍵が要るので、閲覧用・Ledger・SSS のプロファイルは、監査・履歴・エクスプローラーだけ。
 export default function ApostillePage() {
   const { t } = useTranslation();
+  const noKey = useNoKey();
   return (
     <DesktopPage title={t('apostille.title')}>
-      <ApostilleTabs />
+      <ApostilleTabs canCreate={!noKey} />
     </DesktopPage>
   );
 }

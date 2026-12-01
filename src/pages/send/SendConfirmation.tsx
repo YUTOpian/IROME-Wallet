@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Box, Typography, Button, Divider } from '@mui/material';
+import { Alert, Box, Typography, Button, Checkbox, Divider, FormControlLabel } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import AppToolBar from '../../components/AppToolBar';
@@ -18,6 +18,9 @@ import { useTrust } from '../../hooks/useAddressBook';
 import { useAddressBookStore } from '../../store/addressBookStore';
 import { displayName, entryKey } from '../../lib/addressBook';
 import { checkSignerTrust } from '../../lib/signerTrust';
+import { addressEnds, ledgerReviewReasons, ledgerSendBlock } from '../../lib/ledgerGuard';
+import { getCustomNode } from '../../lib/symbol/network';
+import { getNemCustomNode } from '../../lib/nem/network';
 import { parseWatchAddress } from '../../lib/watchAddress';
 import { WalletsHelper } from '../../lib/storage';
 import { getMosaicInfos, quoteFee, sendTransfer, signTransferForExport, SymbolSendError } from '../../lib/symbol/api';
@@ -84,6 +87,10 @@ export default function SendConfirmation() {
   const feeSpeed = useAppStore((s) => s.sendFeeSpeed ?? s.defaultFeeSpeed);
   const clearReceiverAddress = useAppStore((s) => s.clearReceiverAddress);
   const clearSendDraft = useAppStore((s) => s.clearSendDraft);
+  // Ledger のプロファイル：送金先を連絡先に限る設定（lib/ledgerGuard.ts）。
+  const strictRecipients = useAppStore((s) => s.ledgerStrictRecipients);
+  // 初めての宛先・自分で選んだノードの警告を確認したか（この画面を開くたびに、まだ確認していない状態から）。
+  const [reviewed, setReviewed] = useState(false);
 
   const CURRENCY_SYMBOL = currencySymbol();
   const CURRENCY_DIVISIBILITY = currencyDivisibility();
@@ -119,6 +126,13 @@ export default function SendConfirmation() {
 
   // マイ連絡先：送り先が連絡先なら名前も見せ、ブラックリストの相手なら警告する。
   const { trust: destTrust, entry: destContact } = useTrust(receiverAddress);
+  // Ledger のガード：止める理由（複数モザイク・連絡先に限る設定）と、再確認が要る理由（初めての宛先・自分で選んだノード）。
+  const isLedger = ledgerWallet !== null;
+  const pickedNode = isNem ? getNemCustomNode() : getCustomNode();
+  const guardBlock = ledgerSendBlock({ ledger: isLedger, strict: strictRecipients, trust: destTrust, extraMosaics: noMosaics ? 0 : extras.length });
+  const reviewReasons = ledgerReviewReasons({ ledger: isLedger, trust: destTrust, pickedNode });
+  const reviewPending = guardBlock === null && reviewReasons.length > 0 && !reviewed;
+  const ends = addressEnds(receiverAddress);
   // 送金できたあと、マイ連絡先に無い相手なら「保存しますか」を出す。出している間は Home に戻らない。
   const [savePromptAddress, setSavePromptAddress] = useState<string | null>(null);
 
@@ -328,6 +342,17 @@ export default function SendConfirmation() {
 
   // Ledger：デバイスの選択はボタンを押した直後にしかできないので、ここ（押した直後）で接続してから署名に進む。
   const startLedger = async (exportFlag: boolean) => {
+    // 押した瞬間の最新の状態で、もう一度調べる（画面の表示とは別に）。止める理由があれば、デバイスにつなぐ前にやめる。
+    const blockNow = ledgerSendBlock({
+      ledger: true,
+      strict: useAppStore.getState().ledgerStrictRecipients,
+      trust: await checkSignerTrust(receiverAddress),
+      extraMosaics: noMosaics ? 0 : extras.length,
+    });
+    if (blockNow !== null) {
+      setErrorMessage(t(blockNow === 'multi_mosaic' ? 'ledger.guard_multi_blocked' : 'ledger.guard_strict_blocked'));
+      return;
+    }
     setExportMode(exportFlag);
     const link = preferredLedgerLink();
     if (link === null) {
@@ -387,6 +412,33 @@ export default function SendConfirmation() {
         {destTrust === 'black' && (
           <Alert severity="error" sx={{ mb: 2 }}>{t('addressbook.recipient_blacklisted', { name: destContact ? displayName(destContact) : '' })}</Alert>
         )}
+        {guardBlock === 'multi_mosaic' && <Alert severity="error" sx={{ mb: 2 }}>{t('ledger.guard_multi_blocked')}</Alert>}
+        {guardBlock === 'strict_unknown' && (
+          <Alert
+            severity="error"
+            sx={{ mb: 2 }}
+            action={<Button color="inherit" size="small" onClick={() => navigate('/account?tab=addressbook')}>{t('ledger.guard_open_addressbook')}</Button>}
+          >
+            {t('ledger.guard_strict_blocked')}
+          </Alert>
+        )}
+        {guardBlock === null && reviewReasons.includes('first_recipient') && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            <Typography sx={{ fontWeight: 'bold' }}>{t('ledger.guard_first_title')}</Typography>
+            <Typography variant="body2" sx={{ mt: 0.5 }}>{t('ledger.guard_first_text')}</Typography>
+            <Typography sx={{ mt: 1, fontFamily: 'monospace', fontSize: '1.05rem', fontWeight: 'bold', wordBreak: 'break-all' }}>{prettyChainAddress(receiverAddress)}</Typography>
+          </Alert>
+        )}
+        {guardBlock === null && reviewReasons.includes('picked_node') && (
+          <Alert severity="warning" sx={{ mb: 2 }}>{t('ledger.guard_picked_node', { url: pickedNode.replace(/^https?:\/\//, '') })}</Alert>
+        )}
+        {guardBlock === null && reviewReasons.length > 0 && (
+          <FormControlLabel
+            control={<Checkbox checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />}
+            label={<Typography sx={{ fontSize: 14 }}>{t('ledger.guard_review_check')}</Typography>}
+            sx={{ mb: 1.5, alignItems: 'flex-start', '& .MuiCheckbox-root': { pt: 0.5 } }}
+          />
+        )}
         <Box sx={{ bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 3, py: 1 }}>
           {rows.map((row, i) => (
             <Box key={row.label}>
@@ -412,6 +464,9 @@ export default function SendConfirmation() {
       {/* Action area: full width, with the call to action as a proper large button. */}
       <Box sx={{ px: 3, py: 2.5 }}>
         <Box sx={{ maxWidth: 560, mx: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
+          {isLedger && guardBlock === null && (
+            <Alert severity="info" sx={{ width: '100%' }}>{t('ledger.guard_compare', { head: ends.head, tail: ends.tail || ends.head })}</Alert>
+          )}
           {encryptBlocked && <Alert severity="warning" sx={{ width: '100%' }}>{t(sssEncryptBlocked ? 'sss.no_encrypt' : 'ledger.no_encrypt')}</Alert>}
           <Typography>{sending ? (ledgerWallet ? t('ledger.confirm_on_device') : sssWallet ? t('sss.confirm_in_extension') : t('send.sending')) : t('send.confirmation_ready')}</Typography>
           <Button
@@ -419,7 +474,7 @@ export default function SendConfirmation() {
             color="primary"
             size="large"
             fullWidth
-            disabled={sending || encryptBlocked}
+            disabled={sending || encryptBlocked || guardBlock !== null || reviewPending}
             onClick={() => { if (ledgerWallet) { void startLedger(false); } else if (sssWallet) { setExportMode(false); void onPassed('', false); } else { setExportMode(false); setShowPinDialog(true); } }}
             startIcon={ledgerWallet ? <UsbOutlinedIcon /> : sssWallet ? <ExtensionOutlinedIcon /> : <LockOutlinedIcon />}
             sx={{ py: 1.5 }}
@@ -432,7 +487,7 @@ export default function SendConfirmation() {
               variant="outlined"
               color="primary"
               fullWidth
-              disabled={sending || encryptBlocked}
+              disabled={sending || encryptBlocked || guardBlock !== null || reviewPending}
               onClick={() => { if (ledgerWallet) { void startLedger(true); } else if (sssWallet) { setExportMode(true); void onPassed('', true); } else { setExportMode(true); setShowPinDialog(true); } }}
               startIcon={<QrCode2OutlinedIcon />}
             >

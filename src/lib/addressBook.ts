@@ -4,6 +4,7 @@
 import type { ChainKey } from './chain';
 
 import type { SymbolNetwork } from './symbol/constants';
+import { newUuid } from './random';
 
 export type AddressNetwork = SymbolNetwork;
 
@@ -65,9 +66,7 @@ export function keyOf(entry: Pick<AddressBookEntry, 'chain' | 'network' | 'addre
 }
 
 export function newId(): string {
-  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
-  if (c?.randomUUID) return c.randomUUID();
-  return `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  return newUuid('c');
 }
 
 // 制御文字を落として長さを切る（インポートしたファイルは信用しない）。

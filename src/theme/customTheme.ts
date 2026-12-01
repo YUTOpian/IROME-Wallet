@@ -14,6 +14,7 @@
 //   :root { --kasane-bg: #101010; ... }                       … すべてのチェーンの画面
 //   :root[data-chain='nem'] { --kasane-accent: #7ED1C0; }      … NEM の画面だけ上書き（symbol / nem / mijin / base）
 // base は、スタート画面・プロファイル選択など、チェーンに属さない画面。
+import { newUuid } from '../lib/random';
 
 export type CustomMode = 'dark' | 'light';
 
@@ -647,8 +648,7 @@ const THEME_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** 保存するテーマの目印。 */
 export function newThemeId(): string {
-  const uuid = (globalThis.crypto as Crypto | undefined)?.randomUUID?.();
-  return uuid ?? `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  return newUuid('t');
 }
 
 /**

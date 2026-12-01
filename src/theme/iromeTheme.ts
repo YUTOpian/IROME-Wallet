@@ -583,7 +583,7 @@ export function createIromeTheme(requestedMode: ThemeMode, chain: DesignKey = 's
           },
         },
       },
-      // 折りたたみ（ノード構築の手順など）の枠も、カードと同じ半透明の背景にする。
+      // 折りたたみの枠も、カードと同じ半透明の背景にする。
       MuiAccordion: { styleOverrides: { root: { backgroundColor: tokens.cardBg } } },
       // 警告などの枠（Alert）も、ホームのカードと同じ角丸にする。
       MuiAlert: { styleOverrides: { root: { borderRadius: tokens.cardRadius } } },

@@ -9,7 +9,6 @@ import {
   DEFAULT_VOTING_LIMITS, checkVotingRange, defaultVotingRange, isVotingPublicKeyHex, parseEpoch, planVotingLink, planVotingUnlink, votingLifetime,
 } from '../../lib/symbol/votingKeys';
 import type { LinkedVotingKey, VotingLink } from '../../lib/symbol/votingKeys';
-import { useNodeKeysStore } from '../../store/nodeKeysStore';
 import { Field, FormRow, ValueBox } from '../multisig/parts';
 
 /** A voting key change the person asked for, handed to the page (which shows the confirmation, asks for the password and sends it). */
@@ -33,11 +32,6 @@ export default function VotingKeyPanel({ status, busy, extraFeeBytes = 0, onRequ
   const { t } = useTranslation();
   const [ctx, setCtx] = useState<VotingContext | null>(null);
   const [fee, setFee] = useState<bigint | null>(null);
-  // 「ノード」画面から渡された投票鍵（あれば）。入力欄に入れるだけで、リンクは、このあとの確認とパスワードを通ったときにだけ送られる。
-  const handedVoting = useNodeKeysStore((st) => st.pending?.voting ?? null);
-  // 渡された投票鍵の期間（鍵の木のファイルのヘッダから分かったときだけ）。あれば、既定の期間のかわりに入れる。
-  const handedStart = useNodeKeysStore((st) => st.pending?.votingStart ?? null);
-  const handedEnd = useNodeKeysStore((st) => st.pending?.votingEnd ?? null);
   const [keyText, setKeyText] = useState('');
   const [startText, setStartText] = useState('');
   const [endText, setEndText] = useState('');
@@ -60,14 +54,11 @@ export default function VotingKeyPanel({ status, busy, extraFeeBytes = 0, onRequ
   // The links on the chain changed (a change went through, or the status was reloaded) or the epoch became known: start the form afresh.
   useEffect(() => {
     const range = defaultVotingRange(ctx?.currentEpoch ?? null, linked, limits);
-    // 渡された投票鍵が、すでにリンクされているときは、入れない
-    const useHanded = handedVoting !== null && !linked.some((k) => k.publicKey.toUpperCase() === handedVoting);
-    setKeyText(useHanded ? handedVoting : '');
-    const handedRange = useHanded && handedStart !== null && handedEnd !== null;
-    setStartText(handedRange ? String(handedStart) : range ? String(range.startEpoch) : '');
-    setEndText(handedRange ? String(handedEnd) : range ? String(range.endEpoch) : '');
+    setKeyText('');
+    setStartText(range ? String(range.startEpoch) : '');
+    setEndText(range ? String(range.endEpoch) : '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linkedSignature, ctx, handedVoting, handedStart, handedEnd]);
+  }, [linkedSignature, ctx]);
 
   const start = parseEpoch(startText);
   const end = parseEpoch(endText);

@@ -7,7 +7,6 @@ import SearchIcon from '@mui/icons-material/Search';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import SocialMetadataCard, { SocialAvatar } from './SocialMetadataView';
 import { prettyChainAddress } from '../lib/chainApi';
@@ -22,7 +21,7 @@ import { fetchSocialDirectoryPage, matchesSocialQuery } from '../lib/symbol/soci
 import type { SocialDirectoryItem, SocialDirectoryPage } from '../lib/symbol/socialMetadata';
 import { cardRadius } from '../theme/cardRadius';
 
-// 「サービス」の「ソーシャルメタデータ」: S.M.D（実際に登録されているものを見る・検索する）と、登録（自分のアドレスに登録する）の2択。
+// 「メタデータ」画面の「ソーシャルメタデータ」タブ: S.M.D（実際に登録されているものを見る・検索する）と、登録ボタン（自分のアドレスに登録する）。
 
 const MAX_PAGES = 1000; // 100件 × 1,000ページ。登録数の上限ではなく、終わらないときの安全装置（最後のページまで読む）
 const PAGE_TRIES = 3; // 1ページあたりの試行回数（一時的な失敗で、以降の登録が丸ごと読み込まれなくなるのを防ぐ）
@@ -44,23 +43,8 @@ async function fetchPageWithRetry(page: number, isCancelled: () => boolean): Pro
 
 const SHOW_STEP = 60; // 一度に並べる数（アイコンを取りに行く数を抑える）
 
-function BigTile({ icon, label, onClick }: { icon: ReactElement; label: string; onClick: () => void }): ReactElement {
-  return (
-    <ButtonBase
-      onClick={onClick}
-      sx={{
-        width: 78, height: 78, borderRadius: '18px', bgcolor: 'primary.main', color: 'primary.contrastText',
-        display: 'flex', flexDirection: 'column', gap: 0.5, fontWeight: 'bold', fontSize: '0.8rem',
-      }}
-    >
-      {icon}
-      {label}
-    </ButtonBase>
-  );
-}
-
 /** S.M.D の一覧（画面の中身）。登録された順（新しい順）に、ノードから100件ずつ、最後のページまで集める。 */
-export function SocialDirectoryView(): ReactElement {
+export function SocialDirectoryView({ onRegister, hideTitle = false }: { onRegister?: () => void; hideTitle?: boolean } = {}): ReactElement {
   const { t } = useTranslation();
   const network = useAppStore((s) => s.network);
   const [items, setItems] = useState<SocialDirectoryItem[]>([]);
@@ -122,7 +106,8 @@ export function SocialDirectoryView(): ReactElement {
   return (
     <>
       <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
-        <Typography sx={{ fontSize: '1.4rem', fontWeight: 400, color: 'primary.main', mb: 2 }}>{t('social.title')}</Typography>
+        {!hideTitle && <Typography sx={{ fontSize: '1.4rem', fontWeight: 400, color: 'primary.main', mb: 2 }}>{t('social.title')}</Typography>}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2, maxWidth: 560 }}>
         <TextField
           value={query}
           onChange={(e) => { setQuery(e.target.value); setShown(SHOW_STEP); }}
@@ -133,8 +118,14 @@ export function SocialDirectoryView(): ReactElement {
             input: { startAdornment: <SearchIcon fontSize="small" sx={{ mr: 1, color: 'text.secondary' }} />, sx: { borderRadius: 6 } },
             htmlInput: { 'aria-label': t('social.search'), autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false },
           }}
-          sx={{ mb: 2, maxWidth: 560 }}
+          sx={{ flex: 1, minWidth: 0 }}
         />
+        {onRegister !== undefined && (
+          <Button variant="contained" startIcon={<PersonAddAltOutlinedIcon />} onClick={onRegister} sx={{ flexShrink: 0, height: 40, borderRadius: 6, px: 2.5, whiteSpace: 'nowrap' }}>
+            {t('social.menu_register')}
+          </Button>
+        )}
+        </Box>
         {hiddenCount > 0 && (
           <Box sx={{ mb: 2 }}>
             <Button
@@ -206,28 +197,6 @@ export function SocialDirectoryView(): ReactElement {
         onClose={() => setAddingContact(null)}
         initial={selected === null ? undefined : { address: selected.address, name: selected.meta.name || selected.meta.namespace, memo: contactMemo, list: addingContact ?? 'white' }}
       />
-    </>
-  );
-}
-
-/** 「サービス」のタイルを押したときの、最初のダイアログ: S.M.D（一覧の画面へ）と 登録（登録の画面へ）。 */
-export default function SocialMenuDialog({ open, onClose }: { open: boolean; onClose: () => void }): ReactElement {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  return (
-    <>
-      <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ color: 'primary.main', fontWeight: 'bold' }}>{t('social.title')}</DialogTitle>
-        <DialogContent>
-          <Box sx={{ display: 'flex', justifyContent: 'space-around', gap: 2, py: 1 }}>
-            <BigTile icon={<SearchIcon />} label={t('social.menu_smd')} onClick={() => { onClose(); navigate('/social-directory'); }} />
-            <BigTile icon={<PersonAddAltOutlinedIcon />} label={t('social.menu_register')} onClick={() => { onClose(); navigate('/social-metadata'); }} />
-          </Box>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2, justifyContent: 'flex-start' }}>
-          <Button variant="outlined" color="inherit" onClick={onClose} sx={{ minWidth: 120, py: 1 }}>{t('common.cancel')}</Button>
-        </DialogActions>
-      </Dialog>
     </>
   );
 }

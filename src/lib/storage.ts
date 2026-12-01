@@ -11,7 +11,7 @@ import { addressBody } from './watchAddress';
 import { nemAccountFromMnemonic } from './nem/hd';
 import { MnemonicHelper, SYMBOL_TESTNET_COIN_TYPE } from './symbol/hd';
 import { purgeAccountData } from './accountPurge';
-import { encryptString, decryptString } from './secretCrypto';
+import { encryptString, decryptString, isLegacyCipher } from './secretCrypto';
 import { compareAccounts, Wallet, Wallets } from './wallet';
 import type { StoredHarvestKeys } from './wallet';
 
@@ -894,9 +894,15 @@ export class WalletsHelper {
       const wallets = await Storage.loadWallets();
       const stored = wallets.get(wallet.id);
       if (stored) {
+        // encryptSecret は、保存してある暗号文のすべて（秘密鍵・預かっている元の鍵・ニーモニック・テストネット鍵・
+        // ハーベスト鍵）を作り直す。保存側にも同じ範囲を写さないと、旧形式のまま残るものが出て、
+        // 毎回この移行（scrypt）が走り、旧形式の検証器（bcrypt）も捨てられない。
         stored.encryptedSecret = wallet.encryptedSecret;
         stored.stash = wallet.stash;
         stored.encryptedMnemonic = wallet.encryptedMnemonic;
+        // 作り直している間に、画面で保存し直された値は上書きしない（保存側がまだ旧形式のときだけ写す）。
+        if (isLegacyCipher(stored.encryptedTestnetSecret)) stored.encryptedTestnetSecret = wallet.encryptedTestnetSecret;
+        if (isLegacyCipher(stored.encryptedHarvestKeys)) stored.encryptedHarvestKeys = wallet.encryptedHarvestKeys;
         await Storage.saveWallets(wallets);
       }
     } catch {

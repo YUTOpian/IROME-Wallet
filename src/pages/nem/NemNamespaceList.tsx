@@ -6,23 +6,30 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import AddCircleIcon from '@mui/icons-material/AddCircle';
+import LanguageOutlinedIcon from '@mui/icons-material/LanguageOutlined';
+import SearchIcon from '@mui/icons-material/Search';
 import TabCard from '../../components/TabCard';
 import AutorenewIcon from '@mui/icons-material/Autorenew';
 import CloseIcon from '@mui/icons-material/Close';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { WalletsHelper } from '../../lib/storage';
 import { fetchNemOwnedNamespaces, fetchNemPendingNamespaces, nemExplorerNamespaceUrl } from '../../lib/nem/api';
 import type { NemOwnedNamespace } from '../../lib/nem/api';
 import { useAppStore } from '../../store/appStore';
 import { useNoKey } from '../../hooks/useWatchOnly';
+import { ConfigurePanel, SearchPanel } from './NemDns';
 import NemNamespaceRegister from './NemNamespaceRegister';
 import NemNamespaceRenew from './NemNamespaceRenew';
 import { renewableNemNamespaces } from '../../lib/nem/namespaceRenew';
 import { cardRadius } from '../../theme/cardRadius';
 
 type SortKey = 'name' | 'expiry';
-export type NemNamespaceTab = 'held' | 'create_root' | 'create_child';
+export type NemNamespaceTab = 'held' | 'create_root' | 'create_child' | 'dns_search' | 'dns_config';
+
+// 「ネームスペース検索」「DNS設定」のタブの中身を置く余白（一覧と同じ）。
+const dnsPanelSx = { width: '100%', px: { xs: 2, md: 4 }, pt: 1.5, pb: 3, boxSizing: 'border-box' } as const;
 
 function compareRows(a: NemOwnedNamespace, b: NemOwnedNamespace, key: SortKey): number {
   if (key === 'name') return a.name.localeCompare(b.name);
@@ -41,6 +48,9 @@ export default function NemNamespaceList({ initialTab = 'held' }: { initialTab?:
   const watchOnly = useNoKey();
   const compact = useMediaQuery(theme.breakpoints.down('md'));
   const [tab, setTab] = useState<NemNamespaceTab>(initialTab);
+  // DNS の検索は ?name= で名前を渡せる（古い /dns?name= のリンクもここへ来る）。NEM の DNS は全ネットワークで使える。
+  const [searchParams] = useSearchParams();
+  const dnsName = searchParams.get('name') ?? '';
   // The renew dialog: the root it opens on (null = closed).
   const [renewName, setRenewName] = useState<string | null>(null);
 
@@ -121,7 +131,10 @@ export default function NemNamespaceList({ initialTab = 'held' }: { initialTab?:
     setTab('held');
   };
 
-  const creating = (tab === 'create_root' || tab === 'create_child') && !watchOnly;
+  // 閲覧用などで出さないタブが開かれていたら、保有一覧に戻す。DNS設定は署名が要る。
+  const tabAllowed = tab === 'held' || tab === 'dns_search' || !watchOnly;
+  const shownTab: NemNamespaceTab = tabAllowed ? tab : 'held';
+  const creating = shownTab === 'create_root' || shownTab === 'create_child';
   // 公式の「ネームスペースの更新」: 期限が近い（または切れた）ルートの行のボタンから、ポップアップで更新する。
   const renewButton = (r: NemOwnedNamespace) => !watchOnly && renewableNemNamespaces([r]).length > 0 && (
     <Tooltip title={t('nemns.renew_title')}>
@@ -134,16 +147,27 @@ export default function NemNamespaceList({ initialTab = 'held' }: { initialTab?:
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <TabCard
-        value={watchOnly ? 'held' : tab}
+        value={shownTab}
         onChange={setTab}
         tabs={[
           { value: 'held', label: t('namespace.tab_held') },
           { value: 'create_root', label: t('namespace.tab_create_root'), icon: <AddCircleIcon fontSize="small" />, hidden: watchOnly },
           { value: 'create_child', label: t('namespace.tab_create_child'), icon: <AddCircleIcon fontSize="small" />, hidden: watchOnly },
+          { value: 'dns_search', label: t('namespace.tab_dns_search'), icon: <SearchIcon fontSize="small" /> },
+          { value: 'dns_config', label: t('namespace.tab_dns_config'), icon: <LanguageOutlinedIcon fontSize="small" />, hidden: watchOnly },
         ]}
       >
       {creating ? (
         <NemNamespaceRegister key={tab} embedded fixedKind={tab === 'create_child' ? 'child' : 'root'} onShowList={showHeld} />
+      ) : shownTab === 'dns_search' ? (
+        <Box sx={dnsPanelSx}>
+          <Alert severity="info" sx={{ mb: 2 }}>{t('nemdns.search_about')}</Alert>
+          <SearchPanel initialName={dnsName} />
+        </Box>
+      ) : shownTab === 'dns_config' ? (
+        <Box sx={dnsPanelSx}>
+          <ConfigurePanel />
+        </Box>
       ) : (
         <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, pb: 3, boxSizing: 'border-box' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 2, rowGap: 0.5, mt: 1.5, mb: 1 }}>

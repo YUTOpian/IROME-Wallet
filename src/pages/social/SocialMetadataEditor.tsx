@@ -11,6 +11,7 @@ import PasswordDialog from '../../components/PasswordDialog';
 import { SocialAvatar } from '../../components/SocialMetadataView';
 import { fieldBoxSx } from '../../components/fieldBox';
 import { WalletsHelper } from '../../lib/storage';
+import { SssError, sssErrorKey } from '../../lib/sss';
 import type { Wallet } from '../../lib/storage';
 import { explorerTxUrl, fetchBalances, fetchMetadataValue, quoteMetadataFee, setMetadata } from '../../lib/symbol/api';
 import { quoteAggregate, sendAggregate } from '../../lib/symbol/aggregateApi';
@@ -193,7 +194,9 @@ export default function SocialMetadataEditor({ embedded = false, account, onClos
       onSent?.();
       if (embedded) onClose?.();
     } catch (error) {
-      setSendError(classifyError(error));
+      // SSS Extension で拒否された・連携できていない・ネットワークが違う、などは専用の文言で知らせる。
+      if (error instanceof SssError) setErrorMessage(t(sssErrorKey(error)));
+      else setSendError(classifyError(error));
     } finally {
       setSending(false);
     }

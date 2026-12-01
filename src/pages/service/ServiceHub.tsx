@@ -3,34 +3,26 @@ import DnsOutlinedIcon from '@mui/icons-material/DnsOutlined';
 import PetsOutlinedIcon from '@mui/icons-material/PetsOutlined';
 import VerifiedOutlinedIcon from '@mui/icons-material/VerifiedOutlined';
 import DrawOutlinedIcon from '@mui/icons-material/DrawOutlined';
-import LanguageOutlinedIcon from '@mui/icons-material/LanguageOutlined';
 import HowToVoteOutlinedIcon from '@mui/icons-material/HowToVoteOutlined';
 import SwapHorizOutlinedIcon from '@mui/icons-material/SwapHorizOutlined';
 import TerminalOutlinedIcon from '@mui/icons-material/TerminalOutlined';
-import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined';
-import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useState } from 'react';
 import ChoiceCard, { choiceGridSx } from '../../components/ChoiceCard';
-import SocialMenuDialog from '../../components/SocialDirectory';
 import { useAppStore } from '../../store/appStore';
-import { useLedgerProfile, useNoKey, useSssProfile } from '../../hooks/useWatchOnly';
+import { useNoKey, useSssProfile } from '../../hooks/useWatchOnly';
 
-// 「サービス」: the NEM extras (SuperNode Program, Apostille, Signed message, NEMonster, Voting) gathered behind one menu entry, as tiles. Symbol has Apostille, DNS and NEMonster.
+// 「サービス」: the NEM extras (SuperNode Program, Apostille, Signed message, NEMonster, Voting) gathered behind one menu entry, as tiles. Symbol has Apostille and NEMonster.
 export default function ServiceHub() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const chain = useAppStore((st) => st.chain);
-  const [socialOpen, setSocialOpen] = useState(false);
-  // 閲覧用 / Ledger のプロファイルは、ほかのサービス（署名に秘密鍵が要るもの）が使えないので、コンソール（Symbol ではノードも）だけ出す。
+  // 閲覧用 / Ledger のプロファイルは、ほかのサービス（署名に秘密鍵が要るもの）が使えないので、アポスティーユ（監査・履歴・エクスプローラーだけ。作成は出ない）だけ出す。
   const keyless = useNoKey(true);
   // SSS Extension のプロファイルは、トランザクションの署名で足りるサービス（DNS・NEMonster・投票・DAO）と、コンソールが使える。
-  // アポスティーユ（署名つき）と署名付きメッセージは、文章やハッシュそのものへの署名が要るので、SSS では使えない（出さない）。
+  // 署名付きメッセージは、文章そのものへの署名が要るので、SSS では使えない（出さない）。アポスティーユは、監査・履歴・エクスプローラーだけ使える（作成は出ない）。
   const sss = useSssProfile();
-  // Ledger のプロファイルは、サービスに出せるものが無い（メニューの「サービス」も出さない）。
-  const ledger = useLedgerProfile();
   // NEMonster is on both chains; the others are NEM only.
   const nemonsterTile = {
     icon: PetsOutlinedIcon,
@@ -41,8 +33,7 @@ export default function ServiceHub() {
   };
   // Apostille (notarization) is on both chains; the text says which blockchain the hash goes to.
   const apostilleTile = { icon: VerifiedOutlinedIcon, title: t('home.nav_apostille'), desc: t('service.apostille_desc', { context: chain === 'symbol' ? 'symbol' : undefined }), to: '/apostille' };
-  // DNS (a namespace's website and contacts) is on both chains.
-  const dnsTile = { icon: LanguageOutlinedIcon, title: t('home.nav_dns'), desc: t('service.dns_desc'), to: '/dns' };
+  // DNS (a namespace's website and contacts) moved to the 「ネームスペース」 screen (the 「ネームスペース検索」 and 「DNS設定」 tabs).
   // 署名付きメッセージ (a text signed with an account's key) is on both chains.
   const signmsgTile = { icon: DrawOutlinedIcon, title: t('home.nav_signmsg'), desc: t('service.signmsg_desc'), to: '/signed-message' };
   // 投票 (polls written as 0-coin transfers) is on both chains, with the same mechanism.
@@ -51,14 +42,9 @@ export default function ServiceHub() {
   const daoTile = { icon: AccountBalanceOutlinedIcon, title: t('home.nav_dao'), desc: t('service.dao_desc'), to: '/dao' };
   // コンソール (コードを打ち込んで動かす)。Symbol / NEM どちらでも（中身はチェーンに合わせて切り替わる）。
   const consoleTile = { icon: TerminalOutlinedIcon, title: t('home.nav_console'), desc: t('service.console_desc'), to: '/console' };
-  // ノード（symbol-bootstrap・Shoestring・Nodewatch をコマンドで動かす）は Symbol だけ。ウォレットの鍵は使わない（ローカルのエージェントが実行する）ので、閲覧用・SSS でも出す。Ledger には出さない。
-  const nodeTile = { icon: StorageOutlinedIcon, title: t('home.nav_node'), desc: t('service.node_desc'), to: '/node' };
-  // ソーシャルメタデータ (アドレスに SNS などの URL・名前・アイコンを登録する) は Symbol だけ。署名が要るので、秘密鍵のプロファイルと SSS Extension で使える。
-  const socialTile = { icon: VerifiedUserOutlinedIcon, title: t('social.title'), desc: t('social.service_desc'), to: '/social-metadata', open: 'social' as const };
   const nemTiles = [
     { icon: DnsOutlinedIcon, title: t('home.nav_supernode'), desc: t('service.supernode_desc'), to: '/supernode' },
     apostilleTile,
-    dnsTile,
     signmsgTile,
     nemonsterTile,
     votingTile,
@@ -68,20 +54,17 @@ export default function ServiceHub() {
     // Symbol 事後オプトイン（NEM Wallet 2.5.1 当時の画面）の体験。実際の送信はしない。パスワードは画面の中で聞く（事前オプトインも、確定のところで聞く）。
     { icon: SwapHorizOutlinedIcon, title: t('home.nav_post_optin'), desc: t('service.post_optin_desc'), to: '/post-optin' },
   ];
-  // Ledger のプロファイルは、サービスに出せるものが無い（メニューの「サービス」も出さない）。URL を直接開かれても、ホームに戻す。
-  if (ledger) return <Navigate to="/top" replace />;
-  const tiles = keyless ? (chain === 'symbol' ? [consoleTile, nodeTile] : [consoleTile])
-    : sss ? (chain === 'symbol' ? [socialTile, dnsTile, nemonsterTile, votingTile, daoTile, consoleTile, nodeTile] : [consoleTile])
-    : chain === 'symbol' ? [socialTile, apostilleTile, dnsTile, signmsgTile, nemonsterTile, votingTile, daoTile, consoleTile, nodeTile] : nemTiles;
+  const tiles = keyless ? [apostilleTile]
+    : sss ? (chain === 'symbol' ? [apostilleTile, nemonsterTile, votingTile, daoTile, consoleTile] : [apostilleTile, consoleTile])
+    : chain === 'symbol' ? [apostilleTile, signmsgTile, nemonsterTile, votingTile, daoTile, consoleTile] : nemTiles;
   return (
     <Box sx={{ minHeight: '100vh', pb: 4 }}>
       <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
         <Typography sx={{ fontSize: '1.4rem', fontWeight: 400 }}>{t('home.nav_service')}</Typography>
         <Box sx={{ ...choiceGridSx, justifyContent: 'start', mt: 2, gridAutoRows: '1fr' }}>
-          {tiles.map((s) => <ChoiceCard key={s.to} icon={s.icon} title={s.title} desc={s.desc} onClick={() => ('open' in s ? setSocialOpen(true) : navigate(s.to))} />)}
+          {tiles.map((s) => <ChoiceCard key={s.to} icon={s.icon} title={s.title} desc={s.desc} onClick={() => navigate(s.to)} />)}
         </Box>
       </Box>
-      <SocialMenuDialog open={socialOpen} onClose={() => setSocialOpen(false)} />
     </Box>
   );
 }

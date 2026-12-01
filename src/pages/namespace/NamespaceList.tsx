@@ -1,12 +1,14 @@
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Box, Button, Card, Checkbox, Chip, CircularProgress, Dialog, DialogTitle, FormControlLabel, IconButton, LinearProgress,
+  Alert, Box, Button, Card, Checkbox, Chip, CircularProgress, Dialog, DialogTitle, FormControlLabel, IconButton, LinearProgress,
   Link as MuiLink, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Tooltip,
   Typography, useMediaQuery,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import AddCircleIcon from '@mui/icons-material/AddCircle';
+import LanguageOutlinedIcon from '@mui/icons-material/LanguageOutlined';
+import SearchIcon from '@mui/icons-material/Search';
 import TabCard from '../../components/TabCard';
 import CloseIcon from '@mui/icons-material/Close';
 import DataObjectOutlinedIcon from '@mui/icons-material/DataObjectOutlined';
@@ -14,6 +16,7 @@ import LinkIcon from '@mui/icons-material/Link';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
 import AutorenewIcon from '@mui/icons-material/Autorenew';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { WalletsHelper } from '../../lib/storage';
 import { explorerAccountUrl, explorerMosaicUrl, explorerNamespaceUrl, fetchOwnedNamespaces } from '../../lib/symbol/api';
@@ -21,6 +24,7 @@ import type { OwnedNamespace } from '../../lib/symbol/api';
 import { useAppStore } from '../../store/appStore';
 import { useNoKey } from '../../hooks/useWatchOnly';
 import { MetadataEditor } from '../metadata/MetadataPage';
+import { ConfigurePanel, SearchPanel } from '../dns/SymbolDns';
 import NamespaceAlias from './NamespaceAlias';
 import NamespaceRegister from './NamespaceRegister';
 import NamespaceRenew from './NamespaceRenew';
@@ -31,7 +35,10 @@ import { isExpiringSoon, isRenewableRoot } from '../../lib/symbol/namespaceRenew
 import { cardRadius } from '../../theme/cardRadius';
 
 type SortKey = 'id' | 'name' | 'expiry';
-export type NamespaceTab = 'held' | 'create_root' | 'create_child';
+export type NamespaceTab = 'held' | 'create_root' | 'create_child' | 'dns_search' | 'dns_config';
+
+// 「ネームスペース検索」「DNS設定」のタブの中身を置く余白（一覧と同じ）。
+const dnsPanelSx = { width: '100%', px: { xs: 2, md: 4 }, pt: 1.5, pb: 3, boxSizing: 'border-box' } as const;
 
 function compareRows(a: OwnedNamespace, b: OwnedNamespace, key: SortKey): number {
   if (key === 'id') return a.id.localeCompare(b.id);
@@ -45,6 +52,7 @@ const dash = <Box component="span" aria-hidden sx={{ color: 'text.disabled' }}>�
 // 「ネームスペース」: the namespaces the active wallet owns, as a table (cards on a phone).
 // The tabs stay put: the two 「作成」 tabs swap only the part under them (no screen change), and
 // 「メタデータ追加」 and a row's 「エイリアス」 / 「更新」 buttons open a dialog on top of this screen.
+// 「ネームスペース検索」「DNS設定」は DNS（ネームスペースにサイトや連絡先を紐づける機能）の検索と設定の画面を、そのままタブにしたもの。
 export default function NamespaceList({ initialTab = 'held' }: { initialTab?: NamespaceTab }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -53,6 +61,10 @@ export default function NamespaceList({ initialTab = 'held' }: { initialTab?: Na
   const watchOnly = useNoKey(true); // SSS Extension のプロファイルも、取得・更新・エイリアスは署名できる
   const compact = useMediaQuery(theme.breakpoints.down('md'));
   const [tab, setTab] = useState<NamespaceTab>(initialTab);
+  // DNS の検索は ?name= で名前を渡せる（古い /dns?name= のリンクもここへ来る）。DNS は mijin では使えない。
+  const [searchParams] = useSearchParams();
+  const dnsName = searchParams.get('name') ?? '';
+  const dnsOk = network !== 'mijin';
   // The metadata dialog: null = closed; `id` is the namespace to pre-select (none from the top button).
   const [metadataDialog, setMetadataDialog] = useState<{ id?: string } | null>(null);
   // The alias (link / unlink) and renew dialogs: the namespace each opens on (null = closed).
@@ -171,17 +183,22 @@ export default function NamespaceList({ initialTab = 'held' }: { initialTab?: Na
     load();
   };
 
-  const creating = (tab === 'create_root' || tab === 'create_child') && !watchOnly;
+  // 閲覧用などで出さないタブが開かれていたら（URL・状態が古いとき）、保有一覧に戻す。DNS設定は署名が要る。
+  const tabAllowed = tab === 'held' || (tab === 'dns_search' ? dnsOk : tab === 'dns_config' ? dnsOk && !watchOnly : !watchOnly);
+  const shownTab: NamespaceTab = tabAllowed ? tab : 'held';
+  const creating = shownTab === 'create_root' || shownTab === 'create_child';
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <TabCard
-        value={watchOnly ? 'held' : tab}
+        value={shownTab}
         onChange={setTab}
         tabs={[
           { value: 'held', label: t('namespace.tab_held') },
           { value: 'create_root', label: t('namespace.tab_create_root'), icon: <AddCircleIcon fontSize="small" />, hidden: watchOnly },
           { value: 'create_child', label: t('namespace.tab_create_child'), icon: <AddCircleIcon fontSize="small" />, hidden: watchOnly },
+          { value: 'dns_search', label: t('namespace.tab_dns_search'), icon: <SearchIcon fontSize="small" />, hidden: !dnsOk },
+          { value: 'dns_config', label: t('namespace.tab_dns_config'), icon: <LanguageOutlinedIcon fontSize="small" />, hidden: watchOnly || !dnsOk },
         ]}
       >
       {creating ? (
@@ -192,6 +209,15 @@ export default function NamespaceList({ initialTab = 'held' }: { initialTab?: Na
           onShowList={showHeld}
           onSetMetadata={(id) => setMetadataDialog({ id })}
         />
+      ) : shownTab === 'dns_search' ? (
+        <Box sx={dnsPanelSx}>
+          <Alert severity="info" sx={{ mb: 2 }}>{t('symboldns.search_about')}</Alert>
+          <SearchPanel initialName={dnsName} />
+        </Box>
+      ) : shownTab === 'dns_config' ? (
+        <Box sx={dnsPanelSx}>
+          <ConfigurePanel />
+        </Box>
       ) : (
         <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, pb: 3, boxSizing: 'border-box' }}>
           {!watchOnly && <Box sx={{ mt: 1.5 }}><CosignAccountPicker accounts={accounts} onPick={() => { setSort(null); setRows([]); }} /></Box>}

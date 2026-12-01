@@ -1,35 +1,20 @@
-// PIN-based encryption for anything this app keeps at rest under a password: Wallet.encryptedSecret,
-// encryptedMnemonic, encryptedTestnetSecret, encryptedHarvestKeys (see wallet.ts). Split out of
-// storage.ts so this module can be read, tested and reasoned about on its own, with no dependency on
-// the Wallet/Wallets data model.
+// パスワードで暗号化して保存する値（Wallet.encryptedSecret / encryptedMnemonic / encryptedTestnetSecret /
+// encryptedHarvestKeys。wallet.ts を参照）の暗号化・復号。storage.ts から切り出したもので、Wallet / Wallets の
+// データモデルに依存せず、これだけで読める・テストできる。
 //
-// The PIN the person types (4-6 raw digits) is never used directly as an AES key/passphrase.
-// It's first stretched through PBKDF2-HMAC-SHA256 with a random per-secret salt and a high
-// iteration count, so an attacker who extracts the encrypted blob from IndexedDB still has
-// to brute-force the PIN through 210,000 PBKDF2 rounds per guess rather than a single cheap
-// AES decrypt. This uses the browser's native Web Crypto API (SubtleCrypto) rather than
-// crypto-js's pure-JS PBKDF2: crypto-js took ~2 seconds for one derivation at this iteration
-// count in testing (would mean a multi-second freeze on every PIN unlock/send/backup), while
-// SubtleCrypto's native implementation does the same work in the low tens of milliseconds.
-// AES-GCM (authenticated encryption) also replaces AES-CBC here, so a wrong PIN fails the
-// auth tag immediately instead of relying on "did this decrypt to plausible-looking UTF-8?"
-// as a proxy.
+// 形式（書くのは v3 だけ。v2 と CryptoJS 形式は、v3 へ移すために読めるだけ）:
+//   v3 : "v3:" + log2(N) + "." + r + "." + p + ":" + base64(salt) + ":" + base64(iv) + ":" + base64(ciphertext+authTag)
+//        パスワードを scrypt（メモリを食う鍵導出。GPU / ASIC での総当たりが PBKDF2 よりずっと高くつく）で伸ばし、
+//        AES-256-GCM で暗号化する。コストの数値は値の中に書いてあるので、あとで上げても古い値は読める。
+//        GCM の認証タグがあるので、間違ったパスワードや改ざんは必ず失敗する（「それらしい文字列に復号できたか」で判定しない）。
+//   v2 : "v2:" + base64(salt) + ":" + base64(iv) + ":" + base64(ciphertext+authTag)
+//        PBKDF2-HMAC-SHA256 210,000 回 + AES-256-GCM（ブラウザ標準の Web Crypto）。読むだけ。
+//   旧形式 : CryptoJS.AES.encrypt(message, password).toString()
+//        CryptoJS のパスフレーズ方式（EVP_BytesToKey/MD5 の鍵導出1回、AES-CBC）。読むだけ。認証タグが無いので、
+//        間違ったパスワードでも「それらしい文字列」になることがある。パスワードの確認には使わない（storage.ts の verify を参照）。
 //
-// New format (written by every encryptString call from now on):
-//   "v2:" + base64(salt) + ":" + base64(iv) + ":" + base64(ciphertext+authTag)
-// Old format (still readable, never written): CryptoJS.AES.encrypt(message, pin).toString()
-//   - i.e. CryptoJS's own passphrase mode (EVP_BytesToKey/MD5, embedded salt, AES-CBC).
-//   Kept decryptable so wallets created before this change don't lose their secret/
-//   mnemonic; they're transparently upgraded to the new format the next time
-//   encryptSecret() runs (Settings > PIN変更 flow), since that always re-encrypts through
-//   encryptString().
-//
-// Format v3 (written from now on): the password is stretched with scrypt (memory-hard, so GPU / ASIC
-// guessing is far more expensive than with PBKDF2) and the result opens AES-256-GCM:
-//   "v3:" + log2(N) + "." + r + "." + p + ":" + base64(salt) + ":" + base64(iv) + ":" + base64(ciphertext+authTag)
-// The cost parameters are stored in the value, so they can be raised later without breaking old values.
-// v2 (PBKDF2-SHA256 210,000 rounds) and the CryptoJS form stay readable only so they can be moved to v3
-// (WalletsHelper.deleteLegacyProfiles removes them); they are never written.
+// v2 と旧形式は、WalletsHelper の移行（decryptKey / decryptMnemonic が成功したとき、または設定のパスワード変更）で
+// v3 になる。移行できないものは WalletsHelper.deleteLegacyProfiles で消せる。
 import * as CryptoJS from 'crypto-js';
 import { scryptAsync } from '@noble/hashes/scrypt.js';
 

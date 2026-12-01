@@ -37,7 +37,6 @@ import { formatAtomic } from '../../lib/symbol/amount';
 import { hasBlocking, planAccountChecks, planNodeChecks } from '../../lib/symbol/harvestEligibility';
 import { CURRENCY_DIVISIBILITY, CURRENCY_SYMBOL } from '../../lib/symbol/constants';
 import { useAppStore } from '../../store/appStore';
-import { useNodeKeysStore } from '../../store/nodeKeysStore';
 import { Field, FormRow, SectionCard, ValueBox } from '../multisig/parts';
 import EligibilityList from './EligibilityList';
 import HarvestBlocksPanel from './HarvestBlocksPanel';
@@ -103,8 +102,7 @@ export default function HarvestSettings() {
   const [nodeCheck, setNodeCheck] = useState<HarvestNodeCheck | 'loading' | null>(null);
 
   // tabs: 「デリゲートハーベスティング」 / 「キーリンク」 / 「ハーベスト統計」
-  // 「ノード」画面から鍵を渡されて来たときは、はじめから「キーリンク」を開く。
-  const [tab, setTab] = useState<MainTab>(() => (useNodeKeysStore.getState().pending !== null ? 'keylink' : 'delegated'));
+  const [tab, setTab] = useState<MainTab>('delegated');
 
   // costs
   const [startFee, setStartFee] = useState<bigint | null>(null);

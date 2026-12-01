@@ -23,9 +23,10 @@ import { getNetworkConfig } from '../../lib/symbol/network';
 import { FormRow } from '../multisig/parts';
 import type { AggregateContext } from './AggregateItemForm';
 import { cardRadius } from '../../theme/cardRadius';
+import { newLocalId } from '../../lib/random';
 
 const mono = { fontFamily: 'monospace', wordBreak: 'break-all' } as const;
-const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+const uid = newLocalId;
 
 interface Props {
   ctx: AggregateContext;

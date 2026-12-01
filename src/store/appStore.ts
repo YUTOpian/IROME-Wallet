@@ -29,7 +29,7 @@ export type { AppLanguage };
 
 // Which section of Home is expanded (null = all collapsed). Kept in the store so coming back to
 // Home from the address book picker / the send confirmation screen shows the same section.
-export type HomePanel = 'mosaics' | 'invoice' | 'send' | 'apostille' | 'history' | 'network' | null;
+export type HomePanel = 'mosaics' | 'invoice' | 'send' | 'history' | 'network' | null;
 
 // Colour scheme of the whole app. 'dark' (the IROME stage, the default), 'light' (white),
 // 'blossom', 'irome' (色目: the colourful five-colour theme, the same for Symbol and NEM) or 'custom' (the person's own CSS, see theme/customTheme.ts).
@@ -91,6 +91,8 @@ interface AppState {
   homePanel: HomePanel;
   // Live updates from the node (Symbol): bumped when something happened so open screens reload.
   liveTick: number;
+  /** Counts the times the person switched the active account from the Home card (screens that follow the active account start afresh). */
+  accountRev: number;
   // Play the sounds for new transactions (the one for a new transaction and the one for a confirmed one together; on by default).
   // Kept per chain: Symbol and NEM each have their own switch (設定 changes the one of the chain that is open).
   liveSoundByChain: Record<ChainKey, boolean>;
@@ -100,6 +102,8 @@ interface AppState {
   showMultisigHistory: boolean;
   // Symbol: may signature requests (cosign) from addresses that are not in the address book be signed? true = yes, with a warning (as before).
   allowUnknownSigners: boolean;
+  // Ledger のプロファイル：送金先をマイ連絡先（と自分のアカウント）に限るか。false = 初めての宛先は警告と再確認だけ（lib/ledgerGuard.ts）。
+  ledgerStrictRecipients: boolean;
 
   setReceiverAddress: (address: string) => void;
   clearReceiverAddress: () => void;
@@ -143,10 +147,12 @@ interface AppState {
   clearSendDraft: () => void;
   setHomePanel: (panel: HomePanel) => void;
   bumpLiveTick: () => void;
+  bumpAccountRev: () => void;
   setLiveSound: (chain: ChainKey, on: boolean) => void;
   setLiveSoundTheme: (chain: ChainKey, theme: LiveSoundTheme) => void;
   setShowMultisigHistory: (on: boolean) => void;
   setAllowUnknownSigners: (on: boolean) => void;
+  setLedgerStrictRecipients: (on: boolean) => void;
 }
 
 // カスタムテーマの画像は IndexedDB に置く（theme/themeImageStore.ts）。ここは、その置き場と画面の状態をつなぐ部分。
@@ -183,10 +189,12 @@ export const useAppStore = create<AppState>()(
       defaultFeeSpeed: FEE_SPEED_FALLBACK,
       homePanel: 'history',
       liveTick: 0,
+      accountRev: 0,
       liveSoundByChain: { symbol: true, nem: true },
       liveSoundThemeByChain: { symbol: DEFAULT_LIVE_SOUND_THEME, nem: DEFAULT_LIVE_SOUND_THEME },
       showMultisigHistory: false,
       allowUnknownSigners: true,
+      ledgerStrictRecipients: false,
 
       setReceiverAddress: (address) => set({ receiverAddress: address }),
       clearReceiverAddress: () => set({ receiverAddress: '' }),
@@ -313,12 +321,14 @@ export const useAppStore = create<AppState>()(
       clearSendDraft: () => set({ sendAmount: '', sendMessage: '', sendEncrypt: false, sendExtraMosaics: [], sendNoMosaics: false, sendFeeSpeed: null }),
       setHomePanel: (panel) => set({ homePanel: panel }),
       bumpLiveTick: () => set((state) => ({ liveTick: state.liveTick + 1 })),
+      bumpAccountRev: () => set((state) => ({ accountRev: state.accountRev + 1 })),
       setLiveSound: (chain, on) => set((state) => ({ liveSoundByChain: { ...state.liveSoundByChain, [chain]: on } })),
       setLiveSoundTheme: (chain, theme) => set((state) => ({
         liveSoundThemeByChain: { ...state.liveSoundThemeByChain, [chain]: isLiveSoundTheme(theme) ? theme : DEFAULT_LIVE_SOUND_THEME },
       })),
       setShowMultisigHistory: (showMultisigHistory) => set({ showMultisigHistory }),
       setAllowUnknownSigners: (allowUnknownSigners) => set({ allowUnknownSigners }),
+      setLedgerStrictRecipients: (ledgerStrictRecipients) => set({ ledgerStrictRecipients }),
     }),
     {
       name: 'vintage-symbol-wallet-app-store',
@@ -404,6 +414,7 @@ export const useAppStore = create<AppState>()(
         liveSoundThemeByChain: state.liveSoundThemeByChain,
         showMultisigHistory: state.showMultisigHistory,
         allowUnknownSigners: state.allowUnknownSigners,
+        ledgerStrictRecipients: state.ledgerStrictRecipients,
         defaultFeeSpeed: state.defaultFeeSpeed,
       }),
       // chains/network modules keep module-level copies (plain functions can't read the store),

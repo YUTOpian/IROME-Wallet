@@ -65,6 +65,8 @@ export default function SettingsTop() {
   const setShowMultisigHistory = useAppStore((s) => s.setShowMultisigHistory);
   const allowUnknownSigners = useAppStore((s) => s.allowUnknownSigners);
   const setAllowUnknownSigners = useAppStore((s) => s.setAllowUnknownSigners);
+  const ledgerStrictRecipients = useAppStore((s) => s.ledgerStrictRecipients);
+  const setLedgerStrictRecipients = useAppStore((s) => s.setLedgerStrictRecipients);
   // テストXYM / テストXEM の返還は、テストネットのときだけ（閲覧用のプロファイルは署名できないので出さない）。
   const watchOnly = useWatchOnly();
   // SSS Extension のプロファイルは、SSS と連携できている間、ネットワークは SSS で決まる（ここでは選べない）。
@@ -237,6 +239,8 @@ export default function SettingsTop() {
     ...(network === 'testnet' && !watchOnly ? [
       { text: t(chain === 'nem' ? 'settings.testnet_return_xem_title' : 'settings.testnet_return_xym_title'), secondary: t('settings.testnet_return_caption'), action: () => setShowTestnetReturn(true) },
     ] : []),
+    // Ledger のプロファイルの送金先を、マイ連絡先（と自分のアカウント）に限る。オフなら、初めての宛先は警告と再確認だけ（Symbol・NEM とも）。
+    { text: t('ledger.guard_strict_label'), secondary: t(ledgerStrictRecipients ? 'settings.on' : 'settings.off'), action: () => setLedgerStrictRecipients(!ledgerStrictRecipients) },
     // The rest is Symbol only.
     ...(chain === 'symbol' ? [
       { text: t('settings.fee_default'), secondary: t(`send.fee_speed_${defaultFeeSpeed}`), action: () => setShowFeeDialog(true) },
