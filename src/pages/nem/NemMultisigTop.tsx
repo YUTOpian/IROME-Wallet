@@ -151,6 +151,9 @@ export default function NemMultisigTop() {
         <Alert severity="info" sx={{ mb: 2 }}>{t('multisig.intro')}</Alert>
 
         {/* このウォレットのアカウント・連署しているアカウント・署名待ちは、同じ項目（1枚の白いカード）。マルチシグツリーは別の項目（Symbolと同じ） */}
+        {/* 左: マルチシグの管理（連署・署名待ちを含む）／右: マルチシグツリー。狭い画面では上下に並ぶ */}
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) minmax(0, 1fr)' }, gap: 2, alignItems: 'start' }}>
+        <Box sx={{ minWidth: 0 }}>
         <SectionCard>
         <SectionCard compact title={t('multisig.manage_title')}>
           {loading && !mine ? (
@@ -229,11 +232,13 @@ export default function NemMultisigTop() {
           </Box>
         </SectionCard>
         </SectionCard>
-        {/* マルチシグツリー（この画面の一部。別の項目） */}
-        <Box ref={treeRef} sx={{ scrollMarginTop: 16 }}>
-          <SectionCard>
+        </Box>
+        {/* マルチシグツリー（右側。別の項目） */}
+        <Box ref={treeRef} sx={{ scrollMarginTop: 16, minWidth: 0 }}>
+          <SectionCard sx={{ mb: 0 }}>
             <MultisigTreeView account={treeAccount} onAccountChange={setTreeAccount} />
           </SectionCard>
+        </Box>
         </Box>
         {!loading && <Button onClick={load}>{t('multisig.reload')}</Button>}
       </Box>
