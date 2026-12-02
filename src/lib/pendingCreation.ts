@@ -4,6 +4,7 @@
 import type { ChainKey } from './chain';
 import type { SymbolNetwork } from './symbol/constants';
 import type { ShownIndexes } from './pendingImport';
+import type { MnemonicKind } from './symbol/hd';
 
 export interface PendingCreation {
   chain: ChainKey;
@@ -13,6 +14,8 @@ export interface PendingCreation {
   indexZeroName: string;
   password: string;
   phrase: string;
+  /** フレーズの方式（既定 BIP-39。SIP-3939 は日本語表示のときだけ選べる）。省略は 'bip39'。 */
+  mnemonicKind?: MnemonicKind;
   /** アカウント選択画面で選んだ、最初から表示するインデックス（未選択なら 0 のみ）。 */
   shownIndexes?: ShownIndexes;
 }

@@ -9,9 +9,11 @@
 // (see paperWalletExport.ts for where that data comes from). No PDF template and no embedded
 // font are needed: everything is drawn as vector shapes and standard PDF fonts, so the file stays
 // small and the secret never leaves the device. All printed text is therefore plain ASCII
-// (the BIP39 words, addresses and keys are ASCII anyway).
+// (the BIP39 words, addresses and keys are ASCII anyway). The one exception is a SIP-3939 phrase (Japanese
+// hiragana words): those are drawn as vector glyph outlines (lib/kanaGlyphs.ts), still without any font.
 import type { SymbolNetwork } from './symbol/constants';
 import { IROME_BRUSH, IROME_BRUSH_VIEWBOX } from './iromeBrushPaths';
+import { KANA_GLYPHS, KANA_UNITS } from './kanaGlyphs';
 import {
   PDFDocument,
   PDFFont,
@@ -187,6 +189,31 @@ export function gradientBox(page: PDFPage, x: number, top: number, w: number, h:
   page.pushOperators(popGraphicsState());
 }
 
+/** True when a phrase has non-ASCII words (SIP-3939, Japanese). */
+export function hasJapaneseWords(words: string[]): boolean {
+  return words.some((w) => /[^ -~]/.test(w));
+}
+
+/** Width of hiragana text drawn by drawKana. Spaces are half an em; an unknown character is a full em. */
+export function kanaWidth(s: string, size: number): number {
+  let units = 0;
+  for (const ch of s) units += ch === ' ' ? KANA_UNITS / 2 : KANA_GLYPHS[ch]?.[0] ?? KANA_UNITS;
+  return (units * size) / KANA_UNITS;
+}
+
+/** Hiragana text as vector outlines (no font needed). Characters outside the glyph table throw: a silent blank would print a phrase that cannot be restored. */
+export function drawKana(page: PDFPage, s: string, x: number, top: number, size: number, color: string) {
+  const baseline = page.getHeight() - top - size * 0.82;
+  let cx = x;
+  for (const ch of s) {
+    if (ch === ' ') { cx += (KANA_UNITS / 2) * (size / KANA_UNITS); continue; }
+    const glyph = KANA_GLYPHS[ch];
+    if (!glyph) throw new Error(`paper wallet: no glyph for "${ch}"`);
+    page.drawSvgPath(glyph[1], { x: cx, y: baseline, scale: size / KANA_UNITS, color: hex(color) });
+    cx += (glyph[0] * size) / KANA_UNITS;
+  }
+}
+
 export function text(page: PDFPage, s: string, x: number, top: number, size: number, font: PDFFont, color: string) {
   page.drawText(s, { x, y: page.getHeight() - top - size * 0.82, size, font, color: hex(color) });
 }
@@ -318,7 +345,10 @@ export function detailRow(page: PDFPage, f: Fonts, top: number, label: string, v
   text(page, value, MARGIN + 112, top, size, mono ? f.monoBold : f.bold, C.text);
 }
 
-function restoreInfo(chain: PaperChain, kind: PaperKind): string[] {
+function restoreInfo(chain: PaperChain, kind: PaperKind, japanese = false): string[] {
+  if (japanese) {
+    return ['Enter the words in order in a wallet that supports SIP-3939 (IROME ...). Wallets that only support BIP39 English words, such as the official Symbol Wallet, cannot restore this phrase. Check that the address matches this sheet.'];
+  }
   if (kind === 'key') {
     return chain === 'symbol'
       ? ['Import the private key (or scan the SECRET QR) in any Symbol wallet, then check that the address matches this sheet.']
@@ -443,7 +473,7 @@ function drawCard(page: PDFPage, f: Fonts, input: PaperWalletInput, img: { mark:
     box(page, slot(0), cardTop, side, side, { fill: C.tint, border: C.line, borderWidth: 0.9, radius: 12 });
     spaced(page, 'HOW TO RESTORE', slot(0) + pad, cardTop + pad, single ? 8 : 7.4, f.bold, C.text, 1.2);
     const fs = single ? 7.8 : 6.9;
-    wrap(restoreInfo(view === 'both' ? input.chain : view, input.kind)[0], f.regular, fs, side - pad * 2).forEach((line, i) => text(page, line, slot(0) + pad, cardTop + pad + 17 + i * (fs + 2.7), fs, f.regular, C.text));
+    wrap(restoreInfo(view === 'both' ? input.chain : view, input.kind, hasJapaneseWords(input.words ?? []))[0], f.regular, fs, side - pad * 2).forEach((line, i) => text(page, line, slot(0) + pad, cardTop + pad + 17 + i * (fs + 2.7), fs, f.regular, C.text));
   }
   if (view === 'both') {
     if (img.symbolQr) cardQr(page, f, img.symbolQr, slot(1), cardTop, side, 'SYMBOL ADDRESS', false);
@@ -475,10 +505,18 @@ function drawCard(page: PDFPage, f: Fonts, input: PaperWalletInput, img: { mark:
   heading(input.kind === 'mnemonic' ? 'Your Mnemonic' : `Your ${chainWord}Private Key`, [[0, C.coral], [1, C.pink]]);
   if (input.kind === 'mnemonic') {
     const words = input.words as string[];
-    const rows: string[] = [];
-    for (let i = 0; i < words.length; i += 12) rows.push(words.slice(i, i + 12).join(' '));
-    const size = Math.min(...rows.map((r) => fitSize(r, f.bold, 9.6, CARD_TEXT_W)));
-    rows.forEach((row, i) => text(page, row, CARD_TEXT_X, y + i * 13.5, size, f.bold, C.ink));
+    if (hasJapaneseWords(words)) {
+      // SIP-3939: 8 words a row (3 rows of 24), drawn as outlines; double-width gaps between words keep them apart.
+      const rows: string[] = [];
+      for (let i = 0; i < words.length; i += 8) rows.push(words.slice(i, i + 8).join('  '));
+      const size = Math.min(10.5, ...rows.map((r) => (10.5 * CARD_TEXT_W) / Math.max(kanaWidth(r, 10.5), 1)));
+      rows.forEach((row, i) => drawKana(page, row, CARD_TEXT_X, y + i * 14.5, size, C.ink));
+    } else {
+      const rows: string[] = [];
+      for (let i = 0; i < words.length; i += 12) rows.push(words.slice(i, i + 12).join(' '));
+      const size = Math.min(...rows.map((r) => fitSize(r, f.bold, 9.6, CARD_TEXT_W)));
+      rows.forEach((row, i) => text(page, row, CARD_TEXT_X, y + i * 13.5, size, f.bold, C.ink));
+    }
   } else {
     const key = input.privateKey as string;
     text(page, key, CARD_TEXT_X, y, fitSize(key, f.monoBold, 10, CARD_TEXT_W), f.monoBold, C.ink);

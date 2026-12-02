@@ -22,6 +22,9 @@ export default function WalletCreationMnemonic() {
   const mnemonic = pending?.phrase ?? '';
 
   const [confirmed, setConfirmed] = useState(false);
+  // SIP-3939 のときは、公式ウォレットなどで復元できないことの確認を、もう一度チェックしてもらう。
+  const [sipUnderstood, setSipUnderstood] = useState(false);
+  const isSip = pending?.mnemonicKind === 'sip3939';
   // 'show': the phrase is on screen. 'verify': the person picks words by position to prove it was copied correctly.
   const [stage, setStage] = useState<'show' | 'verify'>('show');
   // Bumped each time the person returns to the phrase, so the next test asks different positions.
@@ -66,7 +69,7 @@ export default function WalletCreationMnemonic() {
         <Typography align="center" sx={{ mt: 2, mx: 2 }}>{t('wallet.mnemonic_caution_message')}</Typography>
 
         <Typography align="center" sx={{ mt: 2, mx: 2, color: 'text.secondary', fontSize: 13 }}>
-          {(t(getChain() === 'nem' ? 'wallet.mnemonic_interop_notice_nem' : 'wallet.mnemonic_interop_notice', { returnObjects: true }) as string[]).map((line, i) => (
+          {(t(pending.mnemonicKind === 'sip3939' ? 'wallet.mnemonic_interop_notice_sip3939' : getChain() === 'nem' ? 'wallet.mnemonic_interop_notice_nem' : 'wallet.mnemonic_interop_notice', { returnObjects: true }) as string[]).map((line, i) => (
             <span key={i}>{line}<br /></span>
           ))}
         </Typography>
@@ -87,16 +90,25 @@ export default function WalletCreationMnemonic() {
         <PaperWalletButton source={mnemonic ? { kind: 'mnemonic', mnemonic, symbolCoinType: SYMBOL_TESTNET_COIN_TYPE } : null} />
         <MnemonicKeystoreButton mnemonic={mnemonic} symbolCoinType={getNetwork() === 'testnet' ? SYMBOL_TESTNET_COIN_TYPE : undefined} />
 
-        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
+        {/* チェック欄は1つの列にそろえる（BIP-39 でも SIP-3939 でも、箱の位置が同じになるように、左揃え）。 */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', width: '100%', mt: 3, px: 2 }}>
           <FormControlLabel
+            sx={{ alignItems: 'flex-start', m: 0, '& .MuiFormControlLabel-label': { pt: '9px' } }}
             control={<Checkbox checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />}
             label={t('wallet.mnemonic_confirm_checkbox')}
           />
+          {isSip && (
+            <FormControlLabel
+              sx={{ alignItems: 'flex-start', m: 0, '& .MuiFormControlLabel-label': { pt: '9px' } }}
+              control={<Checkbox checked={sipUnderstood} onChange={(e) => setSipUnderstood(e.target.checked)} />}
+              label={t('wallet.mnemonic_kind_sip3939_backup_check')}
+            />
+          )}
         </Box>
       </Box>
 
       <Box sx={{ position: 'sticky', bottom: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', py: 2, background: (t) => `linear-gradient(180deg, transparent 0%, ${alpha(t.palette.background.default, 0.92)} 40%)` }}>
-        <Button variant="contained" color="primary" size="large" disabled={!confirmed || words.length === 0} onClick={() => setStage('verify')} sx={{ minWidth: 200 }}>
+        <Button variant="contained" color="primary" size="large" disabled={!confirmed || (isSip && !sipUnderstood) || words.length === 0} onClick={() => setStage('verify')} sx={{ minWidth: 200 }}>
           {t('wallet.mnemonic_next_verify')}
         </Button>
       </Box>

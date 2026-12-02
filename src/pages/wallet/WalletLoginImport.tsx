@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import type { ClipboardEvent, KeyboardEvent } from 'react';
-import { Box, Button, Typography, Dialog, IconButton, InputAdornment } from '@mui/material';
+import { Box, Button, Typography, Dialog, IconButton, InputAdornment, Popper, Paper, List, ListItemButton, ListItemText } from '@mui/material';
 import TextField from '../../components/TextField';
 import CloseIcon from '@mui/icons-material/Close';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
@@ -17,6 +17,7 @@ import { setPendingImport, setPendingKeyImport } from '../../lib/pendingImport';
 import type { KeystoreAccount } from '../../lib/keystore';
 import { MnemonicHelper } from '../../lib/symbol/hd';
 import { parseMnemonicQr } from '../../lib/symbol/mnemonicQr';
+import { cardRadius } from '../../theme/cardRadius';
 import ChainPicker from '../../components/ChainPicker';
 import { useAppStore } from '../../store/appStore';
 import type { ChainChoice } from '../../lib/chain';
@@ -37,6 +38,11 @@ export default function WalletLoginImport() {
   const [errorMessage, setErrorMessage] = useState('');
   // An encrypted mnemonic QR that was read and is waiting for its password.
   const [encryptedQr, setEncryptedQr] = useState<{ ciphertext: string; salt: string } | null>(null);
+  // いま入力中の欄。その欄の単語の候補を、欄の真下にリストで出して、タップ / クリックで入力できるようにする。
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+  // 候補リストを出す位置（入力欄）と、矢印キーで選んでいる候補（なければ null）。
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const [highlight, setHighlight] = useState<number | null>(null);
   const wordRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   // ここで新しいプロファイルにできるのは、ニーモニックフレーズか、キーストアファイル（秘密鍵1本）。
@@ -61,7 +67,21 @@ export default function WalletLoginImport() {
     wordRefs.current[lastIndex]?.focus();
   };
 
+  const suggestions = focusedIndex === null ? [] : MnemonicHelper.suggest(words[focusedIndex] ?? '');
+  // 候補を選んだら、その欄に入れて次の欄へ進む。
+  const pickSuggestion = (index: number, word: string) => {
+    setWords((prev) => {
+      const next = [...prev];
+      next[index] = word;
+      return next;
+    });
+    setHighlight(null);
+    const nextIndex = Math.min(index + 1, MNEMONIC_LENGTH - 1);
+    wordRefs.current[nextIndex]?.focus();
+  };
+
   const onWordChange = (index: number, value: string) => {
+    setHighlight(null);
     if (/\s/.test(value)) {
       const tokens = value.split(/\s+/).filter((w) => w.length > 0);
       distributeWords(tokens, index);
@@ -75,6 +95,23 @@ export default function WalletLoginImport() {
   };
 
   const onWordKeyDown = (index: number, e: KeyboardEvent<HTMLDivElement>) => {
+    // 日本語入力（IME）で変換を確定するための Enter では、次の欄へ移らない（確定だけする）。
+    if (e.nativeEvent.isComposing) return;
+    // 候補リスト: ↑↓で選び、Enter で入れる。選んでいなくても、入力が単語として未完成で候補があれば先頭を入れる。
+    const list = MnemonicHelper.suggest(words[index] ?? '');
+    if (list.length > 0 && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      setHighlight((cur) => {
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        return cur === null ? (step === 1 ? 0 : list.length - 1) : (cur + step + list.length) % list.length;
+      });
+      return;
+    }
+    if (e.key === 'Enter' && list.length > 0 && (highlight !== null || !MnemonicHelper.isExactWord(words[index] ?? ''))) {
+      e.preventDefault();
+      pickSuggestion(index, list[Math.min(highlight ?? 0, list.length - 1)]);
+      return;
+    }
     if (e.key === 'Enter' && index < MNEMONIC_LENGTH - 1) {
       e.preventDefault();
       wordRefs.current[index + 1]?.focus();
@@ -157,6 +194,8 @@ export default function WalletLoginImport() {
                   value={word}
                   onChange={(e) => onWordChange(i, e.target.value)}
                   onKeyDown={(e) => onWordKeyDown(i, e)}
+                  onFocus={(e) => { setFocusedIndex(i); setHighlight(null); setAnchorEl((e.currentTarget.closest('.MuiInputBase-root') as HTMLElement | null) ?? e.currentTarget); }}
+                  onBlur={() => setFocusedIndex((cur) => (cur === i ? null : cur))}
                   onPaste={(e) => onWordPaste(i, e)}
                   size="small"
                   error={invalid}
@@ -181,6 +220,26 @@ export default function WalletLoginImport() {
               );
             })}
           </Box>
+
+        {/* 候補のリスト: 入力中の欄の真下（下に余白がなければ上）に出る。欄からフォーカスを外さずに選べる。 */}
+        <Popper open={focusedIndex !== null && suggestions.length > 0 && anchorEl !== null} anchorEl={anchorEl} placement="bottom-start" sx={{ zIndex: (t) => t.zIndex.modal + 1, width: Math.max(anchorEl?.clientWidth ?? 0, 150) }}>
+          <Paper elevation={6} sx={{ mt: 0.5, borderRadius: cardRadius, border: 1, borderColor: 'divider', overflow: 'hidden', maxHeight: 260, overflowY: 'auto' }} role="listbox" aria-label={focusedIndex !== null ? t('wallet.import_mnemonic_suggestions', { index: focusedIndex + 1 }) : undefined}>
+            <List dense disablePadding>
+              {suggestions.map((word, k) => (
+                <ListItemButton
+                  key={word}
+                  role="option"
+                  selected={highlight === k}
+                  // 入力欄からフォーカスを外さずに選べるようにする。
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => focusedIndex !== null && pickSuggestion(focusedIndex, word)}
+                >
+                  <ListItemText primary={word} slotProps={{ primary: { sx: { fontSize: 15 } } }} />
+                </ListItemButton>
+              ))}
+            </List>
+          </Paper>
+        </Popper>
 
         <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', columnGap: 2, mt: 1.5 }}>
           <Button startIcon={<QrCodeScannerIcon />} onClick={() => setShowScanner(true)}>

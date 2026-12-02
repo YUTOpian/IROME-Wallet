@@ -6,6 +6,7 @@ import { wordlist } from '@scure/bip39/wordlists/english.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha512 } from '@noble/hashes/sha2.js';
 import { bytesToHex, keyPairFromPrivateKey } from './crypto';
+import { SIP3939_WORDLIST } from './sip3939Wordlist';
 import type { SymbolKeyPair } from './crypto';
 
 const HARDENED = 0x80000000;
@@ -39,23 +40,65 @@ export function symbolPath(index = 0, coinType: number = SYMBOL_MAINNET_COIN_TYP
 // （インデックス 0〜N-1）。ウォレット切り替え画面は、パスワードを求めずにこの中から選ぶだけ。
 export const PROFILE_ACCOUNT_COUNT = 10;
 
+/**
+ * ニーモニックの方式（=使う単語リスト）。
+ *   'bip39'    : BIP-39 英語（既定。Symbol / NEM の公式ウォレットと互換）
+ *   'sip3939'  : SIP-3939 日本語ワードリスト（2048語）。チェックサムとシード導出はBIP-39と同じ手順。
+ * 方式は保存しない。フレーズの単語を見れば決まる（ひらがな = SIP-3939、英単語 = BIP-39）ので、
+ * 既存のプロファイルや復元の保存形式はそのまま使える。
+ */
+export type MnemonicKind = 'bip39' | 'sip3939';
+
+const SIP3939_WORDSET = new Set(SIP3939_WORDLIST);
+
+function wordlistOf(kind: MnemonicKind): string[] {
+  return kind === 'sip3939' ? SIP3939_WORDLIST : wordlist;
+}
+
 export class MnemonicHelper {
   /** New random 24-word phrase (Symbol's official wallets use 24 words / 256 bits). */
-  static generate(): string {
-    return generateMnemonic(wordlist, 256);
+  static generate(kind: MnemonicKind = 'bip39'): string {
+    return generateMnemonic(wordlistOf(kind), 256);
   }
 
+  /** 空白（全角を含む）を半角スペース1つにそろえ、前後を除く。単語は小文字にする（ひらがなはそのまま）。 */
   static normalize(phrase: string): string {
     return phrase.trim().toLowerCase().replace(/\s+/g, ' ');
   }
 
-  static isValid(phrase: string): boolean {
-    return validateMnemonic(MnemonicHelper.normalize(phrase), wordlist);
+  /** フレーズの方式。全単語がSIP-3939リストにあれば 'sip3939'、それ以外は 'bip39'。 */
+  static detectKind(phrase: string): MnemonicKind {
+    const words = MnemonicHelper.normalize(phrase).split(' ').filter((w) => w.length > 0);
+    return words.length > 0 && words.every((w) => SIP3939_WORDSET.has(w)) ? 'sip3939' : 'bip39';
   }
 
+  static isValid(phrase: string): boolean {
+    const normalized = MnemonicHelper.normalize(phrase);
+    return validateMnemonic(normalized, wordlistOf(MnemonicHelper.detectKind(normalized)));
+  }
+
+  /**
+   * 入力途中の語の候補（前方一致）。日本語（ひらがな）で始まっていれば SIP-3939、それ以外は BIP-39 のリストから探す。
+   * 空の入力・すでに完全一致していて他に候補がない場合は空。
+   */
+  static suggest(prefix: string, limit = 8): string[] {
+    const p = prefix.trim().toLowerCase();
+    if (p.length === 0) return [];
+    const list = /[^ -~]/.test(p) ? SIP3939_WORDLIST : wordlist;
+    const found = list.filter((w) => w.startsWith(p)).slice(0, limit);
+    return found.length === 1 && found[0] === p ? [] : found;
+  }
+
+  /** 1語がどちらかのリストの単語と完全に一致するか（候補の選択でスキップするかの判定用）。 */
+  static isExactWord(word: string): boolean {
+    const w = word.trim().toLowerCase();
+    return w.length > 0 && (wordlist.includes(w) || SIP3939_WORDSET.has(w));
+  }
+
+  /** 入力途中の1語がどちらかのリストにあるか（空は true）。 */
   static isValidWord(word: string): boolean {
     const w = word.trim().toLowerCase();
-    return w.length === 0 || wordlist.includes(w);
+    return w.length === 0 || wordlist.includes(w) || SIP3939_WORDSET.has(w);
   }
 
   static accountFromMnemonic(phrase: string, index = 0, coinType: number = SYMBOL_MAINNET_COIN_TYPE): SymbolKeyPair {
@@ -75,8 +118,8 @@ export class MnemonicHelper {
     return accounts;
   }
 
-  static createNew(): { phrase: string; account: SymbolKeyPair } {
-    const phrase = MnemonicHelper.generate();
+  static createNew(kind: MnemonicKind = 'bip39'): { phrase: string; account: SymbolKeyPair } {
+    const phrase = MnemonicHelper.generate(kind);
     return { phrase, account: MnemonicHelper.accountFromMnemonic(phrase, 0) };
   }
 }

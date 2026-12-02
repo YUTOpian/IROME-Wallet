@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { CARD_H, CARD_W, buildPaperWalletPdf, formatAddress } from '../src/lib/paperWallet';
 import type { PaperWalletInput } from '../src/lib/paperWallet';
+import { MnemonicHelper } from '../src/lib/symbol/hd';
+import { writeFileSync } from 'node:fs';
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = '') {
@@ -38,6 +40,18 @@ const cases: [string, PaperWalletInput][] = [
     check(`${name}: ${pages} card page(s)`, doc.getPageCount() === pages && Math.abs(w - CARD_W) < 0.01 && Math.abs(h - CARD_H) < 0.01);
     check(`${name}: card is 2.5 : 1`, Math.abs(w / h - 1568 / 626) < 0.001);
     check(`${name}: metadata holds no secret`, !`${doc.getTitle()}${doc.getSubject()}${doc.getKeywords()}${doc.getAuthor()}`.includes(SECRET_KEY));
+  }
+
+  // SIP-3939 (Japanese hiragana) phrase: used to throw because the standard PDF fonts cannot print it.
+  const jaWords = MnemonicHelper.generate('sip3939').split(' ');
+  for (const [name, input] of [
+    ['symbol SIP-3939 phrase (24)', { ...base, chain: 'symbol', kind: 'mnemonic', words: jaWords, address: 'NBCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFG', derivationPath: "m/44'/4343'/0'/0'/0'", secretQrPng: PIXEL, symbolAddress: 'NBCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFG', nemAddress: 'NBCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGH', symbolQrPng: PIXEL, nemQrPng: PIXEL }],
+    ['nem SIP-3939 phrase (24)', { ...base, chain: 'nem', kind: 'mnemonic', words: jaWords, address: 'NBCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGH', derivationPath: "m/44'/43'/0'/0'/0'" }],
+  ] as [string, PaperWalletInput][]) {
+    let doc: PDFDocument | null = null;
+    try { doc = await PDFDocument.load(await buildPaperWalletPdf(input)); } catch (e) { console.log(String(e)); }
+    check(`${name}: builds a card page`, doc !== null && doc.getPageCount() === 1);
+    if (process.env.PAPER_PREVIEW && doc && name.startsWith('symbol')) writeFileSync(process.env.PAPER_PREVIEW, await doc.save());
   }
 
   // Recovery phrase + private-key pages of the profile's accounts (page 2 onwards, one per account and chain).

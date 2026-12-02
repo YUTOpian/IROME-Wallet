@@ -382,6 +382,24 @@
       "switch_message": "このプロファイルのニーモニックから作られた、別のインデックスのアカウントに切り替えます。使いたいインデックスは下のボタンから表示できます。",
       "name_index0_input": "インデックス0のウォレット名（任意）",
       "name_index0_hint": "最初に使うウォレット（インデックス0）の名前です。あとから変えられます。",
+      "mnemonic_kind_label": "ニーモニックの方式",
+      "mnemonic_kind_bip39": "BIP-39（標準・英単語）",
+      "mnemonic_kind_sip3939": "SIP-3939（日本語・ひらがな）",
+      "mnemonic_kind_sip3939_confirm_title": "SIP-3939を使いますか？",
+      "mnemonic_kind_sip3939_confirm_message": [
+        "SIP-3939は、BIP-39とは別の「日本語ワードリスト」です。BIP-39とは名前も単語も違います。",
+        "このフレーズは、Symbol公式ウォレットなど、BIP-39（英単語）にしか対応していないウォレットでは使えません。復元できるのは、SIP-3939に対応したウォレットだけです。",
+        "よくわからない場合は、標準のBIP-39を選んでください。"
+      ],
+      "mnemonic_kind_sip3939_confirm_check": "公式ウォレットなどでは復元できないことを理解しました",
+      "mnemonic_kind_sip3939_confirm_ok": "SIP-3939を使う",
+      "mnemonic_kind_sip3939_confirm_cancel": "BIP-39のままにする",
+      "mnemonic_kind_sip3939_backup_check": "このフレーズはSIP-3939で、Symbol公式ウォレットなどでは復元できないことを理解しました",
+      "mnemonic_kind_sip3939_hint": "SIP-3939は日本語のワードリストです。BIP-39（英単語）にしか対応していないウォレット（Symbol公式ウォレットなど）には入力できません。",
+      "mnemonic_interop_notice_sip3939": [
+        "このニーモニックフレーズ（24単語）は、SIP-3939の日本語ワードリストで作成しています。",
+        "Symbol公式ウォレットなど、BIP-39の英単語にしか対応していないウォレットには入力できません。復元にはSIP-3939に対応したウォレット（このウォレットなど）が必要です。導出パスは通常のウォレットと同じです。"
+      ],
       "account_show_title": "追加するアカウントを選択",
       "account_show_empty": "追加できるアカウントはありません。すべて追加済みです。",
       "account_index": "インデックス {{index}}",
@@ -425,6 +443,7 @@
         "入力した秘密鍵のアカウントを、IROME Walletに追加します。"
       ],
       "import_mnemonic_word_label": "単語 {{index}}",
+      "import_mnemonic_suggestions": "単語 {{index}} の候補:",
       "mnemonic_copy_button": "ニーモニックをまとめてコピー",
       "mnemonic_copy_title": "ニーモニックをコピーしますか？",
       "mnemonic_copy_message": "24単語を1行（スペース区切り）でクリップボードにコピーします。クリップボードの中身は他のアプリから読み取られることがあります。60秒後、またはこのアプリに貼り付けたときに、自動で消去します（このアプリを開いている間のみ）。",
@@ -5890,6 +5909,24 @@
       "switch_message": "Switch to another account index derived from this profile's mnemonic phrase. Use the button below to show the indices you want.",
       "name_index0_input": "Wallet name for index 0 (optional)",
       "name_index0_hint": "The name of your first wallet (index 0). You can change it later.",
+      "mnemonic_kind_label": "Mnemonic type",
+      "mnemonic_kind_bip39": "BIP-39 (standard, English words)",
+      "mnemonic_kind_sip3939": "SIP-3939 (Japanese, hiragana)",
+      "mnemonic_kind_sip3939_confirm_title": "Use SIP-3939?",
+      "mnemonic_kind_sip3939_confirm_message": [
+        "SIP-3939 is a Japanese word list that is separate from BIP-39. The name and the words are different.",
+        "This phrase cannot be used in wallets that only support BIP-39 (English words), such as the official Symbol wallet. Only wallets that support SIP-3939 can restore it.",
+        "If you are not sure, choose the standard BIP-39."
+      ],
+      "mnemonic_kind_sip3939_confirm_check": "I understand it cannot be restored in the official wallet and similar wallets",
+      "mnemonic_kind_sip3939_confirm_ok": "Use SIP-3939",
+      "mnemonic_kind_sip3939_confirm_cancel": "Keep BIP-39",
+      "mnemonic_kind_sip3939_backup_check": "I understand this phrase is SIP-3939 and cannot be restored in the official Symbol wallet and similar wallets",
+      "mnemonic_kind_sip3939_hint": "SIP-3939 is a Japanese word list. It cannot be entered into wallets that only support BIP-39 English words (such as the official Symbol wallet).",
+      "mnemonic_interop_notice_sip3939": [
+        "This 24-word recovery phrase uses the SIP-3939 Japanese word list.",
+        "It cannot be entered into wallets that only support BIP-39 English words, such as the official Symbol wallet. You need a wallet that supports SIP-3939 (such as this one) to restore it. The derivation path is the same as a normal wallet."
+      ],
       "account_show_title": "Choose an account to add",
       "account_show_empty": "No accounts left to add. All are already added.",
       "account_index": "Index {{index}}",
@@ -5921,6 +5958,7 @@
       ],
       "import_input_label_privatekey": "Private key",
       "import_mnemonic_word_label": "Word {{index}}",
+      "import_mnemonic_suggestions": "Suggestions for word {{index}}:",
       "mnemonic_copy_button": "Copy all words",
       "mnemonic_copy_title": "Copy the recovery phrase?",
       "mnemonic_copy_message": "All the words will be copied to the clipboard as one line (separated by spaces). Other apps may be able to read the clipboard. It is cleared automatically after 60 seconds, or when you paste into this app (only while this app is open).",

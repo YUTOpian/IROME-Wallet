@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Box, Button, Typography, IconButton, InputAdornment } from '@mui/material';
+import { Box, Button, Typography, IconButton, InputAdornment, Dialog, DialogTitle, DialogContent, DialogActions, FormControlLabel, Checkbox } from '@mui/material';
 import TextField from '../../components/TextField';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
@@ -9,6 +9,8 @@ import IromeStage from '../../components/irome/IromeStage';
 import { MIN_PASSWORD_LENGTH, passwordProblem } from '../../lib/passwordPolicy';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import { MnemonicHelper } from '../../lib/symbol/hd';
+import type { MnemonicKind } from '../../lib/symbol/hd';
+import OptionSelect, { OptionItem } from '../../components/OptionSelect';
 import { getPendingCreation, setPendingCreation } from '../../lib/pendingCreation';
 import ChainPicker from '../../components/ChainPicker';
 import { useAppStore } from '../../store/appStore';
@@ -19,12 +21,20 @@ export default function WalletCreationName() {
   const { t } = useTranslation();
   const currentChain = useAppStore((s) => s.chain);
   const currentNetwork = useAppStore((s) => s.network);
+  const language = useAppStore((s) => s.language);
   const setAppChain = useAppStore((s) => s.setChain);
   const setAppNetwork = useAppStore((s) => s.setNetwork);
   // 新しいプロファイルで最初に開くチェーンとネットワーク（Symbol / NEM × メインネット / テストネット）。次の画面に進むときにアプリの現在のものにする。
   // ニーモニック画面から戻ってきたときは、入力済みの内容をそのまま表示する（まだ端末には保存していない）。
   const draft = getPendingCreation();
   const [selected, setSelected] = useState<ChainChoice>({ chain: draft?.chain ?? currentChain, network: draft?.network ?? currentNetwork });
+  // ニーモニックの方式。既定は BIP-39。SIP-3939（日本語ワードリスト）は、表示言語が日本語のときだけ選べる。
+  const [kindChoice, setKindChoice] = useState<MnemonicKind>(draft?.mnemonicKind ?? 'bip39');
+  // SIP-3939 を選ぶときは、よく考えずに選ばないよう、確認ダイアログ（チェック必須）を通す。
+  const [sip3939Confirm, setSip3939Confirm] = useState(false);
+  const [sip3939Understood, setSip3939Understood] = useState(false);
+  const sip3939Available = language === 'ja';
+  const mnemonicKind: MnemonicKind = sip3939Available ? kindChoice : 'bip39';
   const [walletName, setWalletName] = useState(draft?.name ?? '');
   // インデックス 0 のウォレットにつける名前（任意）。
   const [indexZeroName, setIndexZeroName] = useState(draft?.indexZeroName ?? '');
@@ -48,8 +58,10 @@ export default function WalletCreationName() {
       setAppNetwork(selected.network);
       setAppChain(selected.chain);
       // 戻ってきて同じ内容で進むときは、すでに控えたかもしれないので同じニーモニックを使う。
-      const phrase = getPendingCreation()?.phrase ?? MnemonicHelper.generate();
-      setPendingCreation({ chain: selected.chain, network: selected.network, name: walletName, indexZeroName: indexZeroName.trim(), password: pin, phrase });
+      // ただし方式を変えたときは（または日本語以外に切り替えて SIP-3939 が使えなくなったときは）作り直す。
+      const previous = getPendingCreation();
+      const phrase = previous && (previous.mnemonicKind ?? 'bip39') === mnemonicKind ? previous.phrase : MnemonicHelper.generate(mnemonicKind);
+      setPendingCreation({ chain: selected.chain, network: selected.network, name: walletName, indexZeroName: indexZeroName.trim(), password: pin, phrase, mnemonicKind });
       navigate('/wallet/creation/mnemonic');
     } catch {
       // Never let an unexpected error leave the OK button looking like it did nothing.
@@ -115,6 +127,27 @@ export default function WalletCreationName() {
         <Box sx={{ mt: 3 }}>
           <ChainPicker value={selected} onChange={setSelected} />
         </Box>
+        {sip3939Available && (
+          <Box sx={{ mt: 3 }}>
+            <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('wallet.mnemonic_kind_label')}</Typography>
+            <OptionSelect
+              exclusive
+              fullWidth
+              color="primary"
+              value={mnemonicKind}
+              onChange={(_, v: MnemonicKind | null) => {
+                if (v === 'bip39') setKindChoice('bip39');
+                else if (v === 'sip3939' && kindChoice !== 'sip3939') { setSip3939Understood(false); setSip3939Confirm(true); }
+              }}
+            >
+              <OptionItem value="bip39">{t('wallet.mnemonic_kind_bip39')}</OptionItem>
+              <OptionItem value="sip3939">{t('wallet.mnemonic_kind_sip3939')}</OptionItem>
+            </OptionSelect>
+            {mnemonicKind === 'sip3939' && (
+              <Typography sx={{ mt: 0.5, color: 'text.secondary', fontSize: 12 }}>{t('wallet.mnemonic_kind_sip3939_hint')}</Typography>
+            )}
+          </Box>
+        )}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 3 }}>
           <TextField
             id="walletName"
@@ -173,6 +206,22 @@ export default function WalletCreationName() {
         </Box>
 
       </Box>
+      <Dialog open={sip3939Confirm} onClose={() => setSip3939Confirm(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>{t('wallet.mnemonic_kind_sip3939_confirm_title')}</DialogTitle>
+        <DialogContent>
+          {(t('wallet.mnemonic_kind_sip3939_confirm_message', { returnObjects: true }) as string[]).map((line, i) => (
+            <Typography key={i} sx={{ mb: 1 }}>{line}</Typography>
+          ))}
+          <FormControlLabel
+            control={<Checkbox checked={sip3939Understood} onChange={(e) => setSip3939Understood(e.target.checked)} />}
+            label={t('wallet.mnemonic_kind_sip3939_confirm_check')}
+          />
+        </DialogContent>
+        <DialogActions sx={{ flexDirection: 'column', gap: 1, pb: 2 }}>
+          <Button variant="contained" onClick={() => setSip3939Confirm(false)} sx={{ minWidth: 200 }}>{t('wallet.mnemonic_kind_sip3939_confirm_cancel')}</Button>
+          <Button disabled={!sip3939Understood} onClick={() => { setKindChoice('sip3939'); setSip3939Confirm(false); }}>{t('wallet.mnemonic_kind_sip3939_confirm_ok')}</Button>
+        </DialogActions>
+      </Dialog>
       <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
     </IromeStage>
   );
