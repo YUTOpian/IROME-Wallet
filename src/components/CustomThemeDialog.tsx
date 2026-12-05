@@ -179,8 +179,7 @@ export default function CustomThemeDialog({ open, onClose, scope = 'app', profil
                   {themes.length > 0 && <Button size="small" onClick={() => request({ kind: 'stop' })}>{t('settings.custom_theme_stop')}</Button>}
                 </Box>
               </Box>
-              <TextField
-                size="small" fullWidth sx={{ mb: 1.5 }}
+              <TextField fullWidth sx={{ mb: 1.5 }}
                 label={t('settings.custom_theme_name_label')} placeholder={defaultName}
                 value={ed.name} onChange={(e) => update((cur) => ({ ...cur, name: e.target.value.slice(0, 40) }))}
               />

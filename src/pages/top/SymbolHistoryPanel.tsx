@@ -195,13 +195,13 @@ export default function SymbolHistoryPanel() {
     <Box sx={{ pb: 1 }}>
       {tabBar}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, px: 1.5, pt: 2.5, pb: 1.5, ...(mobile ? { rowGap: 0.5 } : {}) }}>
-        <TextField select size="small" label={t('history.filter_type')} value={category} onChange={(e) => setCategory(e.target.value as HistoryCategory | 'all')} sx={{ minWidth: 120, ...(mobile ? { flex: '1 1 0', minWidth: 0 } : {}) }}>
+        <TextField select label={t('history.filter_type')} value={category} onChange={(e) => setCategory(e.target.value as HistoryCategory | 'all')} sx={{ minWidth: 120, ...(mobile ? { flex: '1 1 0', minWidth: 0 } : {}) }}>
           <MenuItem value="all">{t('history.filter_all')}</MenuItem>
           {HISTORY_CATEGORIES.map((c) => (
             <MenuItem key={c} value={c}>{t(`history.category.${c}`)}</MenuItem>
           ))}
         </TextField>
-        <TextField select size="small" label={t('history.filter_direction')} value={direction} onChange={(e) => setDirection(e.target.value as DirectionFilter)} sx={{ minWidth: 104, ...(mobile ? { flex: '1 1 0', minWidth: 0 } : {}) }}>
+        <TextField select label={t('history.filter_direction')} value={direction} onChange={(e) => setDirection(e.target.value as DirectionFilter)} sx={{ minWidth: 104, ...(mobile ? { flex: '1 1 0', minWidth: 0 } : {}) }}>
           <MenuItem value="all">{t('history.filter_all')}</MenuItem>
           <MenuItem value="incoming">{t('history.direction_incoming')}</MenuItem>
           <MenuItem value="outgoing">{t('history.direction_outgoing')}</MenuItem>

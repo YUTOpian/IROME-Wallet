@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, Divider, IconButton, MenuItem, Select, Snackbar, Tab, Tabs, Typography,
+  Alert, Box, Button, ButtonBase, Chip, Divider, IconButton, MenuItem, Select, Snackbar, Typography,
 } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -37,6 +37,7 @@ import AggregateUriImportDialog from './AggregateUriImportDialog';
 import type { AggregateContext } from './AggregateItemForm';
 import { FlatSectionsContext, SectionCard, SeparateCardsContext } from '../multisig/parts';
 import { fieldBoxSx } from '../../components/fieldBox';
+import type { Theme } from '@mui/material/styles';
 import { cardRadius } from '../../theme/cardRadius';
 
 const KINDS: AggregateItemKind[] = ['transfer', 'mosaic_definition', 'mosaic_supply', 'namespace'];
@@ -279,7 +280,7 @@ export default function AggregatePage() {
       <Typography sx={{ fontWeight: 'bold', mb: 1 }}>{t('aggregate.cost_title')}</Typography>
       {step === 'form' && (
         <Box sx={{ mb: 1.5 }}>
-          <Select size="small" sx={{ minWidth: 200 }} value={feeSpeed} onChange={(e) => setFeeSpeed(e.target.value as FeeSpeed)} inputProps={{ 'aria-label': t('aggregate.tx_fee') }}>
+          <Select sx={{ minWidth: 200 }} value={feeSpeed} onChange={(e) => setFeeSpeed(e.target.value as FeeSpeed)} inputProps={{ 'aria-label': t('aggregate.tx_fee') }}>
             {FEE_SPEEDS.map((s) => <MenuItem key={s} value={s}>{t(`send.fee_speed_${s}`)}</MenuItem>)}
           </Select>
         </Box>
@@ -302,32 +303,38 @@ export default function AggregatePage() {
     return (
       <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <BackButton onBack={onBack} back="/aggregate" />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <Typography sx={{ fontWeight: 'bold', mb: 1 }}>{t('aggregate.confirm_title', { count: items.length })}</Typography>
-          <Box sx={{ bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 3, py: 1 }}>
-            {itemCards.map(({ item, title, lines }, i) => (
-              <Box key={item.uid}>
-                {i > 0 && <Divider />}
-                <Box sx={{ py: 1.5 }}>
-                  <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{i + 1}. {title}</Typography>
-                  {lines.map((line, j) => <Typography key={j} sx={{ ...mono, whiteSpace: 'pre-wrap' }}>{line}</Typography>)}
-                </Box>
+        {/* 左: まとめる内容、右: 費用と確定ボタン（狭い画面では縦に積む） */}
+        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 3fr) minmax(0, 2fr)' }, gap: { xs: 2, md: 3 }, alignItems: 'start' }}>
+            <Box sx={{ minWidth: 0 }}>
+              <Box sx={{ bgcolor: (th: Theme) => th.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, boxSizing: 'border-box', px: { xs: 2.5, md: 4 }, py: { xs: 2.5, md: 3.5 } }}>
+                <Typography sx={{ color: 'primary.main', fontWeight: 'bold', mb: 1.5 }}>{t('aggregate.confirm_title', { count: items.length })}</Typography>
+                {itemCards.map(({ item, title, lines }, i) => (
+                  <Box key={item.uid}>
+                    {i > 0 && <Divider />}
+                    <Box sx={{ py: 1.5 }}>
+                      <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{i + 1}. {title}</Typography>
+                      {lines.map((line, j) => <Typography key={j} sx={{ ...mono, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{line}</Typography>)}
+                    </Box>
+                  </Box>
+                ))}
               </Box>
-            ))}
+              <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2 }}>{t('aggregate.caution_atomic')}</Typography>
+              {bonded && <Alert severity="info" sx={{ mt: 2 }}>{t('aggregate.bonded_flow', { count: otherSigners(items).length })}</Alert>}
+            </Box>
+
+            <Box sx={{ bgcolor: (th: Theme) => th.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, boxSizing: 'border-box', px: { xs: 2.5, md: 3.5 }, py: { xs: 2.5, md: 3.5 }, position: { md: 'sticky' }, top: { md: 16 } }}>
+              <Box sx={{ '& > div:first-of-type': { mt: 0 } }}>{costBox}</Box>
+              <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5, textAlign: 'center', mt: 3, '& .MuiButton-root': { width: 'auto', minWidth: 240, maxWidth: '100%', px: 4, py: 1.25 } }}>
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>{sending ? t(bonded ? 'aggregate.sending_bonded' : 'aggregate.sending') : t('aggregate.confirm_ready')}</Typography>
+                <Button variant="contained" size="large" disabled={sending} onClick={() => { if (wallet?.sss) void onPassed(''); else setShowPassword(true); }} startIcon={wallet?.sss ? <ExtensionOutlinedIcon /> : <LockOutlinedIcon />}>
+                  {wallet?.sss ? t('aggregate.sss_sign_button') : t('aggregate.confirm_password')}
+                </Button>
+              </Box>
+            </Box>
           </Box>
-          {costBox}
-          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2 }}>{t('aggregate.caution_atomic')}</Typography>
-          {bonded && <Alert severity="info" sx={{ mt: 2 }}>{t('aggregate.bonded_flow', { count: otherSigners(items).length })}</Alert>}
         </Box>
         <MessageDialog open={showCaution} title={t('aggregate.confirm_dialog_title')} texts={t('aggregate.confirm_dialog_message', { returnObjects: true }) as string[]} onClose={() => setShowCaution(false)} />
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{sending ? t(bonded ? 'aggregate.sending_bonded' : 'aggregate.sending') : t('aggregate.confirm_ready')}</Typography>
-            <Button variant="contained" size="large" fullWidth disabled={sending} onClick={() => { if (wallet?.sss) void onPassed(''); else setShowPassword(true); }} startIcon={wallet?.sss ? <ExtensionOutlinedIcon /> : <LockOutlinedIcon />} sx={{ py: 1.5 }}>
-              {wallet?.sss ? t('aggregate.sss_sign_button') : t('aggregate.confirm_password')}
-            </Button>
-          </Box>
-        </Box>
         <PasswordDialog open={showPassword} mode="check" popup onClose={() => setShowPassword(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
         <MessageDialog open={sendError != null} title={errorTitle} texts={errorTexts} onClose={() => setSendError(null)} />
@@ -357,12 +364,32 @@ export default function AggregatePage() {
         </Alert>
         {selfIsMultisig && <Alert severity="warning" sx={{ mb: 2 }}>{t('cosign_account.self_is_multisig')}</Alert>}
 
-        {/* 種類ごとのタブ: 入力して「保存」すると、下の「まとめる内容」に積まれる */}
+        {/* 種類ごとのタブ: 入力して「保存」すると、右の「まとめる内容」に積まれる（狭い画面では下） */}
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: { md: 3 }, alignItems: 'start' }}>
         <SectionCard sx={{ px: { xs: 2, md: 3 }, pt: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, borderBottom: 1, borderColor: 'divider', mb: 1 }}>
-            <Tabs value={formKind} onChange={(_, v: FormKind) => { setFormKind(v); setFormNonce((n) => n + 1); }} variant="scrollable" scrollButtons="auto" sx={{ minWidth: 0, flex: '0 1 auto' }}>
-              {TAB_KINDS.map((k) => <Tab key={k} value={k} label={t(`aggregate.tab_${k}`)} />)}
-            </Tabs>
+            {/* 足りない分は横に送らず、下の行に折り返す。選択中のタブは下線で示す。 */}
+            <Box role="tablist" sx={{ display: 'flex', flexWrap: 'wrap', minWidth: 0 }}>
+              {TAB_KINDS.map((k) => {
+                const selected = formKind === k;
+                return (
+                  <ButtonBase
+                    key={k}
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => { setFormKind(k); setFormNonce((n) => n + 1); }}
+                    sx={{
+                      px: 2, py: 1.5, fontSize: '0.875rem', fontWeight: 500, whiteSpace: 'nowrap',
+                      color: selected ? 'primary.main' : 'text.primary',
+                      borderBottom: 2, borderColor: selected ? 'primary.main' : 'transparent',
+                      '&:hover': { bgcolor: 'action.hover' },
+                    }}
+                  >
+                    {t(`aggregate.tab_${k}`)}
+                  </ButtonBase>
+                );
+              })}
+            </Box>
           </Box>
           {wallet ? (
             formKind === 'csv' ? (
@@ -413,6 +440,7 @@ export default function AggregatePage() {
             </Button>
           </Box>
         </SectionCard>
+        </Box>
 
         {bonded && <Alert severity="warning" sx={{ mt: 2 }}>{t('aggregate.bonded_notice')}</Alert>}
       </Box>

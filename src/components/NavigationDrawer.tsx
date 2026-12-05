@@ -25,7 +25,7 @@ import { IromeWordmark } from './irome/IromeLogo';
 import { AccountNavIcon, AggregateNavIcon, HarvestNavIcon, MetadataNavIcon, MosaicNavIcon, MultisigNavIcon, NamespaceNavIcon } from './NavIcons';
 import type { ImageKey } from '../theme/customTheme';
 import { WalletsHelper } from '../lib/storage';
-import { useNoKey, useSssProfile, useWatchOnly } from '../hooks/useWatchOnly';
+import { useNoKey, usePrivateKeyProfile, useSssProfile, useWatchOnly } from '../hooks/useWatchOnly';
 
 // ネットワーク切り替えメニューの大きさ（一定）: 幅と、1行の高さ。
 const CHAIN_MENU_WIDTH = 252;
@@ -73,7 +73,9 @@ export default function NavigationDrawer({ expanded, onToggle, mobile = false }:
   // フックは、条件によって呼んだり呼ばなかったりしない（&& の右側に置くと、プロファイルの読み込み後に呼ぶ数が変わり、React がエラーで止まる）。
   const sssProfile = useSssProfile();
   const sssLocked = sssProfile;
-  const viewOnly = pureWatchOnly || sssLocked;
+  // 秘密鍵だけでインポートしたプロファイルも、チェーン・ネットワークは固定（切り替えメニューは開かない）。
+  const privateKeyProfile = usePrivateKeyProfile();
+  const viewOnly = pureWatchOnly || sssLocked || privateKeyProfile;
   const theme = useTheme();
   // Panel colours follow the chain (Symbol: warm IROME, NEM: cool IROME) and the light / dark scheme.
   const M = theme.irome.menu;

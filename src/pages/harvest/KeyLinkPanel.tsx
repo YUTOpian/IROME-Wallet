@@ -11,6 +11,7 @@ import { CURRENCY_DIVISIBILITY, CURRENCY_SYMBOL } from '../../lib/symbol/constan
 import { HARVEST_LINK_KINDS, currentKey, isPublicKeyHex, planKeyChange } from '../../lib/symbol/harvestKeys';
 import type { KeyAction, KeyChangePlan } from '../../lib/symbol/harvestKeys';
 import type { HarvestLink, HarvestLinkKind } from '../../lib/symbol/tx';
+import { cardRadius } from '../../theme/cardRadius';
 import { Field, FormRow, ValueBox } from '../multisig/parts';
 import VotingKeyPanel from './VotingKeyPanel';
 import type { VotingChangeRequest } from './VotingKeyPanel';
@@ -80,72 +81,80 @@ export default function KeyLinkPanel({ status, ownPublicKey, busy, hasStored, ex
   return (
     <Box>
       <Alert severity="info" sx={{ mb: 2 }}>{t('harvest.keys_intro')}</Alert>
-      {HARVEST_LINK_KINDS.map((kind) => {
-        const current = currentKey(status, kind);
-        const input = inputs[kind];
-        const plan = plans[kind];
-        const typed = input !== '';
-        const error = typed && !plan.ok ? plan.error : null;
-        const unlinkLinks: HarvestLink[] = current ? [{ kind, publicKey: current, link: false }] : [];
-        return (
-          <Box key={kind} sx={{ mb: 3 }}>
-            <Typography sx={{ fontWeight: 'bold' }}>{t(`harvest.keys_kind_${kind}`)}</Typography>
-            <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 1 }}>{t(`harvest.keys_kind_${kind}_hint`)}</Typography>
-            <FormRow label={t('harvest.keys_current')}>
-              <ValueBox>{current ?? t('harvest.keys_not_linked')}</ValueBox>
-            </FormRow>
-            {(kind === 'remote' || kind === 'vrf') && (
-              <FormRow label={t(`harvest.keys_secret_${kind}`)}>
-                {current && hasStored ? (
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                    <ValueBox>{t('harvest.keys_secret_saved')}</ValueBox>
-                    <Button variant="text" size="small" disabled={busy} onClick={onReveal} startIcon={<VisibilityIcon />}>{t('harvest.reveal_button')}</Button>
-                  </Box>
-                ) : (
-                  <ValueBox>{current ? t('harvest.keys_secret_none') : t('harvest.keys_not_linked')}</ValueBox>
-                )}
-              </FormRow>
-            )}
-            <FormRow label={t('harvest.keys_new_label')} top>
-              <Field
-                ariaLabel={`${t(`harvest.keys_kind_${kind}`)} ${t('harvest.keys_new_label')}`}
-                value={input}
-                onChange={(e) => setInputs((prev) => ({ ...prev, [kind]: e.target.value.replace(/[^0-9a-fA-F]/g, '').slice(0, 64) }))}
-                error={error !== null}
-                helperText={error === null ? t(current ? 'harvest.keys_replace_hint' : 'harvest.keys_link_hint') : t(`harvest.keys_err_${error}`)}
-                htmlInput={{ autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }}
-              />
-            </FormRow>
-            <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'flex-end', gap: 1, mt: 1 }}>
-              {current && (
-                <Button
-                  variant="outlined"
-                  color="error"
-                  disabled={busy || feeShort(unlinkLinks)}
-                  onClick={() => request(kind, 'unlink')}
-                  sx={{ px: { md: 3 } }}
-                >
-                  {t('harvest.keys_unlink')}
-                </Button>
+      {/* リモート／VRF／ノードの3つは、広い画面では横に並べる（狭い画面では縦に積む）。各枠の中は、見出しの下に値・入力欄を重ねる。 */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 2, mb: 3 }}>
+        {HARVEST_LINK_KINDS.map((kind) => {
+          const current = currentKey(status, kind);
+          const input = inputs[kind];
+          const plan = plans[kind];
+          const typed = input !== '';
+          const error = typed && !plan.ok ? plan.error : null;
+          const unlinkLinks: HarvestLink[] = current ? [{ kind, publicKey: current, link: false }] : [];
+          const label = (text: string) => <Typography sx={{ fontWeight: 'bold', fontSize: '0.85rem', mb: 0.5 }}>{text}</Typography>;
+          return (
+            <Box key={kind} sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 2, py: 1.5 }}>
+              <Box>
+                <Typography sx={{ fontWeight: 'bold' }}>{t(`harvest.keys_kind_${kind}`)}</Typography>
+                <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', lineHeight: 1.5 }}>{t(`harvest.keys_kind_${kind}_hint`)}</Typography>
+              </Box>
+              <Box>
+                {label(t('harvest.keys_current'))}
+                <ValueBox>{current ?? t('harvest.keys_not_linked')}</ValueBox>
+              </Box>
+              {(kind === 'remote' || kind === 'vrf') && (
+                <Box>
+                  {label(t(`harvest.keys_secret_${kind}`))}
+                  {current && hasStored ? (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                      <ValueBox>{t('harvest.keys_secret_saved')}</ValueBox>
+                      <Button variant="text" size="small" disabled={busy} onClick={onReveal} startIcon={<VisibilityIcon />}>{t('harvest.reveal_button')}</Button>
+                    </Box>
+                  ) : (
+                    <ValueBox>{current ? t('harvest.keys_secret_none') : t('harvest.keys_not_linked')}</ValueBox>
+                  )}
+                </Box>
               )}
-              <Button
-                variant="contained"
-                color="primary"
-                disabled={busy || !plan.ok || !isPublicKeyHex(input) || (plan.ok && feeShort(plan.links))}
-                onClick={() => request(kind, current ? 'replace' : 'link')}
-                sx={{ px: { md: 3 } }}
-              >
-                {t(current ? 'harvest.keys_replace' : 'harvest.keys_link')}
-              </Button>
+              <Box>
+                {label(t('harvest.keys_new_label'))}
+                <Field
+                  ariaLabel={`${t(`harvest.keys_kind_${kind}`)} ${t('harvest.keys_new_label')}`}
+                  value={input}
+                  onChange={(e) => setInputs((prev) => ({ ...prev, [kind]: e.target.value.replace(/[^0-9a-fA-F]/g, '').slice(0, 64) }))}
+                  error={error !== null}
+                  helperText={error === null ? t(current ? 'harvest.keys_replace_hint' : 'harvest.keys_link_hint') : t(`harvest.keys_err_${error}`)}
+                  htmlInput={{ autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }}
+                />
+              </Box>
+              {/* 3枠でボタンの高さが揃うよう、ボタンは枠の下端に寄せる。 */}
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 1, mt: 'auto' }}>
+                {current && (
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    disabled={busy || feeShort(unlinkLinks)}
+                    onClick={() => request(kind, 'unlink')}
+                  >
+                    {t('harvest.keys_unlink')}
+                  </Button>
+                )}
+                <Button
+                  variant="contained"
+                  color="primary"
+                  disabled={busy || !plan.ok || !isPublicKeyHex(input) || (plan.ok && feeShort(plan.links))}
+                  onClick={() => request(kind, current ? 'replace' : 'link')}
+                >
+                  {t(current ? 'harvest.keys_replace' : 'harvest.keys_link')}
+                </Button>
+              </Box>
             </Box>
-          </Box>
-        );
-      })}
+          );
+        })}
+      </Box>
+      <Box sx={{ maxWidth: 640 }}>
       <FormRow label={t('harvest.keys_fee')} top>
         <Box>
           <Select
             fullWidth
-            size="small"
             value={feeSpeed}
             onChange={(e) => setFeeSpeed(e.target.value as FeeSpeed)}
             inputProps={{ 'aria-label': t('harvest.keys_fee') }}
@@ -166,6 +175,7 @@ export default function KeyLinkPanel({ status, ownPublicKey, busy, hasStored, ex
           {isBelowAverageFee(feeSpeed) && <Alert severity="warning" sx={{ mt: 1 }}>{t('harvest.keys_fee_slow_warning')}</Alert>}
         </Box>
       </FormRow>
+      </Box>
       <Alert severity="warning" sx={{ mt: 2 }}>{t('harvest.keys_private_note')}</Alert>
       <Divider sx={{ my: 3 }} />
       <VotingKeyPanel status={status} busy={busy} extraFeeBytes={extraFeeBytes} onRequest={onVotingRequest} />

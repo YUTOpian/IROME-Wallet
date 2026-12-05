@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Button, Checkbox, CircularProgress, FormControlLabel, Typography } from '@mui/material';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import { useTranslation } from 'react-i18next';
 import IromeStage from './irome/IromeStage';
 import OfficialProfileExportButton from './OfficialProfileExportButton';
 import ErrorSnackbar from './ErrorSnackbar';
+import { WalletsHelper } from '../lib/storage';
 import type { Wallet } from '../lib/storage';
 import { DisclaimerBox, cardSx } from './Disclaimer';
 
@@ -29,6 +30,20 @@ export default function SafeStorageNotice({ onDone, onBack, exportWalletId, expo
   // 完了: プロファイルを保存する間（鍵の暗号化で少しかかる）は押せない。
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  // 秘密鍵だけで取り込んだプロファイル（ニーモニックなし）には、公式ウォレット用の書き出しを出さない。
+  // まだ保存していないプロファイルは中身で、保存済みのものは端末の情報で調べる（調べ終わるまでは出さない）。
+  const [savedKeyProfile, setSavedKeyProfile] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (exportPending || !exportWalletId) return;
+    let cancelled = false;
+    WalletsHelper.isKeyProfile(exportWalletId)
+      .then((v) => { if (!cancelled) setSavedKeyProfile(v); })
+      .catch(() => { if (!cancelled) setSavedKeyProfile(false); });
+    return () => { cancelled = true; };
+  }, [exportPending, exportWalletId]);
+  const keyProfile = exportPending
+    ? exportPending.wallets.every((w) => !w.keyless && !w.hasMnemonic())
+    : savedKeyProfile ?? true;
   const done = async () => {
     if (busy) return;
     setBusy(true);
@@ -74,7 +89,7 @@ export default function SafeStorageNotice({ onDone, onBack, exportWalletId, expo
         </DisclaimerBox>
 
         {/* 3. Symbol Wallet用の書き出し（任意） */}
-        {exportWalletId || exportPending ? (
+        {(exportWalletId || exportPending) && !keyProfile ? (
           <Box component="section" sx={{ ...cardSx, py: { xs: 2, md: 2.5 } }}>
             <OfficialProfileExportButton walletId={exportWalletId ?? null} pending={exportPending} compact />
           </Box>

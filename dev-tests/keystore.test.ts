@@ -54,6 +54,9 @@ const nemPlainText = () => buildPlainKeyFile(nemAccount);
 
   const huge = JSON.stringify({ ...json, crypto: { ...json.crypto, kdfparams: { ...json.crypto.kdfparams, n: 1 << 30 } } });
   check('encrypted: absurd scrypt cost is refused', (await rejects(() => readKeystore(huge, PASSWORD))) === 'invalid_keystore');
+  // N と r を両方大きくすると、N 単体の上限は通ってもメモリが何 GiB にもなる（128 x N x r）。
+  const heavy = JSON.stringify({ ...json, crypto: { ...json.crypto, kdfparams: { ...json.crypto.kdfparams, n: 1 << 20, r: 32 } } });
+  check('encrypted: large N x r (gigabytes of memory) is refused', (await rejects(() => readKeystore(heavy, PASSWORD))) === 'invalid_keystore');
 
   check('encrypted: short password is refused', (await rejects(() => buildKeystore(account, 'short'))) !== null);
   check('encrypted: two files differ (random salt/nonce)', text !== (await buildKeystore(account, PASSWORD)));

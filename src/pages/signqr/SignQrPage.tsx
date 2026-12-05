@@ -686,7 +686,7 @@ export function SignQrReader({ onOther, compact = false, fill = false, initialTe
               value={text}
               onChange={(e) => { setText(e.target.value); setError(''); }}
               error={error !== ''}
-              slotProps={{ htmlInput: { autoComplete: 'off', autoCapitalize: 'none', spellCheck: false, style: { fontFamily: 'monospace', fontSize: 12 } } }}
+              slotProps={{ htmlInput: { autoComplete: 'off', autoCapitalize: 'none', spellCheck: false, style: { fontFamily: 'monospace', fontSize: '1rem' } } }}
             />
             <Button variant="outlined" color="primary" fullWidth disabled={text.trim() === ''} onClick={() => { void load(text); }} sx={{ mt: 1.5 }}>{t('signqr.load_button')}</Button>
           </>

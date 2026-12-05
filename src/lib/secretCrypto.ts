@@ -34,6 +34,8 @@ const SCRYPT_R = 8;
 const SCRYPT_P = 1;
 // A stored value can name its own cost; refuse anything far above what we write so a hostile value cannot freeze the page.
 const SCRYPT_MAX_LOG2_N = 20;
+const SCRYPT_MAX_N_TIMES_R = 2 ** 21; // 256 MiB（メモリは 128 x N x r バイト）。書く値（2^16 x 8 = 2^19）の4倍まで
+const SCRYPT_MAX_WORK = 2 ** 22;
 const PBKDF2_ITERATIONS = 210000; // v2 only (read, never written). OWASP asks 600,000 for SHA-256, which is why v3 uses scrypt.
 const SALT_BYTES = 16;
 const IV_BYTES = 12; // recommended nonce length for AES-GCM
@@ -89,7 +91,8 @@ export async function decryptString(encrypted: string, password: string): Promis
       if (!saltB64 || !ivB64 || !cipherB64 || !Number.isInteger(log2N) || !Number.isInteger(r) || !Number.isInteger(p)) {
         return null;
       }
-      if (log2N < 10 || log2N > SCRYPT_MAX_LOG2_N || r < 1 || r > 16 || p < 1 || p > 4) {
+      // log2N と r を別々に上げると 2 GiB になる（128 x 2^20 x 16）ので、メモリ（N x r）の上限も見る。
+      if (log2N < 10 || log2N > SCRYPT_MAX_LOG2_N || r < 1 || r > 16 || p < 1 || p > 4 || 2 ** log2N * r > SCRYPT_MAX_N_TIMES_R || 2 ** log2N * r * p > SCRYPT_MAX_WORK) {
         return null;
       }
       const key = await deriveScryptAesKey(password, base64ToBytes(saltB64), log2N, r, p);

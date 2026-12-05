@@ -93,7 +93,9 @@ export default function VotingKeyPanel({ status, busy, extraFeeBytes = 0, onRequ
       <Typography sx={{ fontWeight: 'bold' }}>{t('harvest.voting_title')}</Typography>
       <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 1 }}>{t('harvest.voting_hint')}</Typography>
 
-      <FormRow label={t('harvest.voting_current')} top>
+      {/* 入力部分だけ640pxまで（ほかの画面と同じ）。見出しと注意書きは今までの幅。 */}
+      <Box sx={{ maxWidth: 640 }}>
+      <FormRow labelWidth={192} label={t('harvest.voting_current')} top>
         {linked.length === 0 ? (
           <ValueBox>{t('harvest.keys_not_linked')}</ValueBox>
         ) : (
@@ -125,7 +127,7 @@ export default function VotingKeyPanel({ status, busy, extraFeeBytes = 0, onRequ
         )}
       </FormRow>
 
-      <FormRow label={t('harvest.voting_key_label')} top>
+      <FormRow labelWidth={192} label={t('harvest.voting_key_label')} top>
         <Field
           ariaLabel={t('harvest.voting_key_label')}
           value={keyText}
@@ -135,7 +137,7 @@ export default function VotingKeyPanel({ status, busy, extraFeeBytes = 0, onRequ
           htmlInput={{ autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }}
         />
       </FormRow>
-      <FormRow label={t('harvest.voting_start_label')} top>
+      <FormRow labelWidth={192} label={t('harvest.voting_start_label')} top>
         <Field
           ariaLabel={t('harvest.voting_start_label')}
           value={startText}
@@ -145,7 +147,7 @@ export default function VotingKeyPanel({ status, busy, extraFeeBytes = 0, onRequ
           htmlInput={{ inputMode: 'numeric' }}
         />
       </FormRow>
-      <FormRow label={t('harvest.voting_end_label')} top>
+      <FormRow labelWidth={192} label={t('harvest.voting_end_label')} top>
         <Field
           ariaLabel={t('harvest.voting_end_label')}
           value={endText}
@@ -166,6 +168,7 @@ export default function VotingKeyPanel({ status, busy, extraFeeBytes = 0, onRequ
       <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
         {t('harvest.keys_fee')}: {fee === null ? t('harvest.cost_loading') : xym(fee)}
       </Typography>
+      </Box>
       <Alert severity="info" sx={{ mt: 2 }}>{t('harvest.voting_note')}</Alert>
     </Box>
   );

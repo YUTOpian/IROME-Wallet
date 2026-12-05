@@ -17,6 +17,8 @@ interface Props {
   recipient: RecipientInfo | null | 'loading';
   history: SymbolTransfer[] | null | 'loading';
   ownMatch: { active: boolean; name: string } | null;
+  /** 見出し。省略すると「送信先の情報」（送る画面）。 */
+  title?: string;
 }
 
 // 直近のトランザクションは最初に3件、「さらに見る」で6件まで。
@@ -54,7 +56,7 @@ function SectionLabel({ children }: { children: string }) {
 }
 
 // 「送信先の情報」: balance, mosaics, namespaces and latest transfers of the typed recipient.
-export default function RecipientInfoCard({ address, recipient, history, ownMatch }: Props) {
+export default function RecipientInfoCard({ address, recipient, history, ownMatch, title }: Props) {
   const { t } = useTranslation();
   const isNem = useAppStore((st) => st.chain) === 'nem';
   const CURRENCY_SYMBOL = currencySymbol();
@@ -66,7 +68,7 @@ export default function RecipientInfoCard({ address, recipient, history, ownMatc
 
   return (
     <Box sx={{ mt: 1.5, bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: unused ? 'warning.main' : 'divider', borderRadius: cardRadius, px: 2, py: 1.5 }}>
-      <Typography sx={{ color: 'primary.main', fontWeight: 'bold', fontSize: '0.9rem', mb: 1 }}>{t('send.recipient_info_title')}</Typography>
+      <Typography sx={{ color: 'primary.main', fontWeight: 'bold', fontSize: '0.9rem', mb: 1 }}>{title ?? t('send.recipient_info_title')}</Typography>
 
       {ownMatch !== null && (
         <Box sx={(th) => ({ mb: 1.5, px: 1.5, py: 1, borderRadius: cardRadius(th), bgcolor: alpha(th.palette.warning.main, 0.12), border: 1, borderColor: 'warning.main' })}>

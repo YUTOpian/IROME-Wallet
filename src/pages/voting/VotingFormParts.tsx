@@ -78,7 +78,6 @@ export function OptionsEditor({ options, min, max, maxLength, duplicate, onChang
         <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, mb: 1.25 }}>
           <Typography sx={{ width: 24, pt: 1.2, textAlign: 'right', color: 'text.secondary', fontWeight: 'bold', flexShrink: 0 }}>{i + 1}</Typography>
           <TextField
-            size="small"
             fullWidth
             placeholder={t('nemvoting.option_placeholder', { n: i + 1 })}
             value={option}

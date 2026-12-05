@@ -44,7 +44,8 @@ import { useAppStore } from '../../store/appStore';
 import { CostBox } from '../multisig/parts';
 import { showTxNotice } from '../../store/txNoticeStore';
 import { fieldBoxSx } from '../../components/fieldBox';
-import { cardRadius } from '../../theme/cardRadius';
+import ConfirmLayout from '../../components/ConfirmLayout';
+import type { ConfirmRow } from '../../components/ConfirmLayout';
 
 // The "own account" choice of the account picker (the other choices are multisig account addresses).
 const OWN_ACCOUNT = 'own';
@@ -453,16 +454,16 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
         return sub ? `${valueTitle(kindOfList, v)}\n${sub}` : valueTitle(kindOfList, v);
       })
       .join('\n\n');
-    const multiFeeRows: { label: string; value: string }[] = multiCost === null
-      ? [{ label: t('restriction.tx_fee'), value: t('restriction.fee_unavailable') }]
+    const multiFeeRows: ConfirmRow[] = multiCost === null
+      ? [{ label: t('restriction.tx_fee'), value: t('restriction.fee_unavailable'), cost: true }]
       : [
-        { label: t('restriction.tx_fee'), value: xym(multiCost.aggregateFee.fee) },
+        { label: t('restriction.tx_fee'), value: xym(multiCost.aggregateFee.fee), cost: true },
         ...(multiCost.bonded ? [
-          { label: t('multisig.lock_fee'), value: xym(multiCost.lockFee) },
-          { label: t('multisig.lock_amount'), value: xym(multiCost.lockAmount) },
+          { label: t('multisig.lock_fee'), value: xym(multiCost.lockFee), cost: true },
+          { label: t('multisig.lock_amount'), value: xym(multiCost.lockAmount), cost: true },
         ] : []),
       ];
-    const rows: { label: string; value: string; big?: boolean }[] = [
+    const rows: ConfirmRow[] = [
       ...(isMulti ? [{ label: t('restriction.confirm_account'), value: address, big: true }] : []),
       { label: t('restriction.confirm_rule'), value: ruleLabel(rule, mode), big: true },
       { label: t('send.network'), value: `${netCfg.key === 'mijin' ? '' : 'Symbol '}${netCfg.label}` },
@@ -472,28 +473,35 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
         { label: t('restriction.confirm_signer'), value: walletAddress },
         { label: t('multisig.approval_row'), value: `${multiInfo?.minApproval ?? ''} / ${multiInfo?.cosignatories.length ?? ''}` },
         ...multiFeeRows,
-      ] : [{ label: t('restriction.tx_fee'), value: feeText }]),
+      ] : [{ label: t('restriction.tx_fee'), value: feeText, cost: true }]),
     ];
     return (
       <Box sx={{ minHeight: embedded ? undefined : '100vh', display: 'flex', flexDirection: 'column' }}>
         {embedded
           ? <Box sx={{ px: { xs: 2, md: 4 }, pt: 1 }}><Button color="inherit" startIcon={<ArrowBackIcon />} onClick={() => setStep('form')}>{t('common.back')}</Button></Box>
           : <BackButton onBack={() => setStep('form')} back="/account" />}
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <Box sx={{ bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 3, py: 1 }}>
-            {rows.map((row, i) => (
-              <Box key={row.label}>
-                {i > 0 && <Divider />}
-                <Box sx={{ py: 2 }}>
-                  <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
-                  <Typography sx={{ fontSize: row.big ? '1.2rem' : '1rem', fontWeight: row.big ? 'bold' : 'normal', lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
-                    {row.value}
-                  </Typography>
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        </Box>
+        <ConfirmLayout
+          rows={rows}
+          costTitle={t('common.fee')}
+          footer={(
+            <>
+              <Typography>{sending ? t('restriction.sending') : t('restriction.confirm_ready')}</Typography>
+              <Button
+                variant="contained"
+                color="primary"
+                size="large"
+                fullWidth
+                disabled={sending}
+                onClick={() => setShowPasswordDialog(true)}
+                startIcon={<LockOutlinedIcon />}
+                sx={{ py: 1.5 }}
+              >
+                {t('restriction.confirm_password')}
+              </Button>
+
+            </>
+          )}
+        />
 
         <MessageDialog
           open={showCaution}
@@ -501,24 +509,6 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
           texts={t(isMulti ? `restriction.confirm_dialog_message_multisig_${bonded ? 'bonded' : 'complete'}` : 'restriction.confirm_dialog_message', { returnObjects: true, amount: multiCost ? xym(multiCost.lockAmount) : '' }) as string[]}
           onClose={() => setShowCaution(false)}
         />
-
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{sending ? t('restriction.sending') : t('restriction.confirm_ready')}</Typography>
-            <Button
-              variant="contained"
-              color="primary"
-              size="large"
-              fullWidth
-              disabled={sending}
-              onClick={() => setShowPasswordDialog(true)}
-              startIcon={<LockOutlinedIcon />}
-              sx={{ py: 1.5 }}
-            >
-              {t('restriction.confirm_password')}
-            </Button>
-          </Box>
-        </Box>
 
         <PasswordDialog open={showPasswordDialog} mode="check" popup={embedded} profileKey={targetWallet?.profileKey} onClose={() => setShowPasswordDialog(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
@@ -563,7 +553,6 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
           <TextField
             select
             fullWidth
-            size="small"
             label={t('restriction.account_label')}
             value={isMulti ? target : OWN_ACCOUNT}
             onChange={(e) => setTarget(e.target.value === OWN_ACCOUNT ? '' : e.target.value)}
@@ -701,7 +690,6 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
                   <TextField
                     select
                     fullWidth
-                    size="small"
                     label={t('restriction.pick_contact')}
                     value=""
                     onChange={(e) => { setInput(e.target.value); setInputError(null); }}
@@ -714,7 +702,6 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
                   <TextField
                     select
                     fullWidth
-                    size="small"
                     label={t('restriction.pick_held_mosaic')}
                     value=""
                     onChange={(e) => { setInput(e.target.value); setInputError(null); }}

@@ -21,7 +21,8 @@ import {
   isValidNemName, nemNamespaceRentalFee,
 } from '../../lib/nem/tx';
 import { useAppStore } from '../../store/appStore';
-import { ConfirmRows, CostBox, classifyNemError, nemXem } from './parts';
+import { CostBox, classifyNemError, nemXem } from './parts';
+import ConfirmLayout from '../../components/ConfirmLayout';
 
 type Step = 'form' | 'confirm';
 type Kind = 'root' | 'child';
@@ -136,25 +137,28 @@ function NemNamespaceRegister({ embedded = false, fixedKind, onShowList, onSent 
       { label: t('nemns.full_name'), value: fullName, big: true },
       { label: t('send.network'), value: `NEM ${netCfg.label}` },
       { label: t('nemns.type_label'), value: kind === 'root' ? t('nemns.type_root') : t('nemns.type_child') },
-      { label: t('nemns.rental_fee'), value: nemXem(rental) },
-      { label: t('nemns.tx_fee'), value: nemXem(NEM_PROVISION_TX_FEE) },
-      { label: t('nemns.total'), value: nemXem(total) },
+      { label: t('nemns.rental_fee'), value: nemXem(rental), cost: true },
+      { label: t('nemns.tx_fee'), value: nemXem(NEM_PROVISION_TX_FEE), cost: true },
+      { label: t('nemns.total'), value: nemXem(total), cost: true, total: true },
     ];
     return (
       <Box sx={rootSx}>
         <BackButton onBack={onBack} back="/namespace/register" />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <ConfirmRows rows={rows} />
-        </Box>
+        <ConfirmLayout
+          rows={rows}
+          costTitle={t('common.fee')}
+          footer={(
+            <>
+              <Typography>{registering ? t('nemns.registering') : t('nemns.confirm_ready')}</Typography>
+              <Button variant="contained" color="primary" size="large" fullWidth disabled={registering} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
+                {t('nemns.confirm_password')}
+              </Button>
+
+            </>
+          )}
+        />
         <MessageDialog open={showCaution} title={t('nemns.confirm_title')} texts={t('nemns.confirm_dialog_message', { returnObjects: true }) as string[]} onClose={() => setShowCaution(false)} />
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{registering ? t('nemns.registering') : t('nemns.confirm_ready')}</Typography>
-            <Button variant="contained" color="primary" size="large" fullWidth disabled={registering} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
-              {t('nemns.confirm_password')}
-            </Button>
-          </Box>
-        </Box>
+
         <PasswordDialog open={showPasswordDialog} mode="check" popup onClose={() => setShowPasswordDialog(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
         <MessageDialog open={sendError != null} title={errorTitle} texts={errorTexts} onClose={() => setSendError(null)} />

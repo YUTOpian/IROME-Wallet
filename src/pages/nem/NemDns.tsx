@@ -27,6 +27,7 @@ import { prettyNemAddress } from '../../lib/nem/crypto';
 import { useAppStore } from '../../store/appStore';
 import { EmptyPanel, FormStack, TwoColumns } from '../../components/DesktopPage';
 import { Field, SectionCard, ValueBox } from '../multisig/parts';
+import { clampDnsField } from '../../lib/nem/dns';
 
 // NEM の 「DNS」(Domain Name System): ネームスペース（"kasane.nem"）に、ポインタアカウント経由で連絡先などを紐づける。
 // 単独の画面ではなく、「ネームスペース」画面（pages/nem/NemNamespaceList.tsx）の「ネームスペース検索」「DNS設定」タブとして使う（/dns は /namespace/dns へ移した）。
@@ -309,7 +310,7 @@ export function ConfigurePanel() {
     }
   };
 
-  const setField = (field: NemDnsField, value: string) => { setRecord((r) => ({ ...r, [field]: value })); setSent(null); };
+  const setField = (field: NemDnsField, value: string) => { setRecord((r) => ({ ...r, [field]: clampDnsField(r, field, value, NEM_DNS_MAX_MESSAGE_BYTES) })); setSent(null); };
 
   if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={28} /></Box>;
   if (wallet === null) return <Alert severity="warning">{t('nemdns.no_wallet')}</Alert>;

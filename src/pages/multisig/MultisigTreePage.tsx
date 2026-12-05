@@ -1,11 +1,15 @@
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactNode, Ref } from 'react';
 import { Alert, Box, Button, Card, Chip, CircularProgress, IconButton, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CheckIcon from '@mui/icons-material/Check';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import FitScreenIcon from '@mui/icons-material/FitScreen';
 import RemoveIcon from '@mui/icons-material/Remove';
+import ZoomInIcon from '@mui/icons-material/ZoomIn';
+import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 import { useTranslation } from 'react-i18next';
 import { WalletsHelper } from '../../lib/storage';
 import { normalizeAddress } from '../../lib/symbol/crypto';
@@ -41,6 +45,140 @@ const GAP = 28;
 const LINE = 2;
 const CARD_W = 184;
 const LINE_COLOR = 'text.disabled';
+
+// 表示幅に合わせて縮小する下限。これより小さくなる場合は読めなくなるので、自動の縮小はやめて横スクロールにする。
+const MIN_FIT_SCALE = 0.4;
+// 手で拡大・縮小するときの範囲と1回の倍率。
+const MIN_ZOOM = 0.2;
+const MAX_ZOOM = 2;
+const ZOOM_STEP = 1.25;
+
+/**
+ * Shows its children whole: when they are wider than the available space they are scaled down to fit (never enlarged).
+ * Below MIN_FIT_SCALE the text would be unreadable, so it stops shrinking and the box scrolls sideways instead.
+ * The +/- buttons zoom by hand (the box scrolls when the zoomed tree is wider than the space); the fit button goes back to automatic.
+ */
+function FitWidth({ children, onSize }: { children: ReactNode; onSize?: (natural: number, avail: number) => void }) {
+  const { t } = useTranslation();
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ avail: 0, w: 0, h: 0 });
+  /** null = automatic (fit to the width); a number = the zoom the person chose. */
+  const [manual, setManual] = useState<number | null>(null);
+  useEffect(() => {
+    const o = outer.current;
+    const i = inner.current;
+    if (!o || !i) return;
+    const measure = () => setSize((prev) => {
+      const next = { avail: o.clientWidth, w: i.offsetWidth, h: i.offsetHeight };
+      return prev.avail === next.avail && prev.w === next.w && prev.h === next.h ? prev : next;
+    });
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(o);
+    ro.observe(i);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => { if (size.w > 0 && size.avail > 0) onSize?.(size.w, size.avail); }, [size, onSize]);
+  const fit = size.w > 0 && size.avail > 0 ? Math.min(1, size.avail / size.w) : 1;
+  const scale = manual ?? Math.max(fit, MIN_FIT_SCALE);
+  const scaleRef = useRef(scale);
+  scaleRef.current = scale;
+
+  // Zoom around a point of the viewport (the centre for the buttons, the pointer for the wheel): the spot under it stays put.
+  const anchor = useRef<{ px: number; py: number; cx: number; cy: number } | null>(null);
+  const zoomTo = useCallback((next: number, at?: { x: number; y: number }) => {
+    const o = outer.current;
+    const target = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
+    if (o) {
+      const cx = at?.x ?? o.clientWidth / 2;
+      const cy = at?.y ?? o.clientHeight / 2;
+      anchor.current = { px: (o.scrollLeft + cx) / scaleRef.current, py: (o.scrollTop + cy) / scaleRef.current, cx, cy };
+    }
+    setManual(target);
+  }, []);
+  useLayoutEffect(() => {
+    const o = outer.current;
+    const a = anchor.current;
+    if (!o || !a) return;
+    anchor.current = null;
+    o.scrollLeft = a.px * scale - a.cx;
+    o.scrollTop = a.py * scale - a.cy;
+  }, [scale]);
+
+  // Ctrl/⌘ + wheel (also a trackpad pinch) zooms at the pointer. It needs a non-passive listener to stop the page itself from zooming.
+  useEffect(() => {
+    const o = outer.current;
+    if (!o) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const r = o.getBoundingClientRect();
+      zoomTo(scaleRef.current * Math.exp(-e.deltaY * 0.01), { x: e.clientX - r.left, y: e.clientY - r.top });
+    };
+    o.addEventListener('wheel', onWheel, { passive: false });
+    return () => o.removeEventListener('wheel', onWheel);
+  }, [zoomTo]);
+
+  // Drag with the mouse to move the tree around (touch already scrolls by itself). A click on a button is not a drag: it only starts after a few pixels.
+  const drag = useRef<{ x: number; y: number; left: number; top: number; active: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !outer.current) return;
+    drag.current = { x: e.clientX, y: e.clientY, left: outer.current.scrollLeft, top: outer.current.scrollTop, active: false };
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const o = outer.current;
+    if (!d || !o) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.active) {
+      if (Math.hypot(dx, dy) < 4) return;
+      d.active = true;
+      o.setPointerCapture(e.pointerId);
+      setDragging(true);
+    }
+    o.scrollLeft = d.left - dx;
+    o.scrollTop = d.top - dy;
+  };
+  const endDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.active) {
+      outer.current?.releasePointerCapture(e.pointerId);
+      setDragging(false);
+    }
+  };
+  const zoom = (factor: number) => zoomTo(scale * factor);
+  const btn = { border: 1, borderColor: 'divider', p: 0.5 } as const;
+  return (
+    <>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5, mb: 0.5 }}>
+        <IconButton size="small" sx={btn} aria-label={t('multisig.tree_zoom_out')} title={t('multisig.tree_zoom_out')} disabled={scale <= MIN_ZOOM + 0.001} onClick={() => zoom(1 / ZOOM_STEP)}><ZoomOutIcon sx={{ fontSize: 18 }} /></IconButton>
+        <Typography variant="caption" sx={{ minWidth: 40, textAlign: 'center', color: 'text.secondary' }}>{Math.round(scale * 100)}%</Typography>
+        <IconButton size="small" sx={btn} aria-label={t('multisig.tree_zoom_in')} title={t('multisig.tree_zoom_in')} disabled={scale >= MAX_ZOOM - 0.001} onClick={() => zoom(ZOOM_STEP)}><ZoomInIcon sx={{ fontSize: 18 }} /></IconButton>
+        <IconButton size="small" sx={btn} aria-label={t('multisig.tree_zoom_fit')} title={t('multisig.tree_zoom_fit')} disabled={manual === null} onClick={() => setManual(null)}><FitScreenIcon sx={{ fontSize: 18 }} /></IconButton>
+      </Box>
+      <Box
+        ref={outer}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}
+        sx={{ overflow: 'auto', maxHeight: '75vh', pb: 1.5, cursor: dragging ? 'grabbing' : 'grab', userSelect: dragging ? 'none' : undefined }}
+      >
+        {/* The sizer takes the scaled size, so the page layout (and the scrollbar) follow what is actually drawn. */}
+        <Box sx={{ width: size.w * scale || 'auto', height: size.h * scale || 'auto' }}>
+          <Box ref={inner} sx={{ width: 'max-content', transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+            {children}
+          </Box>
+        </Box>
+      </Box>
+    </>
+  );
+}
+
+/** 親の2列のグリッドの列の間隔（px）。MultisigTop / NemMultisigTop の gap: 2 と同じ（MUIの8px×2）。 */
+const GRID_GAP = 16;
 
 const shortAddress = (a: string) => (a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
@@ -119,7 +257,7 @@ function AccountBox({ ctx, address, repeated, expandable, open, hidden, onToggle
         )}
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
-        <Typography variant="body2" title={address} sx={{ ...mono, wordBreak: 'normal', fontSize: 12.5, flex: 1, minWidth: 0 }}>{shortAddress(address)}</Typography>
+        <Typography variant="body2" title={address} sx={{ ...mono, wordBreak: 'normal', fontSize: '1rem', flex: 1, minWidth: 0 }}>{shortAddress(address)}</Typography>
         <IconButton size="small" aria-label={t('multisig.tree_copy')} onClick={copy} sx={{ p: 0.25 }}>{copied ? <CheckIcon sx={{ fontSize: 14, color: 'success.main' }} /> : <ContentCopyIcon sx={{ fontSize: 14 }} />}</IconButton>
       </Box>
       {multisig && !repeated && !ctx.nem && (
@@ -284,7 +422,15 @@ function nemAddressProblem(text: string): 'err_address_invalid' | 'err_address_n
 }
 
 /** The tree, drawn inside the multisig management screen. `account` is the account to show ('' = this wallet's own account). */
-export default function MultisigTreeView({ account, onAccountChange }: { account: string; onAccountChange: (account: string) => void }) {
+export default function MultisigTreeView({ account, onAccountChange, wide = false, onWideChange, rootRef }: {
+  account: string; onAccountChange: (account: string) => void;
+  /** The element the page scrolls to when it shows a tree. */
+  rootRef?: Ref<HTMLDivElement>;
+  /** True while the parent shows this tree across the full width (below the management card). */
+  wide?: boolean;
+  /** Called with true when the tree would have to shrink below the readable size in the narrow (side-by-side) column, false when it fits there. */
+  onWideChange?: (wide: boolean) => void;
+}) {
   const { t } = useTranslation();
   const network = useAppStore((s) => s.network);
   // On NEM the tree is the NEM one (one level: cosigners → multisig account); on Symbol the multi-level one.
@@ -299,6 +445,20 @@ export default function MultisigTreeView({ account, onAccountChange }: { account
   const [target, setTarget] = useState('');
   const [tops, setTops] = useState<string[]>([]);
   const [graph, setGraph] = useState<MultisigGraph>(new Map());
+
+  // 横に並べた狭い列では読める大きさに収まらないとき、親に「全幅で下に出して」と伝える。
+  // 全幅のときは狭い列の幅が測れないので、全幅から見積もる（行き来しないよう、戻すときは少し余裕を見る）。
+  const wideRef = useRef(wide);
+  wideRef.current = wide;
+  const narrowAvail = useRef(0);
+  const onSize = useCallback((natural: number, avail: number) => {
+    if (!onWideChange) return;
+    if (!wideRef.current) narrowAvail.current = avail;
+    const narrow = wideRef.current ? Math.max(0, (avail - 16) / 2 - 40) : narrowAvail.current;
+    if (narrow <= 0) return;
+    const need = natural * MIN_FIT_SCALE;
+    onWideChange(wideRef.current ? need > narrow * 0.9 : need > narrow);
+  }, [onWideChange]);
 
   const load = useCallback(async (silent?: unknown) => {
     const quiet = silent === true;
@@ -375,9 +535,8 @@ export default function MultisigTreeView({ account, onAccountChange }: { account
     return m;
   }, [tops, graph, marks, wallet, firstAt, nem]);
 
-  return (
+  const head = (
     <>
-        <SectionCard compact title={t('multisig.tree_title')}>
           <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 1.5 }}>{t(nem ? 'multisig.tree_intro_nem' : 'multisig.tree_intro')}</Typography>
           {/* The field is capped so the 「表示」 button stays close to it on a wide window. */}
           <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', maxWidth: 640 }}>
@@ -391,6 +550,10 @@ export default function MultisigTreeView({ account, onAccountChange }: { account
             />
             <Button variant="contained" disabled={problem !== null} onClick={show} sx={{ py: 1, flexShrink: 0 }}>{t('multisig.tree_show')}</Button>
           </Box>
+    </>
+  );
+  const body = (
+    <>
         {failed && (
           <Alert severity="warning" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => void load()}>{t('multisig.reload')}</Button>}>
             {t('multisig.load_failed')}
@@ -413,8 +576,8 @@ export default function MultisigTreeView({ account, onAccountChange }: { account
                   <ArrowForwardIcon sx={{ fontSize: 16 }} />
                   <Typography variant="caption">{t(nem ? 'multisig.tree_flow_nem' : 'multisig.tree_flow')}</Typography>
                 </Box>
-                {/* The bracket is wider than a phone: it scrolls sideways inside its own box. */}
-                <Box sx={{ overflowX: 'auto', pb: 1.5 }}>
+                {/* The bracket is scaled down to fit the width so the whole tree is visible (it only scrolls sideways when it would get too small to read). */}
+                <FitWidth onSize={onSize}>
                   <Box sx={{ width: 'max-content', display: 'flex', flexDirection: 'column', gap: 3 }}>
                     {blocks.map((b) => b.kind === 'single' ? (
                       <Bracket key={b.top} ctx={contexts.get(b.top)!} address={b.top} path={new Set()} depth={0} />
@@ -422,13 +585,48 @@ export default function MultisigTreeView({ account, onAccountChange }: { account
                       <SharedBlock key={`${b.source}:${b.tops.join(',')}`} source={b.source} tops={b.tops} contexts={contexts} />
                     ))}
                   </Box>
-                </Box>
+                </FitWidth>
                 <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 1 }}>{t(nem ? 'multisig.tree_legend_nem' : 'multisig.tree_legend')}</Typography>
               </>
             )}
           </Card>
         )}
-        </SectionCard>
     </>
+  );
+  const title = t('multisig.tree_title');
+
+  // 階層が多くて右の列に収まらないとき（wide）: 見出しとアドレス入力は右の列に残し、ツリー本体は左の列の下まで全幅で広げる（L字）。
+  if (wide) {
+    return (
+      <>
+        {/* 下のカードに1pxかぶせて、つなぎ目にすき間が出ないようにする */}
+        <Box ref={rootRef} sx={{ scrollMarginTop: 16, minWidth: 0, alignSelf: { lg: 'stretch' }, mb: { lg: '-1px' }, position: 'relative' }}>
+          <SectionCard sx={{
+            mb: 0, height: '100%', boxSizing: 'border-box',
+            // 広い画面では、下のカードとつなげて1枚の枠（L字）に見せる: 下の線と角を取る。
+            borderBottomWidth: { lg: 0 }, borderBottomLeftRadius: { lg: 0 }, borderBottomRightRadius: { lg: 0 },
+          }}>
+            <SectionCard compact sx={{ mb: 0 }} title={title}>{head}</SectionCard>
+          </SectionCard>
+        </Box>
+        <Box sx={{ gridColumn: '1 / -1', minWidth: 0 }}>
+          {/* 上の線は、見出しのカードの下（右の列の幅）だけ消して、見出しのカードと1枚につなぐ。 */}
+          <SectionCard sx={{
+            mb: 0, borderTopRightRadius: { lg: 0 },
+            clipPath: { lg: `polygon(0 0, calc(50% + ${GRID_GAP / 2}px) 0, calc(50% + ${GRID_GAP / 2}px) 1px, 100% 1px, 100% 100%, 0 100%)` },
+          }}>{body}</SectionCard>
+        </Box>
+      </>
+    );
+  }
+  return (
+    <Box ref={rootRef} sx={{ scrollMarginTop: 16, minWidth: 0 }}>
+      <SectionCard sx={{ mb: 0 }}>
+        <SectionCard compact title={title}>
+          {head}
+          {body}
+        </SectionCard>
+      </SectionCard>
+    </Box>
   );
 }

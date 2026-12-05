@@ -507,6 +507,30 @@ export default function HarvestSettings() {
     ...(status.remotePublicKey ? [{ label: t('harvest.linked_remote'), value: shortKey(status.remotePublicKey) }] : []),
   ];
 
+  // 送信者: 自分のアカウントのほか、連署しているマルチシグアカウントがあれば、ここで選ぶ。
+  const senderRow = (
+    <FormRow label={t('harvest.sender_label')} labelWidth={200}>
+      {accounts.signers.length > 0 || accounts.accountAddr !== '' ? (
+        <Field
+          select
+          ariaLabel={t('harvest.sender_label')}
+          // 初期値は「このウォレット」（自分のアドレス）。枠の中にはアドレスだけを出す（一覧の中では、どのアカウントか分かる説明を付ける）。
+          value={accounts.accountAddr || accounts.ownAddress}
+          onChange={(e) => { accounts.setAccountAddr(e.target.value === accounts.ownAddress ? '' : e.target.value); setStatus(null); }}
+          renderValue={(v) => prettyAddress(v)}
+        >
+          <MenuItem value={accounts.ownAddress}>{t('cosign_account.self', { address: accounts.ownAddress ? prettyAddress(accounts.ownAddress) : '' })}</MenuItem>
+          {accounts.signers.map((x) => <MenuItem key={x.address} value={x.address}>{t('cosign_account.multisig', { address: prettyAddress(x.address) })}</MenuItem>)}
+        </Field>
+      ) : (
+        <ValueBox>{address}</ValueBox>
+      )}
+    </FormRow>
+  );
+
+  // 右のカード（ノードの適格性）を出すか。
+  const showNodeCard = nodeChecks.length > 0 || nodeCheck === 'loading';
+
   const mainCard = status !== null && (
     <SectionCard sx={{ px: { xs: 2, md: 3 }, pt: 0 }}>
       <Tabs value={tab} onChange={(_, v: MainTab) => setTab(v)} variant="scrollable" scrollButtons="auto" sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
@@ -530,36 +554,34 @@ export default function HarvestSettings() {
       {status.partial && <Alert severity="warning" sx={{ mb: 2 }}>{t('harvest.partial_note')}</Alert>}
 
       {needsNode && <Typography variant="body2" sx={{ lineHeight: 1.9, mb: 2 }}>{t('harvest.about')}</Typography>}
-      {needsNode && status && (
-        <EligibilityList
-          title={t('harvest.check_account_title')}
-          items={accountChecks}
-          values={{ balance: xym(status.xymBalance), min: xym(status.minBalance), max: xym(status.maxBalance) }}
-        />
-      )}
-
-      {/* 送信者: 自分のアカウントのほか、連署しているマルチシグアカウントがあれば、ここで選ぶ（画面の一番上の「実行するアカウント」は廃止）。 */}
-      <FormRow label={t('harvest.sender_label')}>
-        {accounts.signers.length > 0 || accounts.accountAddr !== '' ? (
-          <Field
-            select
-            ariaLabel={t('harvest.sender_label')}
-            // 初期値は「このウォレット」（自分のアドレス）。枠の中にはアドレスだけを出す（一覧の中では、どのアカウントか分かる説明を付ける）。
-            value={accounts.accountAddr || accounts.ownAddress}
-            onChange={(e) => { accounts.setAccountAddr(e.target.value === accounts.ownAddress ? '' : e.target.value); setStatus(null); }}
-            renderValue={(v) => prettyAddress(v)}
-          >
-            <MenuItem value={accounts.ownAddress}>{t('cosign_account.self', { address: accounts.ownAddress ? prettyAddress(accounts.ownAddress) : '' })}</MenuItem>
-            {accounts.signers.map((x) => <MenuItem key={x.address} value={x.address}>{t('cosign_account.multisig', { address: prettyAddress(x.address) })}</MenuItem>)}
-          </Field>
-        ) : (
-          <ValueBox>{address}</ValueBox>
-        )}
-      </FormRow>
-
-      {needsNode ? (
-        <>
-          <FormRow label={t('harvest.node_label')}>
+      {/* 開始前のチェック: 左に入力フォーム、右に「アカウント」と、その下に「ノードの適格性」を置く（狭い画面では アカウント → ノード → フォーム の順に縦に積む）。 */}
+      {needsNode && status ? (
+        <Box sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
+          gridTemplateAreas: { xs: '"checks" "form"', md: '"form checks"' },
+          columnGap: 2,
+          alignItems: 'start',
+        }}>
+          <Box sx={{ gridArea: 'checks', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <Box sx={{ minWidth: 0 }}>
+              <EligibilityList
+                title={t('harvest.check_account_title')}
+                items={accountChecks}
+                values={{ balance: xym(status.xymBalance), min: xym(status.minBalance), max: xym(status.maxBalance) }}
+              />
+            </Box>
+            {showNodeCard && (
+              <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+                {nodeCheck === 'loading' && <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}><CircularProgress size={16} /><Typography variant="caption">{t('harvest.check_node_checking')}</Typography></Box>}
+                <EligibilityList title={t('harvest.check_node_title')} items={nodeChecks} values={{}} />
+              </Box>
+            )}
+          </Box>
+          {/* 入力フォームは左の列に置く。 */}
+          <Box sx={{ gridArea: 'form', minWidth: 0, width: '100%', maxWidth: 640 }}>
+            {senderRow}
+          <FormRow label={t('harvest.node_label')} labelWidth={200}>
             <OptionSelect
               exclusive
               fullWidth
@@ -573,7 +595,7 @@ export default function HarvestSettings() {
               <OptionItem value="manual">{t('harvest.node_manual')}</OptionItem>
             </OptionSelect>
           </FormRow>
-          <FormRow label={nodeMode === 'list' ? t('harvest.node_select') : nodeMode === 'url' ? t('harvest.node_url_label') : t('harvest.node_key_label')} top>
+          <FormRow label={nodeMode === 'list' ? t('harvest.node_select') : nodeMode === 'url' ? t('harvest.node_url_label') : t('harvest.node_key_label')} top labelWidth={200}>
             {nodeMode === 'list' ? (
               nodesLoading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}><CircularProgress size={22} /></Box>
@@ -620,9 +642,7 @@ export default function HarvestSettings() {
               />
             )}
           </FormRow>
-          {nodeCheck === 'loading' && <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}><CircularProgress size={16} /><Typography variant="caption">{t('harvest.check_node_checking')}</Typography></Box>}
-          <EligibilityList title={t('harvest.check_node_title')} items={nodeChecks} values={{}} />
-          <FormRow label={t('harvest.tx_fee')} top>
+          <FormRow label={t('harvest.tx_fee')} top labelWidth={200}>
             <Typography>{startFee === null ? t('harvest.cost_loading') : xym(startFee)}</Typography>
             <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 0.5 }}>{t('harvest.cost_hint')}</Typography>
           </FormRow>
@@ -640,9 +660,12 @@ export default function HarvestSettings() {
               {working ? t('harvest.starting') : t('harvest.start_button')}
             </Button>
           </Box>
-        </>
+          </Box>
+        </Box>
       ) : (
         <>
+          <Box sx={{ maxWidth: 640 }}>{senderRow}</Box>
+          <Box sx={{ maxWidth: 640 }}>
           {detailRows.map((r) => (
             <FormRow key={r.label} label={r.label}>
               <ValueBox>{r.value}</ValueBox>
@@ -666,6 +689,7 @@ export default function HarvestSettings() {
             >
               {working ? t('harvest.stopping') : t('harvest.stop_button')}
             </Button>
+          </Box>
           </Box>
           {status.linked && <ResendDelegationPanel key={resendNonce} status={panelStatus ?? status} busy={working || cannotSendAlone} hasStored={hasStoredKeys} onRequest={askResend} onReveal={askReveal} />}
         </>

@@ -181,8 +181,7 @@ export default function SymbolNodeDialog({ open, onClose }: { open: boolean; onC
                   <div>{t('settings.mijin_info_hash')}: {mijinParams.generationHash}</div>
                   <div>{t('settings.mijin_info_currency')}: {mijinParams.currencyMosaicId}</div>
                 </Box>
-                <TextField
-                  size="small" fullWidth label={t('settings.mijin_explorer_label')} placeholder="https://"
+                <TextField fullWidth label={t('settings.mijin_explorer_label')} placeholder="https://"
                   helperText={t('settings.mijin_explorer_hint')}
                   value={mijinExplorer} onChange={(e) => { setMijinExplorer(e.target.value); setExplorerSaved(false); }}
                   slotProps={{ htmlInput: { autoComplete: 'off', autoCapitalize: 'none', spellCheck: false } }}
@@ -245,7 +244,6 @@ export default function SymbolNodeDialog({ open, onClose }: { open: boolean; onC
           <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 1 }}>{t('settings.node_autodetect_hint')}</Typography>
           <Box sx={{ display: 'flex', gap: 1 }}>
             <TextField
-              size="small"
               fullWidth
               placeholder="https://example.com:3001"
               value={input}

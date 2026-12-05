@@ -8,11 +8,15 @@ import SyncAltOutlinedIcon from '@mui/icons-material/SyncAltOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
+import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import ChoiceCard, { choiceGridSx } from '../../components/ChoiceCard';
 import IromeStage from '../../components/irome/IromeStage';
 import ChangePasswordDialog from '../../components/ChangePasswordDialog';
 import OfficialProfileExportButton from '../../components/OfficialProfileExportButton';
+import ProfileThumbnailDialog from '../../components/ProfileThumbnailDialog';
+import { loadThumbnail, removeThumbnail } from '../../lib/profileThumbnail';
 import { PinCodeHelper, WalletsHelper } from '../../lib/storage';
+import type { Wallet } from '../../lib/storage';
 import { Environment } from '../../lib/environment';
 import { clearHomeCache } from '../../lib/homeCache';
 import { CHAINS } from '../../lib/chain';
@@ -33,6 +37,11 @@ export default function WalletSettings() {
   const [changePasswordDialog, setChangePasswordDialog] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState(false);
   const [officialExportDialog, setOfficialExportDialog] = useState(false);
+  // プロファイルのサムネイル（プロファイル選択画面のカードに出す画像）。既定はなし。
+  const [thumbnailDialog, setThumbnailDialog] = useState(false);
+  const [thumbnail, setThumbnail] = useState<string | null>(null);
+  // サムネイルの元にするソーシャルメタデータ・NFT は Symbol のもの。このプロファイルの Symbol のアカウント。
+  const [symbolWallets, setSymbolWallets] = useState<Wallet[]>([]);
 
   // プロファイルのバックアップはニーモニック。ニーモニックを持たないプロファイル
   // （秘密鍵だけでインポートしたもの）は、バックアップの手段がなくならないよう秘密鍵を表示する。
@@ -51,14 +60,17 @@ export default function WalletSettings() {
     setLoaded(false);
     (async () => {
       try {
-        const [mnemonicWallet, wallet] = await Promise.all([WalletsHelper.getProfileMnemonicWallet(id), WalletsHelper.get(id)]);
+        const [mnemonicWallet, wallet, symbols] = await Promise.all([WalletsHelper.getProfileMnemonicWallet(id), WalletsHelper.get(id), WalletsHelper.getProfileWallets(id, 'symbol')]);
         if (cancelled) return;
+        setSymbolWallets(symbols);
         setHasMnemonic(mnemonicWallet !== null);
         if (wallet) {
           setProfileKey(wallet.profileKey);
           setWatchOnly(wallet.watchOnly);
           setLedger(wallet.ledger || wallet.sss);
           setWatchChain(CHAINS[wallet.chain].name);
+          setThumbnail(await loadThumbnail(wallet.profileKey));
+          if (cancelled) return;
         }
       } catch (e) {
         console.error('Failed to load the profile settings', e);
@@ -77,9 +89,12 @@ export default function WalletSettings() {
         action: () => navigate(`/wallet/backup_caution?id=${id}${hasMnemonic ? '&mode=mnemonic' : ''}`),
       },
       { text: t('wallet.settings_change_password'), icon: LockOutlinedIcon, action: () => setChangePasswordDialog(true) },
-      { text: t('wallet.official_export_button'), icon: SyncAltOutlinedIcon, action: () => setOfficialExportDialog(true) },
+      // 秘密鍵だけでインポートしたプロファイル（ニーモニックなし）には、公式ウォレット用の書き出しを出さない。
+      ...(hasMnemonic ? [{ text: t('wallet.official_export_button'), icon: SyncAltOutlinedIcon, action: () => setOfficialExportDialog(true) }] : []),
     ]),
     { text: t('wallet.settings_rename'), icon: EditOutlinedIcon, action: () => { setNewWalletName(''); setRenameDialog(true); } },
+    // 閲覧用・Ledger・SSS のプロファイルでも付けられる（見た目だけの設定で、鍵にもパスワードにも関係しない）。
+    { text: t('wallet.settings_thumbnail'), icon: ImageOutlinedIcon, iconImage: thumbnail ?? undefined, action: () => setThumbnailDialog(true) },
     { text: t('wallet.settings_delete'), icon: DeleteOutlineIcon, action: () => setDeleteDialog(true) },
   ];
 
@@ -94,6 +109,7 @@ export default function WalletSettings() {
       // このプロファイルのアカウントをすべて消す：ニーモニックフレーズ、導出済みの各インデックスの秘密鍵、
       // このプロファイルにインポートした秘密鍵（WalletsHelper.delete は同じプロファイルの全アカウントを削除する）。
       await WalletsHelper.delete(id);
+      if (profileKey) await removeThumbnail(profileKey);
       clearHomeCache();
       setDeleteDialog(false);
       if ((await WalletsHelper.gets()).length === 0) {
@@ -127,9 +143,18 @@ export default function WalletSettings() {
       )}
       <Box sx={{ ...choiceGridSx, mt: 2 }}>
         {loaded && items.map((item) => (
-          <ChoiceCard key={item.text} icon={item.icon} title={item.text} onClick={item.action} />
+          <ChoiceCard key={item.text} icon={item.icon} iconImage={'iconImage' in item ? item.iconImage : undefined} title={item.text} onClick={item.action} />
         ))}
       </Box>
+
+      <ProfileThumbnailDialog
+        open={thumbnailDialog}
+        onClose={() => setThumbnailDialog(false)}
+        profileKey={profileKey}
+        current={thumbnail}
+        onChanged={setThumbnail}
+        symbolWallets={symbolWallets}
+      />
 
       <Dialog open={renameDialog} onClose={() => setRenameDialog(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{t('wallet.rename_title')}</DialogTitle>

@@ -127,13 +127,29 @@ export interface PaperWalletAccount {
   name?: string;
 }
 
+/**
+ * An account added to the profile later from a private key (no BIP44 index: the recovery phrase cannot rebuild it).
+ * Its private key goes on its own page after the pages of the indexed accounts. The caller has already decrypted it.
+ */
+export interface PaperWalletImportedKey {
+  chain: ChainKey;
+  /** 64 hex chars. */
+  privateKey: string;
+  /** Public key of the account on `chain` (the address printed on the page comes from it). */
+  publicKey: string;
+  /** The name the person gave the account; printed only when it is plain ASCII. */
+  name?: string;
+}
+
 export type PaperWalletSource =
   // chain: 省略するとアプリで選んでいるチェーン。Symbol オプトイン（デモ）は Symbol で固定して作る。
   // network: 用紙に印刷するネットワーク（メインネット / テストネット）。省略はアプリで選んでいるネットワーク。
   // accounts: ニーモニック版の 2 ページ目以降に、秘密鍵のページを付けるアカウント（プロファイルで表示中のもの）。省略は付けない。
+  // importedKeys: ニーモニックのプロファイルに後から秘密鍵で足したアカウント（インデックスなし）。ニーモニックでは作り直せないので、
+  //   accounts の後ろに秘密鍵のページを付ける。省略は付けない。
   // symbolCoinType: このプロファイルの Symbol テストネットのアカウントが使う鍵のコイン種別（公式互換の鍵なら 1）。
   //   テストネットの用紙にだけ使い、メインネットの用紙は常に 4343。省略は 4343。
-  | { kind: 'mnemonic'; mnemonic: string; chain?: ChainKey; network?: PublicNetwork; symbolCoinType?: number; accounts?: PaperWalletAccount[] }
+  | { kind: 'mnemonic'; mnemonic: string; chain?: ChainKey; network?: PublicNetwork; symbolCoinType?: number; accounts?: PaperWalletAccount[]; importedKeys?: PaperWalletImportedKey[] }
   | { kind: 'key'; chain: ChainKey; privateKey: string; publicKey: string; network?: PublicNetwork };
 
 /** The Symbol contact QR and the NEM address QR of the sheet; `publicQrPng` is the one of the sheet's own chain. */
@@ -150,6 +166,29 @@ function accountLabel(account: PaperWalletAccount): string {
   return plain ? `INDEX ${account.index} / ${plain}` : `INDEX ${account.index}`;
 }
 
+/** One private-key page of one account on one chain: the shared layout of the derived and the imported accounts. */
+async function keySheet(
+  chain: ChainKey, privateKey: string, publicKey: string, network: SymbolNetwork, contactName: string, label: string,
+  common: { markPng: Uint8Array; symbolLogoPng: Uint8Array; nemLogoPng: Uint8Array; createdAt: Date },
+): Promise<PaperWalletInput> {
+  const address = addressOf(chain, publicKey, network);
+  return {
+    chain,
+    network,
+    kind: 'key',
+    privateKey,
+    address,
+    publicKey,
+    // Symbol has a standard QR for the private key; NEM does not (its sheet says how to restore instead).
+    secretQrPng: chain === 'symbol' ? await qrToPng(symbolQr(network, QR_TYPE_ACCOUNT, { privateKey })) : undefined,
+    publicQrPng: chain === 'symbol'
+      ? await qrToPng(symbolQr(network, QR_TYPE_CONTACT, { name: contactName, publicKey }))
+      : await qrToPng(buildNemAddressQr(address)),
+    accountLabel: label,
+    ...common,
+  };
+}
+
 /** One private-key page: the key of one account of the profile on one chain, derived from the recovery phrase. */
 async function accountKeySheet(
   phrase: string, account: PaperWalletAccount, network: SymbolNetwork, coinType: number | undefined,
@@ -157,22 +196,23 @@ async function accountKeySheet(
 ): Promise<PaperWalletInput> {
   const { chain } = account;
   const pair = chain === 'nem' ? nemAccountFromMnemonic(phrase, account.index) : MnemonicHelper.accountFromMnemonic(phrase, account.index, coinType);
-  const address = addressOf(chain, pair.publicKey, network);
-  return {
-    chain,
-    network,
-    kind: 'key',
-    privateKey: pair.privateKey,
-    address,
-    publicKey: pair.publicKey,
-    // Symbol has a standard QR for the private key; NEM does not (its sheet says how to restore instead).
-    secretQrPng: chain === 'symbol' ? await qrToPng(symbolQr(network, QR_TYPE_ACCOUNT, { privateKey: pair.privateKey })) : undefined,
-    publicQrPng: chain === 'symbol'
-      ? await qrToPng(symbolQr(network, QR_TYPE_CONTACT, { name: account.name?.trim() || `Account ${account.index}`, publicKey: pair.publicKey }))
-      : await qrToPng(buildNemAddressQr(address)),
-    accountLabel: accountLabel(account),
-    ...common,
-  };
+  return keySheet(chain, pair.privateKey, pair.publicKey, network, account.name?.trim() || `Account ${account.index}`, accountLabel(account), common);
+}
+
+/** "IMPORTED 1" or "IMPORTED 1 / My Account" - ASCII only, like accountLabel. `n` counts from 1. */
+function importedLabel(n: number, name?: string): string {
+  const trimmed = (name ?? '').trim();
+  const plain = /^[\x20-\x7E]+$/.test(trimmed) ? trimmed.slice(0, 20).toUpperCase() : '';
+  return plain ? `IMPORTED ${n} / ${plain}` : `IMPORTED ${n}`;
+}
+
+/** One private-key page of an account added from a private key (no index; the key is already in hand). */
+async function importedKeySheet(
+  key: PaperWalletImportedKey, n: number, network: SymbolNetwork,
+  common: { markPng: Uint8Array; symbolLogoPng: Uint8Array; nemLogoPng: Uint8Array; createdAt: Date },
+): Promise<PaperWalletInput> {
+  if (!/^[0-9a-fA-F]{64}$/.test(key.privateKey)) throw new Error('paper wallet: an imported key is not 64 hex characters');
+  return keySheet(key.chain, key.privateKey, key.publicKey, network, key.name?.trim() || `Imported key ${n}`, importedLabel(n, key.name), common);
 }
 
 /** Builds the paper wallet PDF for the given secret. */
@@ -215,10 +255,16 @@ export async function createPaperWalletPdf(source: PaperWalletSource, now: Date 
     };
     // Page 2 onwards: the private key of each account of the profile (Symbol first, then NEM, by index).
     const accounts = [...(source.accounts ?? [])].sort((a, b) => a.index - b.index || (a.chain === b.chain ? 0 : a.chain === 'symbol' ? -1 : 1));
-    if (accounts.length > 0) {
+    // Then the accounts added later from a private key (Symbol first, then NEM, in the order the profile holds them).
+    const imported = [...(source.importedKeys ?? [])]
+      .map((key, i) => ({ key, i }))
+      .sort((a, b) => (a.key.chain === b.key.chain ? a.i - b.i : a.key.chain === 'symbol' ? -1 : 1))
+      .map(({ key }) => key);
+    if (accounts.length > 0 || imported.length > 0) {
       const common = { markPng, symbolLogoPng, nemLogoPng, createdAt: now };
       input.extraSheets = [];
       for (const account of accounts) input.extraSheets.push(await accountKeySheet(phrase, account, network, coinType, common));
+      for (const [i, key] of imported.entries()) input.extraSheets.push(await importedKeySheet(key, i + 1, network, common));
     }
   } else {
     const { chain, privateKey, publicKey } = source;

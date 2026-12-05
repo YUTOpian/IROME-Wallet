@@ -156,10 +156,22 @@ export class Storage {
     const stored = Object.assign(new Wallets(), wallets);
     stored.wallets = wallets.wallets.map((wallet) => wallet.toStored());
     await localForage.setItem(this.WALLETS_KEY, stored);
+    if (stored.wallets.length > 0) markProfileSeen();
   }
 
 }
 
+
+// この端末でプロファイルを持ったことがあるか（はじめて開いたときと、すべて削除したあとを見分ける印）。削除しても消さない。
+const PROFILE_SEEN_KEY = 'irome.profileSeen';
+
+export function markProfileSeen(): void {
+  try { localStorage.setItem(PROFILE_SEEN_KEY, '1'); } catch { /* 保存できなくても、アプリの動きには影響しない */ }
+}
+
+export function hasSeenProfile(): boolean {
+  try { return localStorage.getItem(PROFILE_SEEN_KEY) === '1'; } catch { return false; }
+}
 
 export class PinCodeHelper {
   // Legacy placeholder password used - in older builds - to encrypt a wallet's secret
@@ -324,7 +336,31 @@ export class PinCodeHelper {
 }
 
 
+/** 端末に保存されているアカウントのうち、このチェーン・この公開鍵のもの（大文字小文字は区別しない）。無ければ null。 */
+function findKeyHolder(stored: Wallets, chain: ChainKey, publicKey: string): Wallet | null {
+  const key = publicKey.toUpperCase();
+  if (key.length === 0) return null; // 閲覧用アカウントは公開鍵を持たない。空どうしを同じ鍵とは見なさない。
+  return stored.gets().find((w) => w.chain === chain && w.publicKey.toUpperCase() === key) ?? null;
+}
+
 export class WalletsHelper {
+  /**
+   * 同じ鍵（チェーン・公開鍵）をすでに持っているアカウントが、どのプロファイルのどのアカウントか。
+   * 「すでにこの端末にあります」と出たとき、どこに残っているのかを画面に出すため（非表示のアカウントも対象）。無ければ null。
+   */
+  static async findKeyHolderInfo(chain: ChainKey, publicKey: string): Promise<{
+    profileName: string;
+    accountIndex: number | null;
+    accountName: string;
+    hidden: boolean;
+  } | null> {
+    const stored = await Storage.loadWallets();
+    const holder = findKeyHolder(stored, chain, publicKey);
+    if (!holder) return null;
+    const first = stored.getProfileWallets(holder.id)[0] ?? holder;
+    return { profileName: first.name, accountIndex: holder.accountIndex, accountName: holder.accountName, hidden: holder.hidden };
+  }
+
   /**
    * Gets wallet.
    * @param {string} id Wallet ID
@@ -450,6 +486,11 @@ export class WalletsHelper {
     return profileWallets.find((wallet) => wallet.hasMnemonic()) ?? null;
   }
 
+  /** 秘密鍵だけでインポートしたプロファイルか（インデックスが無いので、インデックスのアカウントは追加できない。秘密鍵の追加はできる）。Wallets.isKeyProfile を参照。 */
+  static async isKeyProfile(id: string): Promise<boolean> {
+    return (await Storage.loadWallets()).isKeyProfile(id);
+  }
+
   /**
    * 秘密鍵でインポートしたアカウントを、`profileWalletId` のプロファイルに追加する（インデックスなし）。
    * すでに端末にある鍵なら新しく作らず、同じプロファイルなら再表示、別プロファイルなら 'other-profile' を返す。
@@ -467,7 +508,7 @@ export class WalletsHelper {
     if (target == null) {
       throw new Error('profile not found');
     }
-    const existing = stored.gets().find((wallet) => wallet.publicKey === publicKey && wallet.chain === chain);
+    const existing = findKeyHolder(stored, chain, publicKey);
     if (existing) {
       if (existing.profileKey !== target.profileKey) {
         return 'other-profile';
@@ -650,7 +691,7 @@ export class WalletsHelper {
     password: string,
   ): Promise<Wallet | 'exists'> {
     const stored = await Storage.loadWallets();
-    if (stored.gets().some((w) => w.chain === account.chain && w.publicKey.toUpperCase() === account.publicKey.toUpperCase())) return 'exists';
+    if (findKeyHolder(stored, account.chain, account.publicKey) !== null) return 'exists';
     const wallet = await Wallet.createWithKeys(name, account.publicKey.toUpperCase(), account.privateKey, password, account.chain);
     while (stored.get(wallet.id) !== null) wallet.id = Wallet.createId();
     return wallet;
@@ -716,6 +757,17 @@ export class WalletsHelper {
   /** SSS Extension のプロファイルか（アクティブなアカウントの確認用）。 */
   static async isActiveSss(): Promise<boolean> {
     return (await this.getActiveAny())?.sss === true;
+  }
+
+  /**
+   * 秘密鍵だけでインポートしたプロファイルか（アクティブなアカウントの確認用）。
+   * 秘密鍵を端末に持ち（閲覧用・Ledger・SSS ではない）、同じプロファイルの中にニーモニックを持つアカウントが無いもの。
+   */
+  static async isActivePrivateKey(): Promise<boolean> {
+    const stored = await Storage.loadWallets();
+    const active = stored.getActive() ?? stored.getActive('symbol') ?? stored.getActive('nem');
+    if (!active || active.keyless) return false;
+    return !stored.getProfileWallets(active.id).some((wallet) => wallet.hasMnemonic());
   }
 
   /** この公開鍵の SSS プロファイルが、すでに端末にあるか。 */

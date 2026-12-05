@@ -197,7 +197,7 @@ function SymbolCosign({ onStep }: { onStep: (step: number) => void }) {
                 <Alert severity="warning" sx={{ mb: 2 }}>{t('offline_cosign.clock_warning')}</Alert>
 
                 <SectionCard>
-                  <FormRow label={t('offline_cosign.cosigner')} top>
+                  <FormRow labelWidth={156} label={t('offline_cosign.cosigner')} top>
                     <Field
                       select
                       ariaLabel={t('offline_cosign.cosigner')}

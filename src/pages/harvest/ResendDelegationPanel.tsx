@@ -75,6 +75,8 @@ export default function ResendDelegationPanel({ status, busy, hasStored, onReque
     <Box sx={{ mt: 3 }}>
       <Typography sx={{ fontSize: '1.05rem', mb: 1 }}>{t('harvest.resend_title')}</Typography>
       <Typography variant="body2" sx={{ lineHeight: 1.9, mb: 2, color: 'text.secondary' }}>{t('harvest.resend_about')}</Typography>
+      {/* 入力部分だけ640pxまで（ほかの画面と同じ）。見出しと注意書きは今までの幅。 */}
+      <Box sx={{ maxWidth: 640 }}>
       <FormRow label={t('harvest.linked_node')}>
         <ValueBox>{status.nodePublicKey ? shortKey(status.nodePublicKey) : '–'}</ValueBox>
       </FormRow>
@@ -112,6 +114,7 @@ export default function ResendDelegationPanel({ status, busy, hasStored, onReque
         >
           {t('harvest.resend_button')}
         </Button>
+      </Box>
       </Box>
       <Alert severity="info" sx={{ mt: 2 }}>{t('harvest.resend_note')}</Alert>
     </Box>

@@ -62,6 +62,9 @@ function isPrivateIpv6(g: number[]): boolean {
   const embedded = (hi: number, lo: number) => isPrivateIpv4([hi >> 8, hi & 255, lo >> 8, lo & 255]);
   if (first5Zero && g[5] === 0xffff) return embedded(g[6], g[7]);                           // ::ffff:a.b.c.d（IPv4射影）
   if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0)) return embedded(g[6], g[7]); // NAT64
+  if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) return true;                          // 64:ff9b:1::/48 ローカル用の NAT64（公開のホストを指さない）
+  if (g.slice(0, 6).every((x) => x === 0)) return embedded(g[6], g[7]);                     // ::a.b.c.d（IPv4互換。廃止された形だが、::7f00:1 で 127.0.0.1 を指せてしまう）
+  if (g[0] === 0x2001 && g[1] === 0) return true;                                           // Teredo（2001::/32。末尾に IPv4 を隠して持つので、まとめて止める）
   if (g[0] === 0x2002) return embedded(g[1], g[2]);                                         // 6to4
   return false;
 }

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { Wallet } from '../../lib/storage';
 import { ValueBox } from '../multisig/parts';
 import { accountLabel } from './signingAccounts';
+import { clampToBytes } from '../../lib/textBytes';
 
 // The input part of the offline transfer screens (Symbol: OfflineSignPage, NEM: OfflineNemTransfer), laid out like the
 // 「送る」 form on Home (pages/top/SendForm.tsx): a bold heading over each field, white fields, the mosaic on the left and its
@@ -15,7 +16,7 @@ import { accountLabel } from './signingAccounts';
 
 const BOX_HEIGHT = 64;
 const PAPER_SX = {} as const;
-const PAIR_SX = { display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 1, alignItems: 'start' } as const;
+const PAIR_SX = { display: 'grid', maxWidth: 508, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 1, alignItems: 'start' } as const;
 
 export function Heading({ children, mt }: { children: ReactNode; mt?: number }) {
   return <Typography sx={{ fontWeight: 'bold', mt, mb: 1 }}>{children}</Typography>;
@@ -181,7 +182,7 @@ export default function OfflineTransferFields(p: Props) {
       <Heading mt={3}>{t('send.message_optional')}</Heading>
       <TextField
         value={p.message}
-        onChange={(e) => p.onMessageChange(e.target.value)}
+        onChange={(e) => p.onMessageChange(clampToBytes(e.target.value, p.maxMessageBytes))}
         placeholder={t('common.message_input')}
         fullWidth
         multiline

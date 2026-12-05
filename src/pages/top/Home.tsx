@@ -98,6 +98,8 @@ export default function Home() {
   // 各行の「⋮」メニュー（対象のアカウントと、押したボタン）。
   const [rowMenu, setRowMenu] = useState<{ el: HTMLElement; w: Wallet } | null>(null);
   const [adding, setAdding] = useState(false);
+  // 秘密鍵でインポートしたプロファイル（ニーモニックなし）：インデックスが無いので、インデックスの「アカウントの追加」は出さない（秘密鍵のインポートはアカウント画面）。
+  const [keyProfile, setKeyProfile] = useState(false);
   const [addMessage, setAddMessage] = useState('');
   const accountListEndRef = useRef<HTMLDivElement | null>(null);
   const accountRev = useAppStore((s) => s.accountRev);
@@ -145,6 +147,15 @@ export default function Home() {
   const rowLabel = (w: Wallet): string => (w.accountName ? w.accountName : accountLabel(w));
   // 一覧の見出しに出すプロファイル名（同じプロファイルのアカウントは同じ名前）。
   const profileLabel = (accountList.find((w) => w.id === activeAccountId) ?? accountList[0])?.name ?? '';
+
+  useEffect(() => {
+    if (accountMenu === null || activeAccountId === '') return undefined;
+    let cancelled = false;
+    WalletsHelper.isKeyProfile(activeAccountId)
+      .then((v) => { if (!cancelled) setKeyProfile(v); })
+      .catch(() => { /* 判定できないときは、これまでどおり追加ボタンを出す */ });
+    return () => { cancelled = true; };
+  }, [accountMenu !== null, activeAccountId]);
 
   useEffect(() => {
     if (accountMenu === null) return undefined;
@@ -411,15 +422,31 @@ export default function Home() {
                           })}
                           <div ref={accountListEndRef} />
                         </Box>
-                        <Button
-                          variant="contained"
-                          fullWidth
-                          disabled={adding}
-                          onClick={() => { void onAddAccount(); }}
-                          sx={{ mt: 1.5, borderRadius: 999, py: 1, fontSize: '1rem', textTransform: 'none' }}
-                        >
-                          {t('account.add_show_index')}
-                        </Button>
+                        {keyProfile ? (
+                          <>
+                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5, textAlign: 'center', lineHeight: 1.6 }}>
+                              {t('account.add_unavailable_key_profile')}
+                            </Typography>
+                            <Button
+                              variant="contained"
+                              fullWidth
+                              onClick={() => { setAccountMenu(null); navigate('/account'); }}
+                              sx={{ mt: 1, borderRadius: 999, py: 1, fontSize: '1rem', textTransform: 'none' }}
+                            >
+                              {t('account.add_import_key')}
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            variant="contained"
+                            fullWidth
+                            disabled={adding}
+                            onClick={() => { void onAddAccount(); }}
+                            sx={{ mt: 1.5, borderRadius: 999, py: 1, fontSize: '1rem', textTransform: 'none' }}
+                          >
+                            {t('account.add_show_index')}
+                          </Button>
+                        )}
                       </Popover>
                       <Menu anchorEl={rowMenu?.el ?? null} open={rowMenu !== null} onClose={() => setRowMenu(null)}>
                         <MenuItem

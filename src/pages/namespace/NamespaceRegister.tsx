@@ -253,35 +253,72 @@ function NamespaceRegister({ embedded = false, fixedKind, onShowList, onSent }: 
 
   // ============================ confirm ============================
   if (step === 'confirm') {
-    const rows: { label: string; value: string; big?: boolean }[] = [
-      { label: t('namespace.full_name'), value: fullName, big: true },
+    // 内容（左）と費用・確定ボタン（右）に分ける。広い画面では2列、狭い画面では縦に積む。
+    const detailRows: { label: string; value: string; wide?: boolean }[] = [
       { label: t('send.network'), value: `Symbol ${netCfg.label}` },
-      ...(signer ? [{ label: t('cosign_account.label'), value: signer.address }] : []),
       { label: t('namespace.type_label'), value: kind === 'root' ? t('namespace.type_root') : t('namespace.type_child') },
       ...(kind === 'root' ? [{ label: t('namespace.duration_label'), value: t('namespace.days_value', { days: daysNumber }) }] : []),
+      ...(signer ? [{ label: t('cosign_account.label'), value: signer.address, wide: true }] : []),
       ...(activeDrafts(metadataDrafts).length > 0
-        ? [{ label: t('metadata.optional_title'), value: activeDrafts(metadataDrafts).map((d) => `${d.key.trim()}: ${d.value}`).join('\n') }]
+        ? [{ label: t('metadata.optional_title'), value: activeDrafts(metadataDrafts).map((d) => `${d.key.trim()}: ${d.value}`).join('\n'), wide: true }]
         : []),
+    ];
+    const costLines: { label: string; value: string; total?: boolean }[] = [
       { label: t('namespace.rental_fee'), value: rentalText },
       { label: t('namespace.tx_fee'), value: txFee === null ? t('namespace.cost_unavailable') : xym(txFee) },
-      { label: t('namespace.total'), value: totalText },
+      { label: t('namespace.total'), value: totalText, total: true },
     ];
+    const cardSx = { bgcolor: (th: Theme) => th.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, boxSizing: 'border-box' } as const;
     return (
       <Box sx={rootSx}>
         <BackButton onBack={onBack} back="/namespace/register" />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <Box sx={{ bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 3, py: 1 }}>
-            {rows.map((row, i) => (
-              <Box key={row.label}>
-                {i > 0 && <Divider />}
-                <Box sx={{ py: 2 }}>
-                  <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
-                  <Typography sx={{ fontSize: row.big ? '1.4rem' : '1rem', fontWeight: row.big ? 'bold' : 'normal', lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
-                    {row.value}
-                  </Typography>
-                </Box>
+        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 3fr) minmax(0, 2fr)' }, gap: { xs: 2, md: 3 }, alignItems: 'start' }}>
+            {/* 左: 登録する内容 */}
+            <Box sx={{ ...cardSx, px: { xs: 2.5, md: 4 }, py: { xs: 2.5, md: 3.5 } }}>
+              <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{t('namespace.full_name')}</Typography>
+              <Typography sx={{ fontSize: { xs: '1.6rem', md: '2rem' }, fontWeight: 'bold', lineHeight: 1.3, wordBreak: 'break-all', mb: 2.5 }}>{fullName}</Typography>
+              <Divider />
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, columnGap: 4, rowGap: 2.5, mt: 2.5 }}>
+                {detailRows.map((row) => (
+                  <Box key={row.label} sx={{ gridColumn: row.wide ? { sm: '1 / -1' } : undefined, minWidth: 0 }}>
+                    <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
+                    <Typography sx={{ lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>{row.value}</Typography>
+                  </Box>
+                ))}
               </Box>
-            ))}
+            </Box>
+
+            {/* 右: 費用と確定ボタン */}
+            <Box sx={{ ...cardSx, px: { xs: 2.5, md: 3.5 }, py: { xs: 2.5, md: 3.5 }, position: { md: 'sticky' }, top: { md: 16 } }}>
+              <Typography sx={{ fontWeight: 'bold', mb: 1.5 }}>{t('namespace.cost_title')}</Typography>
+              {costLines.map((c) => (
+                <Box
+                  key={c.label}
+                  sx={{
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, py: 1,
+                    ...(c.total ? { borderTop: 1, borderColor: 'divider', mt: 1, pt: 1.5 } : {}),
+                  }}
+                >
+                  <Typography sx={{ color: c.total ? 'text.primary' : 'text.secondary', fontWeight: c.total ? 'bold' : 'normal' }}>{c.label}</Typography>
+                  <Typography sx={{ fontWeight: c.total ? 'bold' : 'normal', fontSize: c.total ? '1.15rem' : '1rem', textAlign: 'right', wordBreak: 'break-all' }}>{c.value}</Typography>
+                </Box>
+              ))}
+              <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5, mt: 3 }}>
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>{registering ? t('namespace.registering') : t('namespace.confirm_ready')}</Typography>
+                <Button
+                  variant="contained"
+                  color="primary"
+                  size="large"
+                  disabled={registering}
+                  onClick={() => setShowPasswordDialog(true)}
+                  startIcon={<LockOutlinedIcon />}
+                  sx={{ py: 1.25, px: 4, minWidth: 240, maxWidth: '100%' }}
+                >
+                  {t('namespace.confirm_password')}
+                </Button>
+              </Box>
+            </Box>
           </Box>
         </Box>
 
@@ -291,24 +328,6 @@ function NamespaceRegister({ embedded = false, fixedKind, onShowList, onSent }: 
           texts={t('namespace.confirm_dialog_message', { returnObjects: true }) as string[]}
           onClose={() => setShowCaution(false)}
         />
-
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{registering ? t('namespace.registering') : t('namespace.confirm_ready')}</Typography>
-            <Button
-              variant="contained"
-              color="primary"
-              size="large"
-              fullWidth
-              disabled={registering}
-              onClick={() => setShowPasswordDialog(true)}
-              startIcon={<LockOutlinedIcon />}
-              sx={{ py: 1.5 }}
-            >
-              {t('namespace.confirm_password')}
-            </Button>
-          </Box>
-        </Box>
 
         <PasswordDialog open={showPasswordDialog} mode="check" popup onClose={() => setShowPasswordDialog(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
@@ -330,6 +349,9 @@ function NamespaceRegister({ embedded = false, fixedKind, onShowList, onSent }: 
         <Alert severity="info" sx={{ mb: 2 }}>{t('namespace.caution_taken')}</Alert>
         <CosignAccountPicker accounts={accounts} lockText={aggQuote ? xym(aggQuote.lockAmount) : null} />
 
+        {/* wide screens: the inputs on the left, the fee box and the confirm button below it on the right; narrow screens: one column in the same order */}
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1fr)' }, columnGap: 4, rowGap: 0, alignItems: 'start' }}>
+        <Box sx={{ minWidth: 0 }}>
         {fixedKind === undefined && (
           <>
             <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('namespace.type_label')}</Typography>
@@ -381,7 +403,7 @@ function NamespaceRegister({ embedded = false, fixedKind, onShowList, onSent }: 
 
         {kind === 'root' && (
           // the rental period in days on the left, the same period in blocks (worked out as it is typed) on the right
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mb: 2 }}>
+          <Box sx={{ display: 'grid', maxWidth: 508, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mb: 2 }}>
             <TextField
               label={t('namespace.days_label')}
               value={daysText}
@@ -401,8 +423,10 @@ function NamespaceRegister({ embedded = false, fixedKind, onShowList, onSent }: 
         )}
 
         <MetadataEntriesEditor drafts={metadataDrafts} onChange={setMetadataDrafts} />
+        </Box>
 
-        <Box sx={{ mt: 3, ...fieldBoxSx }}>
+        <Box sx={{ minWidth: 0, mt: { xs: 3, md: 0 }, position: { md: 'sticky' }, top: { md: 16 } }}>
+        <Box sx={fieldBoxSx}>
           <Typography sx={{ fontWeight: 'bold', mb: 1 }}>{t('namespace.cost_title')}</Typography>
           <FeeSpeedSelect value={feeSpeed} onChange={setFeeSpeed} label={t('namespace.tx_fee')} />
           {costRows.map((r) => (
@@ -416,6 +440,8 @@ function NamespaceRegister({ embedded = false, fixedKind, onShowList, onSent }: 
               {t('namespace.go_confirm')}
             </Button>
           </Box>
+        </Box>
+        </Box>
       </Box>
     </Box>
   );

@@ -31,7 +31,8 @@ import { NEM_DNS_FIELDS, nemDnsMessageBytes, nemDnsSiteUrl } from '../../lib/nem
 import type { NemDnsField } from '../../lib/nem/dns';
 import { useAppStore } from '../../store/appStore';
 import { EmptyPanel, FormStack, TwoColumns } from '../../components/DesktopPage';
-import { Field, SectionCard, ValueBox, xymText } from '../multisig/parts';
+import { Field, FlatSectionsContext, SectionCard, SeparateCardsContext, ValueBox, xymText } from '../multisig/parts';
+import { clampDnsField } from '../../lib/nem/dns';
 
 // Symbol の「DNS」: ネームスペース（"kasane"）に、ポインタアカウント経由で連絡先などを紐づける。NEM の DNS（pages/nem/NemDns.tsx）と同じ画面。
 // 単独の画面ではなく、「ネームスペース」画面（pages/namespace/NamespaceList.tsx）の「ネームスペース検索」「DNS設定」タブとして使う（/dns は /namespace/dns へ移した）。
@@ -86,7 +87,8 @@ export function SearchPanel({ initialName }: { initialName: string }) {
   const shownFields = found ? NEM_DNS_FIELDS.filter((f) => found.record[f].trim() !== '') : [];
 
   return (
-    <TwoColumns>
+    <FlatSectionsContext.Provider value><SeparateCardsContext.Provider value>
+    <TwoColumns columns>
       {/* 左: 検索 */}
       <SectionCard>
         <FormStack label={t('nemdns.search_label')} hint={t('symboldns.search_hint')}>
@@ -160,6 +162,7 @@ export function SearchPanel({ initialName }: { initialName: string }) {
         )}
       </Box>
     </TwoColumns>
+    </SeparateCardsContext.Provider></FlatSectionsContext.Provider>
   );
 }
 
@@ -351,18 +354,19 @@ export function ConfigurePanel() {
     }
   };
 
-  const setField = (field: NemDnsField, value: string) => { setRecord((r) => ({ ...r, [field]: value })); setSent(null); };
+  const setField = (field: NemDnsField, value: string) => { setRecord((r) => ({ ...r, [field]: clampDnsField(r, field, value, SYMBOL_DNS_MAX_MESSAGE_BYTES) })); setSent(null); };
 
   if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={28} /></Box>;
   if (wallet === null) return <Alert severity="warning">{t('nemdns.no_wallet')}</Alert>;
 
   return (
-    <>
+    <FlatSectionsContext.Provider value><SeparateCardsContext.Provider value>
       <Alert severity="info" sx={{ mb: 2 }}>{t('symboldns.configure_about')}</Alert>
       <Alert severity="warning" sx={{ mb: 2 }}>{t('nemdns.public_warning')}</Alert>
 
-      <TwoColumns>
+      <TwoColumns columns>
         {/* 左: どのネームスペースに書くか（選んだあとも見えるように、画面を送っても付いてくる） */}
+        <Box sx={{ position: { md: 'sticky' }, top: { md: 16 } }}>
         <SectionCard>
           {cosigned.length > 0 && (
             <FormStack label={t('nemdns.owner_account')} hint={t('nemdns.owner_account_hint')}>
@@ -396,6 +400,7 @@ export function ConfigurePanel() {
             </FormStack>
           )}
         </SectionCard>
+        </Box>
 
         {/* 右: 登録内容と送信 */}
         <Box>
@@ -408,9 +413,9 @@ export function ConfigurePanel() {
               <SectionCard title={t('nemdns.record_title')}>
                 {recordLoading && <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}><CircularProgress size={16} /><Typography variant="body2">{t('nemdns.loading_current')}</Typography></Box>}
                 {/* 短い項目は 2 列に並べる（URL・メール・その他は 1 行ぶん使う） */}
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', xl: 'repeat(2, minmax(0, 1fr))' }, columnGap: 3 }}>
                   {NEM_DNS_FIELDS.map((f) => (
-                    <Box key={f} sx={{ gridColumn: { lg: f === 'ip1' || f === 'email' || f === 'other' ? '1 / -1' : 'auto' } }}>
+                    <Box key={f} sx={{ gridColumn: { xl: f === 'ip1' || f === 'email' || f === 'other' ? '1 / -1' : 'auto' } }}>
                       <FormStack label={t(fieldLabelKey(f))} hint={t(`nemdns.hint_${f}`)}>
                         <Field
                           ariaLabel={t(fieldLabelKey(f))}
@@ -474,6 +479,6 @@ export function ConfigurePanel() {
 
       <PasswordDialog open={showPassword} mode="check" popup onClose={() => setShowPassword(false)} onPass={(password) => { setShowPassword(false); void onPassed(password); }} />
       <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
-    </>
+    </SeparateCardsContext.Provider></FlatSectionsContext.Provider>
   );
 }

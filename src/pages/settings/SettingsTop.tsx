@@ -20,7 +20,7 @@ import type { SymbolNetwork } from '../../lib/symbol/constants';
 import { nemNetworkOf } from '../../lib/nem/network';
 import SymbolNodeDialog from '../../components/SymbolNodeDialog';
 import InfoCard, { tileGridSx } from '../../components/InfoCard';
-import { useSssProfile, useWatchOnly } from '../../hooks/useWatchOnly';
+import { useLedgerProfile, useSssProfile, useWatchOnly } from '../../hooks/useWatchOnly';
 import TestnetReturnDialog from '../../components/TestnetReturnDialog';
 import CustomThemeDialog from '../../components/CustomThemeDialog';
 import { LIVE_SOUND_THEMES, playLiveSound, previewLiveSound, type LiveSoundTheme } from '../../lib/liveSound';
@@ -72,6 +72,7 @@ export default function SettingsTop() {
   // SSS Extension のプロファイルは、SSS と連携できている間、ネットワークは SSS で決まる（ここでは選べない）。
   // フックは、条件によって呼んだり呼ばなかったりしない（&& の右側に置くと、プロファイルの読み込み後に呼ぶ数が変わり、React がエラーで止まる）。
   const sssProfile = useSssProfile();
+  const ledgerProfile = useLedgerProfile();
   const sssLocked = sssProfile;
   const [showTestnetReturn, setShowTestnetReturn] = useState(false);
   const chainName = CHAINS[chain].name;
@@ -240,7 +241,10 @@ export default function SettingsTop() {
       { text: t(chain === 'nem' ? 'settings.testnet_return_xem_title' : 'settings.testnet_return_xym_title'), secondary: t('settings.testnet_return_caption'), action: () => setShowTestnetReturn(true) },
     ] : []),
     // Ledger のプロファイルの送金先を、マイ連絡先（と自分のアカウント）に限る。オフなら、初めての宛先は警告と再確認だけ（Symbol・NEM とも）。
-    { text: t('ledger.guard_strict_label'), secondary: t(ledgerStrictRecipients ? 'settings.on' : 'settings.off'), action: () => setLedgerStrictRecipients(!ledgerStrictRecipients) },
+    // Ledger のプロファイルを開いているときだけ出す（それ以外のプロファイルには関係ない）。
+    ...(ledgerProfile ? [
+      { text: t('ledger.guard_strict_label'), secondary: t(ledgerStrictRecipients ? 'settings.on' : 'settings.off'), action: () => setLedgerStrictRecipients(!ledgerStrictRecipients) },
+    ] : []),
     // The rest is Symbol only.
     ...(chain === 'symbol' ? [
       { text: t('settings.fee_default'), secondary: t(`send.fee_speed_${defaultFeeSpeed}`), action: () => setShowFeeDialog(true) },
@@ -291,7 +295,6 @@ export default function SettingsTop() {
             label="URL"
             placeholder="https://example.com:3001"
             fullWidth
-            margin="dense"
             value={nodeInput}
             onChange={(e) => setNodeInput(e.target.value)}
             disabled={nodeChecking}

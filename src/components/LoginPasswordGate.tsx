@@ -13,6 +13,13 @@ import PasswordDialog from './PasswordDialog';
 const UNGATED_PATHS = new Set([
   '/welcome',
   '/wallet/select',
+  // プロファイルの設定画面は、プロファイル選択画面からだけ入る（開く対象は、選んだプロファイル。前回のプロファイルではない）。
+  // ここで求めると、起動時の画面がホーム画面のとき、選択画面へ逃げたあとに前回のプロファイルのパスワードを求められてしまう。
+  // 鍵に触る操作（バックアップ・パスワード変更・公式形式の書き出し）は、それぞれの画面・ダイアログでパスワードを求める。
+  '/wallet/settings',
+  // 設定画面から進むバックアップの2画面も同じ。選んだプロファイルが対象で、パスワードは WalletBackupCaution が求め、WalletBackup へ渡す。
+  '/wallet/backup_caution',
+  '/wallet/backup',
   '/wallet/new',
   '/wallet/watch',
   '/wallet/ledger',
@@ -26,6 +33,15 @@ const UNGATED_PATHS = new Set([
   '/wallet/login/accounts',
   '/wallet/login/name',
   '/wallet/login/end',
+  // オフライントランザクションも、プロファイル選択画面から入る。どのプロファイルも開かずに使える（画面の中に、チェーンの切り替えとアカウントの選択がある）ので、
+  // 入るときにはパスワードを求めない。署名するとき（転送・連署）は、それぞれの画面で、署名するアカウントのパスワードを求める。
+  '/offline',
+  '/offline/sign',
+  '/offline/cosign',
+  '/offline/import',
+  '/offline-sign',
+  // 「署名・連署QR」はオフライントランザクションの画面から開く。
+  '/signqr',
 ]);
 
 /**

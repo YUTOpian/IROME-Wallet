@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, AppBar, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, InputAdornment, MenuItem, Select, Switch, Toolbar, Typography } from '@mui/material';
+import { Alert, AppBar, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, InputAdornment, MenuItem, Select, Switch, Toolbar, Typography, useMediaQuery } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
 import TextField from '../../components/TextField';
 import { fieldBoxSx } from '../../components/fieldBox';
 import CameraAltOutlinedIcon from '@mui/icons-material/CameraAltOutlined';
@@ -19,6 +20,7 @@ import { useLedgerProfile } from '../../hooks/useWatchOnly';
 import QrImageButton from '../../components/QrImageButton';
 import Scan from './Scan';
 import RecipientInfoCard from './RecipientInfoCard';
+import { ContactQuickPick } from './SendSidePanel';
 import { applyScannedText, networkOfAddress, scanFailureMessage } from '../../lib/applyScanned';
 import NetworkMismatchDialog from '../../components/NetworkMismatchDialog';
 import type { SymbolNetwork } from '../../lib/symbol/constants';
@@ -40,6 +42,7 @@ import { NEM_MAX_ENCRYPTED_MESSAGE_BYTES } from '../../lib/nem/message';
 import { activeNetworkByte, activeNetworkLabel, currencyDivisibility, currencySymbol, isValidChainAddress, nativeAssetId, normalizeChainAddress, prettyChainAddress } from '../../lib/chainApi';
 import { isDeviceOffline, isNetworkFailure } from '../../lib/offline/detect';
 import { useAppStore } from '../../store/appStore';
+import { clampToBytes } from '../../lib/textBytes';
 
 // Keep only what a decimal amount can contain: digits and a single '.', limited to `decimals`
 // places. A comma (some keyboards) is accepted as the decimal point.
@@ -67,7 +70,7 @@ interface AssetSelectProps {
 // The mosaic picker: the chosen mosaic with its balance, and the list of mosaics to choose from.
 // The mosaic select and the amount field share this height, so they sit level side by side.
 const AMOUNT_BOX_HEIGHT = 64;
-const PAIR_SX = { display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 1, alignItems: 'start' } as const;
+const PAIR_SX = { display: 'grid', maxWidth: 508, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 1, alignItems: 'start' } as const;
 
 function AssetSelect({ selected, fallbackSymbol, options, loading, disabled, onChange }: AssetSelectProps) {
   const { t } = useTranslation();
@@ -114,6 +117,8 @@ function AssetSelect({ selected, fallbackSymbol, options, loading, disabled, onC
 export default function SendForm() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  // 広い画面（PC）だけ、フォームの右側に「送信先の情報／連絡先」と「送信内容のまとめ」を並べる。狭い画面は今までどおり1列。
+  const wide = useMediaQuery((th: Theme) => th.breakpoints.up('lg'));
   const network = useAppStore((s) => s.network);
   const chain = useAppStore((s) => s.chain);
   const isNem = chain === 'nem';
@@ -519,11 +524,23 @@ export default function SendForm() {
       ? `${fees[speed]} ${CURRENCY_SYMBOL}`
       : t('send.fee_estimate_unavailable');
 
+  const onPickContact = (picked: string) => { setAddress(picked); setReceiverAddress(picked); };
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
         {/* Recipient. */}
-        <Typography sx={{ fontWeight: 'bold', mb: 1 }}>{t('send.destination')}</Typography>
+        {/* 「送信先」の行の、画面の右端に「トランザクションURIをインポート」。 */}
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1 }}>
+          <Typography sx={{ fontWeight: 'bold' }}>{t('send.destination')}</Typography>
+          {!isNem && (
+            <Button variant="outlined" size="small" startIcon={<LinkIcon />} onClick={() => setUriOpen(true)}>{t('home.import_uri_ribbon')}</Button>
+          )}
+        </Box>
+        {/* 「送信先」の見出しの行より下は、広い画面でも入力部分を横に伸ばしすぎない（640pxまで。ボタンの行もこの幅の右端）。
+            広い画面（lg 以上）では、その右に空いた場所へ「送信先の情報／連絡先」と「送信内容のまとめ」を置く。 */}
+        <Box sx={{ display: 'grid', gridTemplateColumns: wide ? 'minmax(0, 640px) minmax(280px, 1fr)' : 'minmax(0, 1fr)', columnGap: 6, alignItems: 'start' }}>
+        <Box sx={{ minWidth: 0, maxWidth: 640 }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
           <TextField
             id="address"
@@ -545,10 +562,6 @@ export default function SendForm() {
           <QrImageButton iconOnly onDecoded={(text) => { void onImageDecoded(text); }} onNotFound={() => setErrorMessage(t('signqr.image_not_found'))} sx={{ mt: 0.75 }} />
         </Box>
 
-        {!isNem && (
-          <Button variant="outlined" size="small" startIcon={<LinkIcon />} sx={{ mt: 1 }} onClick={() => setUriOpen(true)}>{t('home.import_uri_ribbon')}</Button>
-        )}
-
         {addressValid && recipientContact && recipientTrust !== 'black' && (
           <Typography variant="body2" sx={{ mt: 0.5, color: 'success.main' }}>
             {t(recipientTrust === 'white' ? 'addressbook.recipient_whitelisted' : 'addressbook.recipient_contact', { name: displayName(recipientContact) })}
@@ -559,7 +572,7 @@ export default function SendForm() {
         )}
 
         {/* What the chain knows about the recipient (shown once the address is valid). */}
-        {addressValid && <RecipientInfoCard address={normalizedAddress} recipient={recipient} history={history} ownMatch={ownMatch} />}
+        {!wide && addressValid && <RecipientInfoCard address={normalizedAddress} recipient={recipient} history={history} ownMatch={ownMatch} />}
 
         {/* Loaded from a transaction URI with no mosaic: it is sent exactly so, with no mosaic and no amount. */}
         {noMosaics && (
@@ -575,7 +588,7 @@ export default function SendForm() {
 
         {!noMosaics && (<>
         {/* The mosaic to send (chosen right here) on the left, the amount to send on the right (one column on a phone). */}
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mt: 3 }}>
+        <Box sx={{ display: 'grid', maxWidth: 508, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mt: 3 }}>
           <Box sx={{ minWidth: 0 }}>
             <Typography sx={{ fontWeight: 'bold', mb: 1 }}>{t('send.select_mosaic_title')}</Typography>
             <AssetSelect
@@ -669,7 +682,7 @@ export default function SendForm() {
         <Typography sx={{ fontWeight: 'bold', mt: 3, mb: 1 }}>{t('send.message_optional')}</Typography>
         <TextField
           value={sendMessage}
-          onChange={(e) => setSendMessage(e.target.value)}
+          onChange={(e) => setSendMessage(clampToBytes(e.target.value, maxMessageBytes))}
           placeholder={t('common.message_input')}
           fullWidth
           multiline
@@ -738,6 +751,15 @@ export default function SendForm() {
             {t('send.go_confirm')}
           </Button>
         </Box>
+        </Box>
+        {wide && (
+          <Box sx={{ minWidth: 0, maxWidth: 420, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {addressValid
+              ? <Box sx={{ '& > *': { mt: '0 !important' } }}><RecipientInfoCard address={normalizedAddress} recipient={recipient} history={history} ownMatch={ownMatch} /></Box>
+              : <ContactQuickPick onPick={onPickContact} />}
+          </Box>
+        )}
+        </Box>
       </Box>
 
       {txUriReady && (
@@ -773,7 +795,7 @@ export default function SendForm() {
             placeholder="web+symbol://transaction?data=..."
             error={uriError !== ''}
             helperText={uriError || undefined}
-            slotProps={{ htmlInput: { autoComplete: 'off', autoCapitalize: 'none', spellCheck: false, style: { fontFamily: 'monospace', fontSize: 12 } } }}
+            slotProps={{ htmlInput: { autoComplete: 'off', autoCapitalize: 'none', spellCheck: false, style: { fontFamily: 'monospace', fontSize: '1rem' } } }}
           />
         </DialogContent>
         <DialogActions>

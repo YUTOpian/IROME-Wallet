@@ -21,10 +21,12 @@ import {
 } from '../../lib/nem/tx';
 import { useAppStore } from '../../store/appStore';
 import { groupDigits } from '../mosaic/mosaicFlags';
-import { ConfirmRows, classifyNemError, nemXem } from './parts';
+import { classifyNemError, nemXem } from './parts';
 import { hyphenateNemAddress, supplyWithDecimals } from './mosaicLayout';
 import NemLevyFormFields, { useNemLevyForm } from './NemLevyForm';
 import { fieldBoxSx } from '../../components/fieldBox';
+import ConfirmLayout from '../../components/ConfirmLayout';
+import { clampToBytes } from '../../lib/textBytes';
 
 type Step = 'form' | 'confirm';
 
@@ -188,25 +190,28 @@ function NemMosaicCreate({ embedded = false, onShowList, onEdit, onSent }: NemMo
       { label: t('nemmosaic.supply_mutable_label'), value: yes(supplyMutable) },
       { label: t('nemmosaic.transferable_label'), value: yes(transferable) },
       { label: t('nemmosaic.edit_levy_label'), value: levyText },
-      { label: t('nemmosaic.rental_fee'), value: nemXem(NEM_MOSAIC_RENTAL) },
-      { label: t('nemmosaic.tx_fee'), value: nemXem(NEM_PROVISION_TX_FEE) },
-      { label: t('nemmosaic.total'), value: nemXem(total) },
+      { label: t('nemmosaic.rental_fee'), value: nemXem(NEM_MOSAIC_RENTAL), cost: true },
+      { label: t('nemmosaic.tx_fee'), value: nemXem(NEM_PROVISION_TX_FEE), cost: true },
+      { label: t('nemmosaic.total'), value: nemXem(total), cost: true, total: true },
     ];
     return (
       <Box sx={rootSx}>
         <BackButton onBack={onBack} back="/mosaic/create" />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <ConfirmRows rows={rows} />
-        </Box>
+        <ConfirmLayout
+          rows={rows}
+          costTitle={t('common.fee')}
+          footer={(
+            <>
+              <Typography>{creating ? t('nemmosaic.creating') : t('nemmosaic.confirm_ready')}</Typography>
+              <Button variant="contained" color="primary" size="large" fullWidth disabled={creating} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
+                {t('nemmosaic.confirm_password')}
+              </Button>
+
+            </>
+          )}
+        />
         <MessageDialog open={showCaution} title={t('nemmosaic.confirm_title')} texts={t('nemmosaic.confirm_dialog_message', { returnObjects: true }) as string[]} onClose={() => setShowCaution(false)} />
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{creating ? t('nemmosaic.creating') : t('nemmosaic.confirm_ready')}</Typography>
-            <Button variant="contained" color="primary" size="large" fullWidth disabled={creating} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
-              {t('nemmosaic.confirm_password')}
-            </Button>
-          </Box>
-        </Box>
+
         <PasswordDialog open={showPasswordDialog} mode="check" popup onClose={() => setShowPasswordDialog(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
         <MessageDialog open={sendError != null} title={errorTitle} texts={errorTexts} onClose={() => setSendError(null)} />
@@ -270,7 +275,7 @@ function NemMosaicCreate({ embedded = false, onShowList, onEdit, onSent }: NemMo
         <TextField
           label={t('nemmosaic.description_label')}
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => setDescription(clampToBytes(e.target.value, NEM_MAX_MOSAIC_DESCRIPTION_BYTES))}
           error={!descriptionValid}
           helperText={descriptionValid
             ? `${t('nemmosaic.description_hint', { max: NEM_MAX_MOSAIC_DESCRIPTION_BYTES })} ${t('nemmosaic.description_remaining', { n: NEM_MAX_MOSAIC_DESCRIPTION_BYTES - descriptionBytes })}`
@@ -282,7 +287,7 @@ function NemMosaicCreate({ embedded = false, onShowList, onEdit, onSent }: NemMo
         />
 
         {/* initial supply on the left, the divisibility it is counted in on the right (one column on a phone) */}
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mb: 1 }}>
+        <Box sx={{ display: 'grid', maxWidth: 508, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mb: 1 }}>
           <TextField
             label={t('nemmosaic.initial_supply')}
             placeholder={t('nemmosaic.initial_supply_placeholder')}

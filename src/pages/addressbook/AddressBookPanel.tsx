@@ -218,7 +218,6 @@ export default function AddressBookPanel({ switcher }: { picking?: boolean; swit
       </Tabs>
 
       <TextField
-        size="small"
         fullWidth
         placeholder={t('addressbook.search')}
         value={query}
@@ -371,7 +370,6 @@ export default function AddressBookPanel({ switcher }: { picking?: boolean; swit
             fullWidth
             multiline={fieldEdit?.field === 'memo' || fieldEdit?.field === 'address'}
             minRows={fieldEdit?.field === 'memo' ? 3 : 1}
-            margin="dense"
             value={fieldValue}
             onChange={(e) => { setFieldValue(e.target.value); setFieldError(null); }}
             error={fieldError !== null}

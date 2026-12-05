@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Box, Button, CircularProgress, IconButton, InputAdornment, MenuItem, Select, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, IconButton, MenuItem, Select, Typography } from '@mui/material';
 import TextField from '../../components/TextField';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
@@ -16,6 +16,8 @@ import { buildInvoiceQr } from '../../lib/symbol/qr';
 import { MAX_MESSAGE_BYTES, messageByteLength } from '../../lib/symbol/tx';
 import { useAppStore } from '../../store/appStore';
 import { cardRadius } from '../../theme/cardRadius';
+import { AMOUNT_BOX_HEIGHT, UnitAdornment, amountInputStyle } from '../../components/mosaicBox';
+import { clampToBytes } from '../../lib/textBytes';
 
 // Most mosaics one invoice can carry from this form (the QR gets denser with each).
 const MAX_INVOICE_MOSAICS = 5;
@@ -176,14 +178,14 @@ export default function InvoiceCard({ address }: Props) {
 
           {resolved.map(({ line, info, asset }, i) => (
             <Box key={line.key} sx={{ mb: 2 }}>
-              <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 1.5, alignItems: { md: 'flex-start' } }}>
+              <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 1.5, alignItems: { md: 'flex-start' }, maxWidth: 508 /* 入力欄と同じ幅の上限（theme の FIELD_MAX_WIDTH）。メッセージ欄の右端とそろえる */ }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, width: { xs: '100%', md: 260 }, flexShrink: 0 }}>
                   <Select
-                    size="small"
                     fullWidth
                     value={line.choice}
                     displayEmpty
                     onChange={(e) => update(line.key, { choice: e.target.value as string, amount: '' })}
+                    sx={{ height: AMOUNT_BOX_HEIGHT, '& .MuiSelect-select': { py: 1.25 } }}
                   >
                     {assets.map((a) => <MenuItem key={a.id} value={a.id}>{a.symbol}</MenuItem>)}
                     <MenuItem value={OTHER}>{t('invoice.other_mosaic')}</MenuItem>
@@ -194,23 +196,25 @@ export default function InvoiceCard({ address }: Props) {
                     </IconButton>
                   )}
                 </Box>
-                <TextField
-                  size="small"
-                  fullWidth
-                  value={line.amount}
-                  disabled={asset === null}
-                  onChange={(e) => update(line.key, { amount: sanitizeAmount(e.target.value, asset?.divisibility ?? 0) })}
-                  placeholder={t('send.amount_placeholder')}
-                  aria-label={`${t('common.amount')} ${i + 1}`}
-                  slotProps={{
-                    htmlInput: { inputMode: 'decimal', autoComplete: 'off' },
-                    input: { endAdornment: asset ? <InputAdornment position="end">{asset.symbol}</InputAdornment> : undefined },
-                  }}
-                />
+                {/* 金額欄は、左のモザイク選択の残りの幅に収める（メッセージ欄の右端とそろえる）。 */}
+                <Box sx={{ flex: { md: '1 1 0' }, minWidth: 0, width: { xs: '100%', md: 'auto' } }}>
+                  <TextField
+                    fullWidth
+                    value={line.amount}
+                    disabled={asset === null}
+                    onChange={(e) => update(line.key, { amount: sanitizeAmount(e.target.value, asset?.divisibility ?? 0) })}
+                    placeholder={t('send.amount_placeholder')}
+                    aria-label={`${t('common.amount')} ${i + 1}`}
+                    sx={{ '& .MuiOutlinedInput-root': { height: AMOUNT_BOX_HEIGHT } }}
+                    slotProps={{
+                      htmlInput: { inputMode: 'decimal', autoComplete: 'off', style: amountInputStyle },
+                      input: { endAdornment: asset ? <UnitAdornment symbol={asset.symbol} /> : undefined },
+                    }}
+                  />
+                </Box>
               </Box>
               {line.choice === OTHER && (
                 <TextField
-                  size="small"
                   fullWidth
                   sx={{ mt: 1 }}
                   value={line.typedId}
@@ -236,9 +240,8 @@ export default function InvoiceCard({ address }: Props) {
             fullWidth
             multiline
             minRows={4}
-            size="small"
             value={message}
-            onChange={(e) => setMessage(e.target.value)}
+            onChange={(e) => setMessage(clampToBytes(e.target.value, MAX_MESSAGE_BYTES))}
             placeholder={t('common.message_input')}
             error={messageTooLong}
             helperText={`${messageBytes} / ${MAX_MESSAGE_BYTES} bytes`}

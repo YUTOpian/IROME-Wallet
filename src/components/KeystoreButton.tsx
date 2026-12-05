@@ -95,7 +95,6 @@ export default function KeystoreButton({ source, picker, hintKey = 'wallet.keyst
             <TextField
               select
               fullWidth
-              size="small"
               label={t('wallet.keystore_account_label')}
               value={picker.index}
               onChange={(e) => picker.onChange(Number(e.target.value))}

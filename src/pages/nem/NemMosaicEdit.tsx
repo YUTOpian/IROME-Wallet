@@ -22,9 +22,11 @@ import type { NemMosaicLevyParams } from '../../lib/nem/tx';
 import { showTxNotice } from '../../store/txNoticeStore';
 import { useAppStore } from '../../store/appStore';
 import { groupDigits } from '../mosaic/mosaicFlags';
-import { ConfirmRows, classifyNemError, nemXem } from './parts';
+import { classifyNemError, nemXem } from './parts';
 import { NemLevyFieldsBox } from './NemLevyForm';
 import { FormRow, MosaicColumns, ReadOnlyValue, SectionHead, supplyWithDecimals, xemFixed } from './mosaicLayout';
+import ConfirmLayout from '../../components/ConfirmLayout';
+import { clampToBytes } from '../../lib/textBytes';
 
 type Step = 'form' | 'confirm';
 type LevyMode = 'keep' | 'set' | 'none';
@@ -252,25 +254,28 @@ export default function NemMosaicEdit({ mosaicId, embedded = false, onClose }: N
       row(t('nemmosaic.supply_mutable_label'), yes(shownBase.supplyMutable), yes(sent.supplyMutable), diff.supplyMutable),
       row(t('nemmosaic.transferable_label'), yes(shownBase.transferable), yes(sent.transferable), diff.transferable),
       row(t('nemmosaic.edit_levy_label'), levyText(shownBase.levy), levyText(sent.levy), diff.levy),
-      { label: t('nemmosaic.rental_fee'), value: nemXem(NEM_MOSAIC_RENTAL) },
-      { label: t('nemmosaic.tx_fee'), value: nemXem(NEM_PROVISION_TX_FEE) },
-      { label: t('nemmosaic.total'), value: nemXem(total) },
+      { label: t('nemmosaic.rental_fee'), value: nemXem(NEM_MOSAIC_RENTAL), cost: true },
+      { label: t('nemmosaic.tx_fee'), value: nemXem(NEM_PROVISION_TX_FEE), cost: true },
+      { label: t('nemmosaic.total'), value: nemXem(total), cost: true, total: true },
     ];
     return (
       <Box sx={rootSx}>
         <BackButton onBack={onBack} back="/mosaic" />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <ConfirmRows rows={rows} />
-        </Box>
+        <ConfirmLayout
+          rows={rows}
+          costTitle={t('common.fee')}
+          footer={(
+            <>
+              <Typography>{sending ? t('nemmosaic.editing') : t('nemmosaic.edit_confirm_ready')}</Typography>
+              <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
+                {t('nemmosaic.edit_confirm_password')}
+              </Button>
+
+            </>
+          )}
+        />
         <MessageDialog open={showCaution} title={t('nemmosaic.edit_confirm_title')} texts={t('nemmosaic.edit_confirm_dialog_message', { returnObjects: true }) as string[]} onClose={() => setShowCaution(false)} />
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{sending ? t('nemmosaic.editing') : t('nemmosaic.edit_confirm_ready')}</Typography>
-            <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
-              {t('nemmosaic.edit_confirm_password')}
-            </Button>
-          </Box>
-        </Box>
+
         <PasswordDialog open={showPasswordDialog} mode="check" popup onClose={() => setShowPasswordDialog(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
         <MessageDialog open={sendError != null} title={errorTitle} texts={errorTexts} onClose={() => setSendError(null)} />
@@ -308,7 +313,7 @@ export default function NemMosaicEdit({ mosaicId, embedded = false, onClose }: N
               <FormRow label={t('nemmosaic.description_label')} top>
                 <TextField
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  onChange={(e) => setDescription(clampToBytes(e.target.value, NEM_MAX_MOSAIC_DESCRIPTION_BYTES))}
                   error={!descriptionValid}
                   helperText={descriptionValid ? t('nemmosaic.description_hint', { max: NEM_MAX_MOSAIC_DESCRIPTION_BYTES }) : t('nemmosaic.description_too_long', { max: NEM_MAX_MOSAIC_DESCRIPTION_BYTES })}
                   multiline

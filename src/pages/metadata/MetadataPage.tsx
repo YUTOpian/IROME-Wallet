@@ -1,6 +1,6 @@
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, Card, CardActionArea, Chip, CircularProgress, Dialog, DialogTitle, Divider, IconButton, Link, MenuItem, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardActionArea, Chip, CircularProgress, Dialog, DialogTitle, IconButton, Link, MenuItem, Typography } from '@mui/material';
 import TextField from '../../components/TextField';
 import OptionSelect, { OptionItem } from '../../components/OptionSelect';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -44,7 +44,10 @@ import type { MetadataTarget } from '../../lib/symbol/tx';
 import { useAppStore } from '../../store/appStore';
 import { showTxNotice } from '../../store/txNoticeStore';
 import { fieldBoxSx } from '../../components/fieldBox';
-import { cardRadius } from '../../theme/cardRadius';
+import ConfirmLayout from '../../components/ConfirmLayout';
+import RecipientInfoPanel from '../../components/RecipientInfoPanel';
+import type { ConfirmRow } from '../../components/ConfirmLayout';
+import { clampToBytes } from '../../lib/textBytes';
 
 // フォームの各欄の幅。広い画面では、行の半分の幅にそろえる（付ける相手・対象アカウントのアドレス・付ける対象・対象の選択、すべて同じ）。
 const FIELD_COL = { width: '100%', minWidth: 0, maxWidth: { md: 'calc(50% - 12px)' } } as const;
@@ -437,7 +440,7 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
 
   // ============================ confirm ============================
   if (step === 'confirm') {
-    const rows: { label: string; value: string; big?: boolean }[] = [
+    const rows: ConfirmRow[] = [
       { label: t('metadata.target_label'), value: `${t(`metadata.type_${type}`)}\n${targetName}`, big: true },
       ...(msigActive && msig ? [{ label: t('cosign_account.label'), value: msig.address }] : []),
       ...(ownerMode === 'other' && other !== null ? [{
@@ -448,31 +451,39 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
       { label: t('metadata.key_label'), value: keyHex !== null && keyText.trim() !== keyHex ? `${keyText.trim()}\n(${keyHex})` : (keyHex ?? '') },
       { label: t('metadata.value_label'), value: valueText },
       ...(existing !== undefined ? [{ label: t('metadata.overwrite_label'), value: existing.valueText ?? existing.valueHex }] : []),
-      { label: t('metadata.tx_fee'), value: feeText },
+      { label: t('metadata.tx_fee'), value: feeText, cost: true },
       ...(otherQuote !== null && otherQuote.bonded ? [
-        { label: t('metadata.lock_amount'), value: t('metadata.lock_amount_hint', { amount: xym(otherQuote.lockAmount) }) },
-        { label: t('metadata.lock_fee'), value: xym(otherQuote.lockFee) },
+        { label: t('metadata.lock_amount'), value: t('metadata.lock_amount_hint', { amount: xym(otherQuote.lockAmount) }), cost: true },
+        { label: t('metadata.lock_fee'), value: xym(otherQuote.lockFee), cost: true },
         { label: t('metadata.cosign_row'), value: t('metadata.cosign_row_value') },
       ] : []),
     ];
     return (
       <Box sx={rootSx}>
         <BackButton onBack={onBack} back="/metadata" />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <Box sx={{ bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 3, py: 1 }}>
-            {rows.map((row, i) => (
-              <Box key={row.label}>
-                {i > 0 && <Divider />}
-                <Box sx={{ py: 2 }}>
-                  <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
-                  <Typography sx={{ fontSize: row.big ? '1.2rem' : '1rem', fontWeight: row.big ? 'bold' : 'normal', lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
-                    {row.value}
-                  </Typography>
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        </Box>
+        <ConfirmLayout
+          rows={rows}
+          costTitle={t('common.fee')}
+          below={ownerMode === 'other' && other !== null ? <RecipientInfoPanel address={other.address} title={t('common.address_info_title')} /> : undefined}
+          footer={(
+            <>
+              <Typography>{sending ? t('metadata.sending') : t(otherQuote?.bonded ? 'metadata.confirm_ready_other' : 'metadata.confirm_ready')}</Typography>
+              <Button
+                variant="contained"
+                color="primary"
+                size="large"
+                fullWidth
+                disabled={sending}
+                onClick={() => setShowPasswordDialog(true)}
+                startIcon={<LockOutlinedIcon />}
+                sx={{ py: 1.5 }}
+              >
+                {t(otherQuote?.bonded ? 'metadata.confirm_password_other' : 'metadata.confirm_password')}
+              </Button>
+
+            </>
+          )}
+        />
 
         <MessageDialog
           open={showCaution}
@@ -480,24 +491,6 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
           texts={t(otherQuote?.bonded ? 'metadata.confirm_dialog_message_other' : 'metadata.confirm_dialog_message', { returnObjects: true }) as string[]}
           onClose={() => setShowCaution(false)}
         />
-
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{sending ? t('metadata.sending') : t(otherQuote?.bonded ? 'metadata.confirm_ready_other' : 'metadata.confirm_ready')}</Typography>
-            <Button
-              variant="contained"
-              color="primary"
-              size="large"
-              fullWidth
-              disabled={sending}
-              onClick={() => setShowPasswordDialog(true)}
-              startIcon={<LockOutlinedIcon />}
-              sx={{ py: 1.5 }}
-            >
-              {t(otherQuote?.bonded ? 'metadata.confirm_password_other' : 'metadata.confirm_password')}
-            </Button>
-          </Box>
-        </Box>
 
         <PasswordDialog open={showPasswordDialog} mode="check" popup profileKey={account?.profileKey} onClose={() => setShowPasswordDialog(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
@@ -507,6 +500,8 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
   }
 
   // ============================ form ============================
+  // 2 列のときは列の幅いっぱい、1 列のとき（ポップアップの中）は行の半分の幅にそろえる。
+  const fieldCol = embedded ? FIELD_COL : { width: '100%', minWidth: 0 };
   const noTarget = !loadingTargets && (ownerMode === 'self' || other !== null) && ((type === 'mosaic' && mosaics.length === 0) || (type === 'namespace' && usableNamespaces.length === 0));
   const formBody = (
     <Box sx={embedded ? rootSx : { display: 'flex', flexDirection: 'column' }}>
@@ -515,10 +510,14 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
 
         {ownerMode === 'self' && <CosignAccountPicker accounts={accounts} onPick={() => setTargetId('')} lockText={otherQuote && otherQuote.bonded ? xym(otherQuote.lockAmount) : null} />}
 
+        {/* 画面として開いたときは 2 列: 左に「付ける相手・対象・今のメタデータ」、右に「メタデータを設定」。狭い画面とポップアップの中では 1 列のまま。 */}
+        <Box sx={embedded ? undefined : { display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 6, alignItems: 'start' }}>
+        <Box sx={{ minWidth: 0 }}>
+
         {/* 付ける相手: 自分/他のアカウントの選択。「他のアカウント」のときは、その下に対象アカウントの入力を縦に並べる。
             どの欄も同じ幅（広い画面では半分）にそろえる（FIELD_COL）。 */}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 2 }}>
-          <Box sx={FIELD_COL}>
+          <Box sx={fieldCol}>
             <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('metadata.who_label')}</Typography>
             <OptionSelect
               exclusive
@@ -532,7 +531,7 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
             </OptionSelect>
           </Box>
           {ownerMode === 'other' && (
-            <Box sx={FIELD_COL}>
+            <Box sx={fieldCol}>
             <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('metadata.other_address_label')}</Typography>
             <TextField
               slotProps={{ htmlInput: { 'aria-label': t('metadata.other_address_label'), autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } }}
@@ -556,7 +555,6 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
             {contacts.some((c) => c.chain === 'symbol' && c.network === network) && (
               <TextField
                 select
-                size="small"
                 label={t('metadata.other_pick_contact')}
                 value=""
                 onChange={(e) => setOtherInput(e.target.value)}
@@ -577,7 +575,7 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
         {/* 付ける対象: 種類の選択。選んだ種類の入力（モザイク／ネームスペースの選択、アカウントならそのアドレス）は、その下に出す。 */}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 2 }}>
           {lockedType === undefined && (
-            <Box sx={FIELD_COL}>
+            <Box sx={fieldCol}>
               <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('metadata.target_label')}</Typography>
               <OptionSelect
                 exclusive
@@ -590,7 +588,7 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
               </OptionSelect>
             </Box>
           )}
-          <Box sx={FIELD_COL}>
+          <Box sx={fieldCol}>
             <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{type === 'mosaic' ? t('metadata.mosaic_label') : type === 'namespace' ? t('metadata.namespace_label') : t('metadata.type_account')}</Typography>
             {loadingTargets && (
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={24} /></Box>
@@ -701,7 +699,10 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
           </>
         )}
 
-        <Typography sx={{ fontWeight: 'bold', mt: 2, mb: 1 }}>{t('metadata.new_title')}</Typography>
+        </Box>
+
+        <Box sx={{ minWidth: 0 }}>
+        <Typography sx={{ fontWeight: 'bold', mt: embedded ? 2 : 0, mb: 1 }}>{t('metadata.new_title')}</Typography>
         <TextField
           label={t('metadata.key_label')}
           value={keyText}
@@ -714,7 +715,7 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
         <TextField
           label={t('metadata.value_label')}
           value={valueText}
-          onChange={(e) => setValueText(e.target.value)}
+          onChange={(e) => setValueText(clampToBytes(e.target.value, MAX_METADATA_VALUE_BYTES))}
           error={valueError !== ''}
           helperText={valueError || t('metadata.value_bytes', { bytes: valueLength, max: MAX_METADATA_VALUE_BYTES })}
           fullWidth
@@ -742,6 +743,8 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
           <Button variant="contained" color="primary" size="large" disabled={!canContinue} onClick={() => { setStep('confirm'); setShowCaution(true); }} sx={{ py: 1.5, minWidth: 220 }}>
             {t('metadata.go_confirm')}
           </Button>
+        </Box>
+        </Box>
         </Box>
       </Box>
     </Box>

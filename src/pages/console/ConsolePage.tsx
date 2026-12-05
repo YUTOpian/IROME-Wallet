@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, ClipboardEvent, KeyboardEvent, ReactNode } from 'react';
-import { Alert, Box, Button, Checkbox, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormGroup, InputBase, MenuItem, Stack, Switch, Tab, Tabs, Typography } from '@mui/material';
-import TextField from '../../components/TextField';
+import { Alert, Box, Button, Checkbox, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormGroup, InputBase, Stack, Switch, Tab, Tabs, Typography } from '@mui/material';
 import OptionSelect, { OptionItem } from '../../components/OptionSelect';
 import PlayArrowOutlinedIcon from '@mui/icons-material/PlayArrowOutlined';
 import SaveAltOutlinedIcon from '@mui/icons-material/SaveAltOutlined';
@@ -37,6 +36,7 @@ import { PROTECTION_KEYS, getNetworkProtections, isNetworkLimited, useConsoleSet
 import type { ProtectionKey } from '../../store/consoleSettingsStore';
 import { accountLabel, useSigningAccounts } from '../offline/signingAccounts';
 import ConsoleSignDialog from './ConsoleSignDialog';
+import SamplePicker from './SamplePicker';
 import DiagnosticsPanel from './DiagnosticsPanel';
 import { cardRadius } from '../../theme/cardRadius';
 import { SectionCard } from '../multisig/parts';
@@ -128,7 +128,6 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
   const [running, setRunning] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [showHelp, setShowHelp] = useState(false);
-  const [sampleId, setSampleId] = useState('');
   const limitNetwork = useConsoleSettingsStore((s) => s.limitNetwork);
   const setLimitNetwork = useConsoleSettingsStore((s) => s.setLimitNetwork);
   // 実行する言語（JavaScript / TypeScript）。TypeScript は、動かす前に型を取り除くだけ（型のチェックはしない）。
@@ -318,7 +317,6 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
   };
 
   const insertSample = (id: string) => {
-    setSampleId('');
     const s = samples.find((x) => x.id === id);
     if (!s) return;
     histIndexRef.current = historyRef.current.length;
@@ -548,11 +546,10 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
         </Box>
       )}
       <Stack direction="row" spacing={2} sx={{ mb: 1.5, alignItems: 'flex-start', flexWrap: 'wrap', rowGap: 1 }}>
-        <TextField select size="small" label={t('console.samples')} value={sampleId} onChange={(e) => insertSample(e.target.value)} sx={{ minWidth: 240 }}>
-          {samples.map((s) => <MenuItem key={s.id} value={s.id}>{t(`console.sample_${s.id}`)}</MenuItem>)}
-        </TextField>
+        {/* サンプル: 「サンプルを選ぶ」ボタンから、種類ごとの一覧を開く（押すと入力欄の下に追加される）。 */}
+        <SamplePicker samples={samples} disabled={running} onPick={insertSample} />
         {/* 実行する言語。次に実行するコードから効く（実行中のコードや、すでにある変数には影響しない）。 */}
-        {/* サンプルの欄（TextField）と同じく、上に太字の見出しを付けて、枠の高さをそろえる。 */}
+        {/* サンプルの欄と同じく、上に太字の見出しを付ける。 */}
         <Box sx={{ display: 'inline-block', minWidth: 0, textAlign: 'left' }}>
           <Typography sx={{ display: 'block', fontWeight: 'bold', mb: 1 }}>{t('console.lang_label')}</Typography>
           <OptionSelect
@@ -570,7 +567,7 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
       <Box
         ref={outRef} role="log" aria-live="polite" aria-label={t('console.section_output')} onClick={focusInput}
         sx={{
-          fontFamily: MONO, fontSize: '0.9rem', lineHeight: 1.6, height: { xs: '60vh', md: '58vh' }, minHeight: 280, overflow: 'auto',
+          fontFamily: MONO, fontSize: '1rem', lineHeight: 1.6, height: { xs: '60vh', md: '58vh' }, minHeight: 280, overflow: 'auto',
           resize: 'vertical', // 右下の角をドラッグして、高さを変えられる（height は初期値）
           bgcolor: CON_BG, color: outColor.log, borderRadius: cardRadius, p: 2, cursor: 'text', colorScheme: 'dark',
           '& ::selection': { bgcolor: 'rgba(123,228,228,0.3)' },

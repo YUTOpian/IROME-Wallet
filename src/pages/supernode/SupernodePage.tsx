@@ -23,7 +23,7 @@ import {
 } from '../../lib/nem/supernode';
 import type { SupernodeInfo, SupernodePayout } from '../../lib/nem/supernode';
 import { useAppStore } from '../../store/appStore';
-import { Field, FormRow, SectionCard, mono } from '../multisig/parts';
+import { Field, FlatSectionsContext, FormRow, SectionCard, mono } from '../multisig/parts';
 import { cardRadius } from '../../theme/cardRadius';
 import { fieldRadius } from '../../theme/fieldRadius';
 
@@ -34,12 +34,27 @@ const xem = (amount: bigint) => `${formatAtomic(amount, NEM_CURRENCY_DIVISIBILIT
 /** A read-only value in a grey box, with an optional unit on the right (the NanoWallet look: label on the left, value in a box). */
 function Val({ children, unit, mono: useMono = false }: { children: ReactNode; unit?: string; mono?: boolean }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, bgcolor: 'action.hover', borderRadius: fieldRadius, px: 1.5, py: 1, minHeight: 20, fontSize: 14, wordBreak: 'break-all', ...(useMono ? mono : {}) }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, bgcolor: (th) => th.irome.field.bg, borderRadius: fieldRadius, px: 1.75, py: 1, minHeight: 64, boxSizing: 'border-box', fontSize: '1rem', wordBreak: 'break-all', ...(useMono ? mono : {}) }}>
       <Box component="span" sx={{ minWidth: 0 }}>{children}</Box>
-      {unit && <Typography component="span" sx={{ fontSize: 12, fontWeight: 'bold', color: 'text.secondary', flexShrink: 0 }}>{unit}</Typography>}
+      {unit && <Typography component="span" sx={{ fontSize: '1rem', fontWeight: 'bold', color: 'text.secondary', flexShrink: 0 }}>{unit}</Typography>}
     </Box>
   );
 }
+
+/** A compact tile: the label small above the value (the status screens are a grid of these instead of one long form). */
+function Tile({ label, children, unit, mono: useMono = false, wide = false, span }: { label: string; children: ReactNode; unit?: string; mono?: boolean; wide?: boolean; span?: string | Record<string, string> }) {
+  return (
+    <Box sx={{ gridColumn: span ?? (wide ? '1 / -1' : undefined), bgcolor: 'action.hover', borderRadius: 3, px: 2, py: 1.25, minWidth: 0 }}>
+      <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 0.25 }}>{label}</Typography>
+      <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, fontSize: 14, wordBreak: 'break-all', ...(useMono ? mono : {}) }}>
+        <Box component="span" sx={{ minWidth: 0 }}>{children}</Box>
+        {unit && <Typography component="span" sx={{ fontSize: '1rem', fontWeight: 'bold', color: 'text.secondary', flexShrink: 0 }}>{unit}</Typography>}
+      </Box>
+    </Box>
+  );
+}
+
+const tileGrid = { display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 1.25 } as const;
 
 /** XEM amount as a number (without the symbol) for a Val with unit. */
 const xemNumber = (amount: bigint) => formatAtomic(amount, NEM_CURRENCY_DIVISIBILITY);
@@ -193,9 +208,11 @@ export default function SupernodePage() {
   };
 
   const accountCard = (
-    <SectionCard sx={{ py: { xs: 1, md: 1.5 } }}>
-      <FormRow label={t('supernode.account')}><Val mono>{address ? prettyChainAddress(address) : '-'}</Val></FormRow>
-      <FormRow label={t('supernode.balance')}><Val unit={NEM_CURRENCY_SYMBOL}>{balance === null ? '-' : xemNumber(balance)}</Val></FormRow>
+    <SectionCard sx={{ py: { xs: 1.5, md: 2 } }}>
+      <Box sx={tileGrid}>
+        <Tile label={t('supernode.account')} mono span={{ xs: '1 / -1', md: 'span 3' }}>{address ? prettyChainAddress(address) : '-'}</Tile>
+        <Tile label={t('supernode.balance')} unit={NEM_CURRENCY_SYMBOL} span={{ xs: '1 / -1', md: 'span 1' }}>{balance === null ? '-' : xemNumber(balance)}</Tile>
+      </Box>
     </SectionCard>
   );
 
@@ -215,12 +232,14 @@ export default function SupernodePage() {
     <>
       {statusBanner}
       <SectionCard title={t('supernode.status_title')}>
-        <FormRow label={t('supernode.node_name')}><Val>{info?.name || '-'}</Val></FormRow>
-        <FormRow label={t('supernode.node_host')}><Val>{info?.host || '-'}</Val></FormRow>
-        <FormRow label={t('supernode.public_key')}><Val mono>{info?.mainPublicKey || '-'}</Val></FormRow>
-        <FormRow label={t('supernode.remote_public_key')}><Val mono>{info?.remotePublicKey || '-'}</Val></FormRow>
-        <FormRow label={t('supernode.last_payout_round')}><Val>{info === null || info.lastPayoutRound === null ? '-' : String(info.lastPayoutRound)}</Val></FormRow>
-        <FormRow label={t('supernode.total_rewards')}><Val unit={NEM_CURRENCY_SYMBOL}>{info === null ? '-' : xemNumber(info.totalRewardsEarned)}</Val></FormRow>
+        <Box sx={tileGrid}>
+          <Tile label={t('supernode.node_name')}>{info?.name || '-'}</Tile>
+          <Tile label={t('supernode.node_host')}>{info?.host || '-'}</Tile>
+          <Tile label={t('supernode.last_payout_round')}>{info === null || info.lastPayoutRound === null ? '-' : String(info.lastPayoutRound)}</Tile>
+          <Tile label={t('supernode.total_rewards')} unit={NEM_CURRENCY_SYMBOL}>{info === null ? '-' : xemNumber(info.totalRewardsEarned)}</Tile>
+          <Tile label={t('supernode.public_key')} mono wide>{info?.mainPublicKey || '-'}</Tile>
+          <Tile label={t('supernode.remote_public_key')} mono wide>{info?.remotePublicKey || '-'}</Tile>
+        </Box>
         <Button onClick={load} sx={{ mt: 1 }}>{t('supernode.reload')}</Button>
       </SectionCard>
     </>
@@ -244,40 +263,47 @@ export default function SupernodePage() {
       </SectionCard>
       <SectionCard>
         {info?.host && <Alert severity="info" sx={{ mb: 1 }}>{t('supernode.enroll_current', { host: info.host })}</Alert>}
-        <FormRow label={t('supernode.enroll_address')} top hint={t('supernode.enroll_address_hint')}>
-          <Field
-            ariaLabel={t('supernode.enroll_address')}
-            value={enrollAddress}
-            onChange={(e) => setEnrollAddress(e.target.value.toUpperCase().replace(/[\s-]/g, ''))}
-            error={enrollAddress !== '' && !addressValid}
-            helperText={enrollAddress !== '' && !addressValid ? t('supernode.enroll_address_invalid') : ''}
-            htmlInput={{ autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false }}
-          />
-        </FormRow>
-        <FormRow label={t('supernode.node_host')} top hint={t('supernode.node_host_hint')}>
-          <Field
-            ariaLabel={t('supernode.node_host')}
-            value={nodeHost}
-            onChange={(e) => setNodeHost(e.target.value.trim())}
-            error={nodeHost !== '' && !hostValid}
-            helperText={nodeHost !== '' && !hostValid ? t('supernode.node_host_invalid') : ''}
-            htmlInput={{ autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }}
-          />
-        </FormRow>
-        <FormRow label={t('supernode.tx_fee')} hint={t('supernode.fee_hint')}><Val unit={NEM_CURRENCY_SYMBOL}>{xemNumber(fee)}</Val></FormRow>
-        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1, mb: 1.5 }}>{t('supernode.enroll_password_note')}</Typography>
-        <Button
-          variant="contained"
-          color="primary"
-          size="large"
-          fullWidth
-          disabled={!canEnroll}
-          onClick={() => setShowConfirm(true)}
-          startIcon={<LockOutlinedIcon />}
-          sx={{ py: 1.25 }}
-        >
-          {working ? t('supernode.enrolling') : t('supernode.enroll_button')}
-        </Button>
+        {/* ラベルを上、ヒントを下に置いて入力欄を広く取る。ただし広がりすぎないよう幅を抑える。 */}
+        <FlatSectionsContext.Provider value>
+          <Box sx={{ maxWidth: 560 }}>
+            <FormRow labelWidth={156} label={t('supernode.enroll_address')} top hint={t('supernode.enroll_address_hint')}>
+              <Field
+                ariaLabel={t('supernode.enroll_address')}
+                value={enrollAddress}
+                onChange={(e) => setEnrollAddress(e.target.value.toUpperCase().replace(/[\s-]/g, ''))}
+                error={enrollAddress !== '' && !addressValid}
+                helperText={enrollAddress !== '' && !addressValid ? t('supernode.enroll_address_invalid') : ''}
+                htmlInput={{ autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false }}
+              />
+            </FormRow>
+            <FormRow labelWidth={156} label={t('supernode.node_host')} top hint={t('supernode.node_host_hint')}>
+              <Field
+                ariaLabel={t('supernode.node_host')}
+                value={nodeHost}
+                onChange={(e) => setNodeHost(e.target.value.trim())}
+                error={nodeHost !== '' && !hostValid}
+                helperText={nodeHost !== '' && !hostValid ? t('supernode.node_host_invalid') : ''}
+                htmlInput={{ autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }}
+              />
+            </FormRow>
+            <FormRow labelWidth={156} label={t('supernode.tx_fee')} hint={t('supernode.fee_hint')}><Val unit={NEM_CURRENCY_SYMBOL}>{xemNumber(fee)}</Val></FormRow>
+            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1, mb: 1.5 }}>{t('supernode.enroll_password_note')}</Typography>
+            <Box sx={{ display: 'flex', justifyContent: { xs: 'stretch', md: 'flex-end' } }}>
+              <Button
+                variant="contained"
+                color="primary"
+                size="large"
+                fullWidth
+                disabled={!canEnroll}
+                onClick={() => setShowConfirm(true)}
+                startIcon={<LockOutlinedIcon />}
+                sx={{ py: 1.25, width: { md: 'auto' }, px: { md: 4 } }}
+              >
+                {working ? t('supernode.enrolling') : t('supernode.enroll_button')}
+              </Button>
+            </Box>
+          </Box>
+        </FlatSectionsContext.Provider>
       </SectionCard>
       </Box>
     </>

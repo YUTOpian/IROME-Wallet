@@ -29,7 +29,8 @@ import { getNetworkConfig } from '../../lib/symbol/network';
 import { BLOCKS_PER_DAY, MAX_NAMESPACE_DAYS, MIN_NAMESPACE_DAYS } from '../../lib/symbol/tx';
 import { useAppStore } from '../../store/appStore';
 import { fieldBoxSx } from '../../components/fieldBox';
-import { cardRadius } from '../../theme/cardRadius';
+import ConfirmLayout from '../../components/ConfirmLayout';
+import type { ConfirmRow } from '../../components/ConfirmLayout';
 
 const DEFAULT_DAYS = 365;
 
@@ -88,7 +89,6 @@ function NamespaceRenew({ initialNamespaceId, initialAccountAddr, onDone, onSent
   const [sending, setSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [sendError, setSendError] = useState<{ kind: string; detail: string } | null>(null);
-
 
   // The roots the chosen account owns (soonest expiry first), the rental price and the XYM balance.
   useEffect(() => {
@@ -233,32 +233,33 @@ function NamespaceRenew({ initialNamespaceId, initialAccountAddr, onDone, onSent
 
   // ============================ confirm ============================
   if (step === 'confirm' && selected && daysValid) {
-    const rows: { label: string; value: string; big?: boolean }[] = [
+    const rows: ConfirmRow[] = [
       { label: t('namespace.table_name'), value: selected.name, big: true },
       { label: t('send.network'), value: `Symbol ${netCfg.label}` },
       ...(signer ? [{ label: t('cosign_account.label'), value: signer.address }] : []),
       { label: t('namespace.renew_current_expiry'), value: date(selected.expiresAtMs) },
       { label: t('namespace.renew_days_label'), value: t('namespace.days_value', { days: daysNumber }) },
       ...(afterMs !== null ? [{ label: t('namespace.renew_after_expiry'), value: date(afterMs) }] : []),
-      { label: t('namespace.rental_fee'), value: costText(rentalFee) },
-      { label: t('namespace.tx_fee'), value: txFee === null ? t('namespace.cost_unavailable') : xym(txFee) },
-      { label: t('namespace.total'), value: costText(total) },
+      { label: t('namespace.rental_fee'), value: costText(rentalFee), cost: true },
+      { label: t('namespace.tx_fee'), value: txFee === null ? t('namespace.cost_unavailable') : xym(txFee), cost: true },
+      { label: t('namespace.total'), value: costText(total), cost: true, total: true },
     ];
     return (
       <Box sx={rootSx}>
         <BackButton onBack={() => setStep('form')} back="/namespace" />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <Box sx={{ bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 3, py: 1 }}>
-            {rows.map((row, i) => (
-              <Box key={row.label} sx={{ borderTop: i > 0 ? 1 : 0, borderColor: 'divider', py: 2 }}>
-                <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
-                <Typography sx={{ fontSize: row.big ? '1.4rem' : '1rem', fontWeight: row.big ? 'bold' : 'normal', lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
-                  {row.value}
-                </Typography>
-              </Box>
-            ))}
-          </Box>
-        </Box>
+        <ConfirmLayout
+          rows={rows}
+          costTitle={t('common.fee')}
+          footer={(
+            <>
+              <Typography>{sending ? t('namespace.renew_sending') : t('namespace.renew_confirm_ready')}</Typography>
+              <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
+                {t('namespace.renew_confirm_password')}
+              </Button>
+
+            </>
+          )}
+        />
 
         <MessageDialog
           open={showCaution}
@@ -266,15 +267,6 @@ function NamespaceRenew({ initialNamespaceId, initialAccountAddr, onDone, onSent
           texts={t('namespace.confirm_dialog_message', { returnObjects: true }) as string[]}
           onClose={() => setShowCaution(false)}
         />
-
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{sending ? t('namespace.renew_sending') : t('namespace.renew_confirm_ready')}</Typography>
-            <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
-              {t('namespace.renew_confirm_password')}
-            </Button>
-          </Box>
-        </Box>
 
         <PasswordDialog open={showPasswordDialog} mode="check" popup onClose={() => setShowPasswordDialog(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
@@ -327,7 +319,7 @@ function NamespaceRenew({ initialNamespaceId, initialAccountAddr, onDone, onSent
             {maxed && <Alert severity="warning" sx={{ mb: 2 }}>{t('namespace.renew_maxed')}</Alert>}
 
             {/* the extension in days on the left, the same period in blocks (worked out as it is typed) on the right */}
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mb: 2 }}>
+            <Box sx={{ display: 'grid', maxWidth: 508, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mb: 2 }}>
               <TextField
                 label={t('namespace.renew_days_label')}
                 value={daysText}

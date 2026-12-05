@@ -27,11 +27,11 @@ import { NEM_IMPORTANCE_TRANSFER_FEE } from '../../lib/nem/tx';
 import { useAppStore } from '../../store/appStore';
 import { nemXem } from './parts';
 import NemHarvestBlocksPanel from './NemHarvestBlocksPanel';
-import { Field, FormRow, SectionCard, ValueBox } from '../multisig/parts';
+import { Field, FlatSectionsContext, FormRow, SectionCard, ValueBox } from '../multisig/parts';
 
 type Action = 'activate' | 'deactivate' | 'start' | 'stop';
 type NodeMode = 'list' | 'manual';
-type MainTab = 'remote' | 'node' | 'status' | 'stats';
+type MainTab = 'setup' | 'status' | 'stats';
 
 const mono = { fontFamily: 'monospace', wordBreak: 'break-all' } as const;
 
@@ -55,7 +55,7 @@ export default function NemHarvest() {
   const [slots, setSlots] = useState<NemNodeSlots | null>(null);
   const [nodeStatus, setNodeStatus] = useState<NemRemoteHarvestStatus>('UNKNOWN');
 
-  const [tab, setTab] = useState<MainTab>('remote');
+  const [tab, setTab] = useState<MainTab>('setup');
   const [pending, setPending] = useState<Action | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -220,8 +220,7 @@ export default function NemHarvest() {
   const mainCard = (
     <SectionCard sx={{ px: { xs: 2, md: 3 }, pt: 0 }}>
       <Tabs value={tab} onChange={(_, v: MainTab) => setTab(v)} variant="scrollable" scrollButtons="auto" sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
-        <Tab value="remote" label={t('nemharvest.step1_title')} />
-        <Tab value="node" label={t('nemharvest.step2_title')} />
+        <Tab value="setup" label={t('nemharvest.tab_setup')} />
         <Tab value="status" label={t('nemharvest.status_title')} />
         <Tab value="stats" label={t('nemharvest.tab_stats')} />
       </Tabs>
@@ -230,35 +229,48 @@ export default function NemHarvest() {
         <NemHarvestBlocksPanel address={wallet.address} harvestedBlocks={state?.harvestedBlocks ?? null} />
       ) : tab === 'status' ? (
         <>
-          <FormRow label={t('nemharvest.account')}><ValueBox>{wallet.address}</ValueBox></FormRow>
-          {state && (
-            <>
-              <FormRow label={t('nemharvest.balance')}><ValueBox>{nemXem(state.balance)}</ValueBox></FormRow>
-              <FormRow label={t('nemharvest.vested')}><ValueBox>{nemXem(state.vestedBalance)}</ValueBox></FormRow>
-              <FormRow label={t('nemharvest.min_vested')}><ValueBox>{nemXem(NEM_MIN_HARVEST_VESTED)}</ValueBox></FormRow>
-              <FormRow label={t('nemharvest.harvested_blocks')}><ValueBox>{state.harvestedBlocks}</ValueBox></FormRow>
-            </>
-          )}
-          <FormRow label={t('nemharvest.remote_status')}><ValueBox>{remoteLabel[remoteStatus] ?? remoteLabel.UNKNOWN}</ValueBox></FormRow>
-          <FormRow label={t('nemharvest.remote_address')}>
-            <ValueBox>{remoteAddress || t('nemharvest.remote_address_unknown')}</ValueBox>
-          </FormRow>
-          <FormRow label={t('nemharvest.node_status')}>
-            <ValueBox>{running ? t('nemharvest.node_running') : nodeStatus === 'LOCKED' ? t('nemharvest.node_stopped') : t('nemharvest.unknown')}</ValueBox>
-          </FormRow>
-          <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'flex-end', gap: 1, mt: 1.5 }}>
+          {/* 状態: 短い項目は2〜3列のタイルに並べ、長いアドレスだけ全幅にする */}
+          {(() => {
+            const tile = (label: string, value: ReactNode, opts?: { wide?: boolean; mono?: boolean }) => (
+              <Box sx={{ gridColumn: opts?.wide ? '1 / -1' : undefined, bgcolor: 'action.hover', borderRadius: 3, px: 2, py: 1.25, minWidth: 0 }}>
+                <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 0.25 }}>{label}</Typography>
+                <Typography sx={{ fontSize: '0.95rem', ...(opts?.mono ? mono : { wordBreak: 'break-word' }) }}>{value}</Typography>
+              </Box>
+            );
+            return (
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))' }, gap: 1.25 }}>
+                {tile(t('nemharvest.account'), wallet.address, { wide: true, mono: true })}
+                {state && (
+                  <>
+                    {tile(t('nemharvest.balance'), nemXem(state.balance))}
+                    {tile(t('nemharvest.vested'), nemXem(state.vestedBalance))}
+                    {tile(t('nemharvest.min_vested'), nemXem(NEM_MIN_HARVEST_VESTED))}
+                    {tile(t('nemharvest.harvested_blocks'), state.harvestedBlocks)}
+                  </>
+                )}
+                {tile(t('nemharvest.remote_status'), remoteLabel[remoteStatus] ?? remoteLabel.UNKNOWN)}
+                {tile(t('nemharvest.node_status'), running ? t('nemharvest.node_running') : nodeStatus === 'LOCKED' ? t('nemharvest.node_stopped') : t('nemharvest.unknown'))}
+                {tile(t('nemharvest.remote_address'), remoteAddress || t('nemharvest.remote_address_unknown'), { wide: true, mono: !!remoteAddress })}
+              </Box>
+            );
+          })()}
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1.5 }}>
             <Button href={nemExplorerAccountUrl(wallet.address)} target="_blank" rel="noopener" sx={{ px: { md: 3 } }}>{t('nemharvest.view_account')}</Button>
           </Box>
         </>
-      ) : tab === 'remote' ? (
+      ) : (
+        <FlatSectionsContext.Provider value>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 4, rowGap: 3, alignItems: 'start' }}>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontWeight: 'bold', fontSize: '1.05rem', mb: 1.5 }}>{t('nemharvest.step1_title')}</Typography>
         <>
           {vestedShort && <Alert severity="warning" sx={{ mb: 2 }}>{t('nemharvest.vested_short', { amount: nemXem(NEM_MIN_HARVEST_VESTED) })}</Alert>}
           <Typography variant="body2" sx={{ lineHeight: 1.9, mb: 2 }}>{t('nemharvest.step1_about')}</Typography>
-          <FormRow label={t('nemharvest.account')}><ValueBox>{wallet.address}</ValueBox></FormRow>
-          <FormRow label={t('nemharvest.remote_address')}>
+          <FormRow labelWidth={236} label={t('nemharvest.account')}><ValueBox>{wallet.address}</ValueBox></FormRow>
+          <FormRow labelWidth={236} label={t('nemharvest.remote_address')}>
             <ValueBox>{remoteAddress || t('nemharvest.remote_address_unknown')}</ValueBox>
           </FormRow>
-          <FormRow label={t('nemharvest.fee')}>
+          <FormRow labelWidth={236} label={t('nemharvest.fee')}>
             <Typography>{nemXem(NEM_IMPORTANCE_TRANSFER_FEE)}</Typography>
           </FormRow>
           {remoteStatus === 'ACTIVATING' || remoteStatus === 'DEACTIVATING' ? (
@@ -280,18 +292,20 @@ export default function NemHarvest() {
             </Box>
           )}
         </>
-      ) : (
+            </Box>
+            <Box sx={{ minWidth: 0, borderLeft: { md: 1 }, borderTop: { xs: 1, md: 0 }, borderColor: 'divider', pl: { md: 4 }, pt: { xs: 3, md: 0 } }}>
+              <Typography sx={{ fontWeight: 'bold', fontSize: '1.05rem', mb: 1.5 }}>{t('nemharvest.step2_title')}</Typography>
         <>
           <Typography variant="body2" sx={{ lineHeight: 1.9, mb: 2 }}>{t('nemharvest.step2_about')}</Typography>
           {remoteStatus !== 'ACTIVE' && <Alert severity="info" sx={{ mb: 2 }}>{t('nemharvest.need_active')}</Alert>}
 
-          <FormRow label={t('nemharvest.node_label')}>
+          <FormRow labelWidth={236} label={t('nemharvest.node_label')}>
             <OptionSelect exclusive fullWidth size="small" color="primary" value={nodeMode} onChange={(_, v: NodeMode | null) => { if (v) setNodeMode(v); }}>
               <OptionItem value="list">{t('nemharvest.node_from_list')}</OptionItem>
               <OptionItem value="manual">{t('nemharvest.node_manual')}</OptionItem>
             </OptionSelect>
           </FormRow>
-          <FormRow label={nodeMode === 'list' ? t('nemharvest.node_select') : t('nemharvest.node_url_label')} top>
+          <FormRow labelWidth={236} label={nodeMode === 'list' ? t('nemharvest.node_select') : t('nemharvest.node_url_label')} top>
             {nodeMode === 'list' ? (
               candidates.length === 0 ? (
                 <Alert severity="warning">{t('nemharvest.no_nodes')}</Alert>
@@ -312,7 +326,7 @@ export default function NemHarvest() {
             )}
           </FormRow>
           {slots && (
-            <FormRow label={t('nemharvest.node_status')}>
+            <FormRow labelWidth={236} label={t('nemharvest.node_status')}>
               <Typography sx={{ color: slotsFull ? 'warning.main' : 'text.primary' }}>
                 {slotsFull ? t('nemharvest.slots_full') : t('nemharvest.slots', { free: Math.max(slots.max - slots.used, 0), max: slots.max })}
               </Typography>
@@ -321,6 +335,9 @@ export default function NemHarvest() {
           {startButtonRow}
           {busy && <Typography variant="body2" sx={{ mt: 1.5, textAlign: 'center' }}>{t('nemharvest.working')}</Typography>}
         </>
+            </Box>
+          </Box>
+        </FlatSectionsContext.Provider>
       )}
     </SectionCard>
   );

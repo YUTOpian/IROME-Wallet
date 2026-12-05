@@ -26,6 +26,7 @@ import { WalletsHelper } from '../../lib/storage';
 import type { Wallet } from '../../lib/storage';
 import { PrivateKeyHelper } from '../../lib/symbol/hd';
 import { accountFromPrivateKey } from '../../lib/accounts';
+import { keyHolderMessage } from '../../lib/keyHolderMessage';
 import { openWlt, parseWlt } from '../../lib/nem/wlt';
 import { prettyNemAddress } from '../../lib/nem/crypto';
 import type { ParsedWlt } from '../../lib/nem/wlt';
@@ -99,6 +100,8 @@ function AccountsView({ switcher }: { switcher: React.ReactNode }) {
   const [profileRefId, setProfileRefId] = useState('');
   // 閲覧用プロファイル（アドレスだけ）：鍵は無いので、秘密鍵・公開鍵・メタデータ追加・バックアップは出さず、アドレスを追加できる。
   const [profileWatch, setProfileWatch] = useState(false);
+  // 秘密鍵でインポートしたプロファイル（ニーモニックなし）：インデックスが無いので、インデックスのアカウントは追加できない。
+  const [profileKeyOnly, setProfileKeyOnly] = useState(false);
   const [showWatchAdd, setShowWatchAdd] = useState(false);
   const [balances, setBalances] = useState<Record<string, string>>({});
   const requested = useRef<Set<string>>(new Set());
@@ -174,6 +177,7 @@ function AccountsView({ switcher }: { switcher: React.ReactNode }) {
     setProfileName(profile.name);
     setProfileRefId(profile.id);
     setProfileWatch(profile.watchOnly);
+    setProfileKeyOnly(await WalletsHelper.isKeyProfile(profile.id));
     setAccounts(list);
     setSelectedId((cur) => (keepSelection && list.some((w) => w.id === cur) ? cur : (active?.id ?? list[0]?.id ?? '')));
   };
@@ -427,7 +431,7 @@ function AccountsView({ switcher }: { switcher: React.ReactNode }) {
       const account = accountFromPrivateKey(importKey);
       const result = await WalletsHelper.addImportedKeyToProfile(profileRefId, account.publicKey, account.privateKey, password, chain);
       if (result === 'other-profile') {
-        setErrorMessage(t('wallet.account_import_exists_other'));
+        setErrorMessage(await keyHolderMessage(t, chain, account.publicKey, 'wallet.account_import_exists_other'));
       } else {
         setShowImport(false);
         setImportKey('');
@@ -565,9 +569,16 @@ function AccountsView({ switcher }: { switcher: React.ReactNode }) {
             </Button>
           ) : (
             <>
-              <Button startIcon={<AddCircleOutlineIcon />} onClick={addNextIndex}>
-                {t('account.add_show_index')}
-              </Button>
+              {/* 秘密鍵のプロファイルにはインデックスが無いので、インデックスのアカウントは追加できない（秘密鍵のインポートはできる）。 */}
+              {profileKeyOnly ? (
+                <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.7, flexBasis: '100%' }}>
+                  {t('account.add_unavailable_key_profile')}
+                </Typography>
+              ) : (
+                <Button startIcon={<AddCircleOutlineIcon />} onClick={addNextIndex}>
+                  {t('account.add_show_index')}
+                </Button>
+              )}
               <Button startIcon={<AddCircleOutlineIcon />} onClick={() => { setImportKey(''); setShowImport(true); }}>
                 {t('account.add_import_key')}
               </Button>

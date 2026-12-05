@@ -284,38 +284,75 @@ function MosaicCreate({ embedded = false, onShowList, onSent }: MosaicCreateProp
   // ============================ confirm ============================
   if (step === 'confirm') {
     const enabled = MOSAIC_FLAG_LABELS.filter((f) => (flags & f.mask) !== 0).map((f) => t(f.labelKey));
-    const rows: { label: string; value: string; big?: boolean }[] = [
-      { label: t('mosaic.initial_supply'), value: groupDigits(supplyText), big: true },
+    // 内容（左）と費用・確定ボタン（右）に分ける。広い画面では2列、狭い画面では縦に積む。
+    const detailRows: { label: string; value: string; wide?: boolean }[] = [
       { label: t('send.network'), value: `Symbol ${netCfg.label}` },
-      ...(signer ? [{ label: t('cosign_account.label'), value: signer.address }] : []),
       { label: t('mosaic.divisibility_label'), value: String(divisibility) },
-      { label: t('mosaic.options_title'), value: enabled.length > 0 ? enabled.join('・') : t('mosaic.off') },
       { label: t('mosaic.duration_label'), value: unlimited ? t('mosaic.duration_unlimited') : t('mosaic.duration_days', { days: daysNumber }) },
+      { label: t('mosaic.options_title'), value: enabled.length > 0 ? enabled.join('・') : t('mosaic.off') },
+      ...(signer ? [{ label: t('cosign_account.label'), value: signer.address, wide: true }] : []),
       ...(activeDrafts(metadataDrafts).length > 0
-        ? [{ label: t('metadata.optional_title'), value: activeDrafts(metadataDrafts).map((d) => `${d.key.trim()}: ${d.value}`).join('\n') }]
+        ? [{ label: t('metadata.optional_title'), value: activeDrafts(metadataDrafts).map((d) => `${d.key.trim()}: ${d.value}`).join('\n'), wide: true }]
         : []),
+    ];
+    const costLines: { label: string; value: string; total?: boolean }[] = [
       { label: t('mosaic.rental_fee'), value: costText((c) => c.rental) },
       { label: t('mosaic.tx_fee'), value: costText((c) => c.fee) },
-      { label: t('mosaic.total'), value: total !== null ? xym(total) : costText((c) => c.rental + c.fee) },
+      { label: t('mosaic.total'), value: total !== null ? xym(total) : costText((c) => c.rental + c.fee), total: true },
     ];
+    const cardSx = { bgcolor: (th: Theme) => th.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, boxSizing: 'border-box' } as const;
     return (
       <Box sx={rootSx}>
         <BackButton onBack={onBack} back="/mosaic/create" />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <Box sx={{ bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 3, py: 1 }}>
-            {rows.map((row, i) => (
-              <Box key={row.label}>
-                {i > 0 && <Divider />}
-                <Box sx={{ py: 2 }}>
-                  <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
-                  <Typography sx={{ fontSize: row.big ? '1.6rem' : '1rem', fontWeight: row.big ? 'bold' : 'normal', lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
-                    {row.value}
-                  </Typography>
-                </Box>
+        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 3fr) minmax(0, 2fr)' }, gap: { xs: 2, md: 3 }, alignItems: 'start' }}>
+            {/* 左: 作成する内容 */}
+            <Box sx={{ ...cardSx, px: { xs: 2.5, md: 4 }, py: { xs: 2.5, md: 3.5 } }}>
+              <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{t('mosaic.initial_supply')}</Typography>
+              <Typography sx={{ fontSize: { xs: '1.6rem', md: '2rem' }, fontWeight: 'bold', lineHeight: 1.3, wordBreak: 'break-all', mb: 2.5 }}>{groupDigits(supplyText)}</Typography>
+              <Divider />
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, columnGap: 4, rowGap: 2.5, mt: 2.5 }}>
+                {detailRows.map((row) => (
+                  <Box key={row.label} sx={{ gridColumn: row.wide ? { sm: '1 / -1' } : undefined, minWidth: 0 }}>
+                    <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
+                    <Typography sx={{ lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>{row.value}</Typography>
+                  </Box>
+                ))}
               </Box>
-            ))}
+              <Typography variant="body2" sx={{ color: 'text.secondary', mt: 3 }}>{t('mosaic.caution_immutable')}</Typography>
+            </Box>
+
+            {/* 右: 費用と確定ボタン */}
+            <Box sx={{ ...cardSx, px: { xs: 2.5, md: 3.5 }, py: { xs: 2.5, md: 3.5 }, position: { md: 'sticky' }, top: { md: 16 } }}>
+              <Typography sx={{ fontWeight: 'bold', mb: 1.5 }}>{t('mosaic.cost_title')}</Typography>
+              {costLines.map((c) => (
+                <Box
+                  key={c.label}
+                  sx={{
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, py: 1,
+                    ...(c.total ? { borderTop: 1, borderColor: 'divider', mt: 1, pt: 1.5 } : {}),
+                  }}
+                >
+                  <Typography sx={{ color: c.total ? 'text.primary' : 'text.secondary', fontWeight: c.total ? 'bold' : 'normal' }}>{c.label}</Typography>
+                  <Typography sx={{ fontWeight: c.total ? 'bold' : 'normal', fontSize: c.total ? '1.15rem' : '1rem', textAlign: 'right', wordBreak: 'break-all' }}>{c.value}</Typography>
+                </Box>
+              ))}
+              <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5, mt: 3 }}>
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>{creating ? t('mosaic.creating') : t('mosaic.confirm_ready')}</Typography>
+                <Button
+                  variant="contained"
+                  color="primary"
+                  size="large"
+                  disabled={creating}
+                  onClick={() => setShowPasswordDialog(true)}
+                  startIcon={<LockOutlinedIcon />}
+                  sx={{ py: 1.25, px: 4, minWidth: 240, maxWidth: '100%' }}
+                >
+                  {t('mosaic.confirm_password')}
+                </Button>
+              </Box>
+            </Box>
           </Box>
-          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2 }}>{t('mosaic.caution_immutable')}</Typography>
         </Box>
 
         <MessageDialog
@@ -324,24 +361,6 @@ function MosaicCreate({ embedded = false, onShowList, onSent }: MosaicCreateProp
           texts={t('mosaic.confirm_dialog_message', { returnObjects: true }) as string[]}
           onClose={() => setShowCaution(false)}
         />
-
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{creating ? t('mosaic.creating') : t('mosaic.confirm_ready')}</Typography>
-            <Button
-              variant="contained"
-              color="primary"
-              size="large"
-              fullWidth
-              disabled={creating}
-              onClick={() => setShowPasswordDialog(true)}
-              startIcon={<LockOutlinedIcon />}
-              sx={{ py: 1.5 }}
-            >
-              {t('mosaic.confirm_password')}
-            </Button>
-          </Box>
-        </Box>
 
         <PasswordDialog open={showPasswordDialog} mode="check" popup onClose={() => setShowPasswordDialog(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
@@ -358,8 +377,11 @@ function MosaicCreate({ embedded = false, onShowList, onSent }: MosaicCreateProp
         <Alert severity="info" sx={{ mb: 2 }}>{t('mosaic.caution_immutable')}</Alert>
         <CosignAccountPicker accounts={accounts} lockText={aggQuote ? xym(aggQuote.lockAmount) : null} />
 
+        {/* 広い画面では(タブの中に埋め込んだときも) 2 列: 左に「数量・設定・有効期限」、右に「メタデータ・手数料・確認へ進む」。狭い画面では 1 列のまま。 */}
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 6, alignItems: 'start' }}>
+        <Box sx={{ minWidth: 0 }}>
         {/* initial supply on the left, the divisibility it is counted in on the right (one column on a phone) */}
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mb: 3 }}>
+        <Box sx={{ display: 'grid', maxWidth: 508, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mb: 3 }}>
           <TextField
             label={t('mosaic.initial_supply')}
             placeholder={t('mosaic.initial_supply_placeholder')}
@@ -368,7 +390,7 @@ function MosaicCreate({ embedded = false, onShowList, onSent }: MosaicCreateProp
             error={supplyError !== ''}
             helperText={supplyError || undefined}
             fullWidth
-            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+            slotProps={{ htmlInput: { inputMode: 'decimal', style: { fontSize: '1.4rem' } } }}
           />
           <TextField
             select
@@ -402,7 +424,7 @@ function MosaicCreate({ embedded = false, onShowList, onSent }: MosaicCreateProp
         />
         {!unlimited && (
           // the validity in days on the left, the same period in blocks (worked out as it is typed) on the right
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mt: 1 }}>
+          <Box sx={{ display: 'grid', maxWidth: 508, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mt: 1 }}>
             <TextField
               label={t('mosaic.days_label')}
               value={daysText}
@@ -421,6 +443,9 @@ function MosaicCreate({ embedded = false, onShowList, onSent }: MosaicCreateProp
           </Box>
         )}
 
+        </Box>
+
+        <Box sx={{ minWidth: 0, mt: { xs: 3, md: 0 } }}>
         <MetadataEntriesEditor drafts={metadataDrafts} onChange={setMetadataDrafts} />
 
         <Box sx={{ mt: 3, ...fieldBoxSx }}>
@@ -441,6 +466,8 @@ function MosaicCreate({ embedded = false, onShowList, onSent }: MosaicCreateProp
               {t('mosaic.go_confirm')}
             </Button>
           </Box>
+        </Box>
+        </Box>
       </Box>
     </Box>
   );

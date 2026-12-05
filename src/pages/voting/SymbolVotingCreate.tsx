@@ -27,13 +27,14 @@ import CosignAccountPicker from '../../components/CosignAccountPicker';
 import { useCosignAccounts } from '../../hooks/useCosignAccounts';
 import { fetchHashLockAmount } from '../../lib/symbol/multisigApi';
 import { HASH_LOCK_SIZE } from '../../lib/symbol/tx';
-import { ConfirmRows, CostBox, classifyNemError } from '../nem/parts';
+import { CostBox, classifyNemError } from '../nem/parts';
 import { xymText } from '../multisig/parts';
 import { withFormReset, type SentProps } from '../../lib/withFormReset';
 import { showTxNotice } from '../../store/txNoticeStore';
 import HolderRulePicker from './HolderRulePicker';
 import { OptionsEditor, VotingFormFrame, VotingSection } from './VotingFormParts';
 import { holderRuleBadgeKey, mosaicInputErrorKey, pollMosaicLabelKey, pollTypeHintKey, pollTypeLabelKey, votingErrorKey } from './votingText';
+import ConfirmLayout from '../../components/ConfirmLayout';
 
 type Step = 'form' | 'confirm';
 
@@ -221,23 +222,26 @@ function SymbolVotingCreate({ onSent }: SentProps) {
       ...(pollUsesMosaic(type) && mosaicInfo ? [{ label: t(pollMosaicLabelKey(type, 'summary')), value: `${mosaicInfo.symbol}\n${mosaicInfo.id}` }] : []),
       ...(type === POLL_TYPE_MOSAIC_HOLDER ? [{ label: t('symbolvoting.holder_rule_summary_label'), value: t(holderRuleBadgeKey(nonTransferableOnly)) }] : []),
       { label: t('symbolvoting.messages_label'), value: String(messages.length) },
-      { label: t('nemvoting.total_fee'), value: feeText },
+      { label: t('nemvoting.total_fee'), value: feeText, cost: true },
     ];
     return (
       <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <BackButton onBack={onBack} back="/voting/create" />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <ConfirmRows rows={rows} />
-        </Box>
+        <ConfirmLayout
+          rows={rows}
+          costTitle={t('common.fee')}
+          footer={(
+            <>
+              <Typography>{sending ? t('symbolvoting.creating') : t('nemvoting.create_confirm_ready')}</Typography>
+              <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
+                {t('nemvoting.create_confirm_password')}
+              </Button>
+
+            </>
+          )}
+        />
         <MessageDialog open={showCaution} title={t('nemvoting.create_confirm_title')} texts={t('nemvoting.create_confirm_dialog_message', { returnObjects: true }) as string[]} onClose={() => setShowCaution(false)} />
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{sending ? t('symbolvoting.creating') : t('nemvoting.create_confirm_ready')}</Typography>
-            <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
-              {t('nemvoting.create_confirm_password')}
-            </Button>
-          </Box>
-        </Box>
+
         <PasswordDialog open={showPasswordDialog} mode="check" popup onClose={() => setShowPasswordDialog(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
         <MessageDialog open={sendError != null} title={errorTitle} texts={errorTexts} onClose={() => setSendError(null)} />
@@ -298,7 +302,7 @@ function SymbolVotingCreate({ onSent }: SentProps) {
             />
 
             <Typography sx={{ fontWeight: 'bold', mb: 0.75 }}>{t('nemvoting.type_label')}</Typography>
-            <TextField select fullWidth size="small" value={type} onChange={(e) => setType(Number(e.target.value))} sx={{ mb: 0.5 }}>
+            <TextField select fullWidth value={type} onChange={(e) => setType(Number(e.target.value))} sx={{ mb: 0.5 }}>
               <MenuItem value={POLL_TYPE_POI}>{t('nemvoting.type_poi_short')}</MenuItem>
               <MenuItem value={POLL_TYPE_WHITELIST}>{t('nemvoting.type_whitelist_short')}</MenuItem>
               <MenuItem value={POLL_TYPE_SIMPLE}>{t('nemvoting.type_simple_short')}</MenuItem>

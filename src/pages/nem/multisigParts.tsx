@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, Button, Divider, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { useTranslation } from 'react-i18next';
 import BackButton from '../../components/BackButton';
@@ -8,9 +8,9 @@ import MessageDialog from '../../components/MessageDialog';
 import PasswordDialog from '../../components/PasswordDialog';
 import { getNemNetworkConfig } from '../../lib/nem/network';
 import { SymbolSendError } from '../../lib/symbol/api';
-import { cardRadius } from '../../theme/cardRadius';
+import ConfirmLayout from '../../components/ConfirmLayout';
 
-export interface NemConfirmRow { label: string; value: string; big?: boolean }
+export interface NemConfirmRow { label: string; value: string; big?: boolean; cost?: boolean; total?: boolean }
 
 /** Address prefix of the current network: N (mainnet) or T (testnet). */
 export const nemAddressPrefix = () => (getNemNetworkConfig().networkByte === 0x68 ? 'N' : 'T');
@@ -51,28 +51,21 @@ export function NemConfirmScreen({ rows, onBack, onPassword }: { rows: NemConfir
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <BackButton onBack={onBack} />
-      <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-        <Box sx={{ bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 3, py: 1 }}>
-          {rows.map((row, i) => (
-            <Box key={`${row.label}-${i}`}>
-              {i > 0 && <Divider />}
-              <Box sx={{ py: 2 }}>
-                <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
-                <Typography sx={{ fontSize: row.big ? '1.1rem' : '1rem', fontWeight: row.big ? 'bold' : 'normal', lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>{row.value}</Typography>
-              </Box>
-            </Box>
-          ))}
-        </Box>
-      </Box>
+      <ConfirmLayout
+        rows={rows}
+        costTitle={t('common.fee')}
+        footer={(
+          <>
+            <Typography variant="body2" align="center">{sending ? t('nemmultisig.sending') : t('multisig.confirm_ready')}</Typography>
+            <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPassword(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
+              {t('multisig.confirm_password')}
+            </Button>
+
+          </>
+        )}
+      />
       <MessageDialog open={showCaution} title={t('multisig.confirm_title')} texts={t('nemmultisig.confirm_dialog_message', { returnObjects: true }) as string[]} onClose={() => setShowCaution(false)} />
-      <Box sx={{ px: 3, py: 2.5 }}>
-        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-          <Typography variant="body2" align="center">{sending ? t('nemmultisig.sending') : t('multisig.confirm_ready')}</Typography>
-          <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPassword(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
-            {t('multisig.confirm_password')}
-          </Button>
-        </Box>
-      </Box>
+
       <PasswordDialog open={showPassword} mode="check" popup onClose={() => setShowPassword(false)} onPass={onPass} />
       <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
       <MessageDialog

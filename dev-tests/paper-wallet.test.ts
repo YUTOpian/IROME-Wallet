@@ -64,6 +64,12 @@ const cases: [string, PaperWalletInput][] = [
     extraSheets: [keySheet('symbol', 'INDEX 0'), keySheet('nem', 'INDEX 0'), keySheet('symbol', 'INDEX 1 / SAVINGS')],
   }));
   check('phrase + 3 account key sheets: 4 card pages', withKeys.getPageCount() === 4 && Math.abs(withKeys.getPage(3).getWidth() - CARD_W) < 0.01);
+  // Accounts added later from a private key (no index) follow the indexed accounts, one page per account and chain.
+  const withImported = await PDFDocument.load(await buildPaperWalletPdf({
+    ...cases[0][1],
+    extraSheets: [keySheet('symbol', 'INDEX 0'), keySheet('symbol', 'IMPORTED 1'), keySheet('nem', 'IMPORTED 2 / SAVINGS')],
+  }));
+  check('phrase + 1 indexed + 2 imported key sheets: 4 card pages', withImported.getPageCount() === 4 && Math.abs(withImported.getPage(3).getHeight() - CARD_H) < 0.01);
   let threw = false;
   try { await buildPaperWalletPdf({ ...cases[0][1], extraSheets: [{ ...keySheet('symbol', 'INDEX 0'), privateKey: '' }] }); } catch { threw = true; }
   check('an extra sheet without a private key is refused', threw);

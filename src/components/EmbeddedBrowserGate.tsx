@@ -38,7 +38,6 @@ function GateBody({ fileProtocol }: { fileProtocol: boolean }) {
       <Box sx={{ display: 'flex', gap: 1, mt: 1, alignItems: 'center' }}>
         <TextField
           value={address}
-          size="small"
           fullWidth
           slotProps={{ htmlInput: { readOnly: true, onFocus: (e: FocusEvent<HTMLInputElement>) => e.currentTarget.select(), 'aria-label': t('embedded.address_title') } }}
         />

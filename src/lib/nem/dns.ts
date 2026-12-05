@@ -66,6 +66,25 @@ export function buildNemDnsMessage(record: NemDnsRecord): string {
 
 export const nemDnsMessageBytes = (record: NemDnsRecord) => new TextEncoder().encode(buildNemDnsMessage(record)).length;
 
+/**
+ * DNS レコードの 1 項目を書き換えるとき、メッセージ全体（JSON）が上限バイトを超えないように、超える分の文字を受け付けない。
+ * 今より短くする（消す）入力は、他の項目で既に超えていても常に受け付ける。Symbol の DNS も同じ形のメッセージを使う。
+ */
+export function clampDnsField(record: NemDnsRecord, field: NemDnsField, value: string, maxBytes: number): string {
+  const enc = new TextEncoder();
+  if (enc.encode(value).length <= enc.encode(record[field]).length) return value;
+  const fits = (v: string) => nemDnsMessageBytes({ ...record, [field]: v }) <= maxBytes;
+  if (fits(value)) return value;
+  const chars = Array.from(value);
+  let lo = 0;
+  let hi = chars.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (fits(chars.slice(0, mid).join(''))) lo = mid; else hi = mid - 1;
+  }
+  return chars.slice(0, lo).join('');
+}
+
 /** メッセージが DNS レコードならその中身、そうでなければ null（NanoWallet と同じく `"dns":"yes"` が目印）。 */
 export function parseNemDnsMessage(text: string): NemDnsRecord | null {
   let json: unknown;
