@@ -30,7 +30,7 @@ import { getNemNetworkConfig } from '../../lib/nem/network';
 import { NEM_IMPORTANCE_TRANSFER_FEE, NEM_MULTISIG_WRAPPER_FEE } from '../../lib/nem/tx';
 import { formatAtomic } from '../../lib/symbol/amount';
 import { useAppStore } from '../../store/appStore';
-import { Field, FormRow, SectionCard, ValueBox } from '../multisig/parts';
+import { Field, FlatSectionsContext, FormRow, SectionCard, ValueBox } from '../multisig/parts';
 import { classifyNemMultisigError } from './multisigParts';
 import { nemXem } from './parts';
 import NemHarvestBlocksPanel from './NemHarvestBlocksPanel';
@@ -47,7 +47,7 @@ const REVEAL_MS = 60_000; // how long the remote private key stays on screen
 //  1. 有効化: an importance transfer in the name of the multisig account (this wallet signs the wrapper; the
 //     other cosigners sign it on the マルチシグ screen when more than one signature is needed).
 //  2. ハーベスト開始: the remote account's private key goes to the chosen node.
-export default function NemMultisigHarvest() {
+export default function NemMultisigHarvest({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -537,8 +537,61 @@ export default function NemMultisigHarvest() {
   );
 
   return (
-    <Box sx={{ minHeight: '100vh', pb: 4 }}>
-      <BackButton onBack={() => navigate('/multisig')} />
+    <Box sx={embedded ? undefined : { minHeight: '100vh', pb: 4 }}>
+      {!embedded && <BackButton onBack={() => navigate('/multisig')} />}
+      {embedded ? (
+        <FlatSectionsContext.Provider value>
+      <Box sx={{ width: '100%', px: 0, py: 0, boxSizing: 'border-box', textAlign: 'left' }}>
+        <Alert severity="info" sx={{ mb: 2 }}>{t('nemmsharvest.about')}</Alert>
+
+        {failed && (
+          <Alert severity="warning" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => setTick((n) => n + 1)}>{t('nemharvest.retry')}</Button>}>
+            {t('nemharvest.load_failed')}
+          </Alert>
+        )}
+
+        {!walletId && <Typography>{t('nemharvest.no_wallet')}</Typography>}
+        {walletId && accounts.length === 0 && !loading && <Alert severity="warning" sx={{ mb: 2 }}>{t('multisig.no_account')}</Alert>}
+
+        {walletId && accounts.length > 0 && (
+          <>
+            {/* 対象のマルチシグアカウント */}
+            <SectionCard>
+              <FormRow labelWidth={236} label={t('nemmsharvest.account_label')}>
+                <Field select ariaLabel={t('nemmsharvest.account_label')} value={account} onChange={(e) => setAccount(e.target.value)}>
+                  {accounts.map((a) => <MenuItem key={a} value={a} sx={{ ...mono, whiteSpace: 'normal' }}>{a}</MenuItem>)}
+                </Field>
+              </FormRow>
+              {info && (
+                <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 0.5 }}>
+                  {t('nemmultisig.threshold_text', { approval: required, count: info.cosignatories.length })}
+                </Typography>
+              )}
+            </SectionCard>
+
+            {/* 状況 */}
+            <SectionCard>
+              <Box sx={{ display: 'flex', gap: 2 }}>
+                {stat(t('nemharvest.status_title'), (
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Tooltip title={t('nemharvest.reload')}>
+                      <span>
+                        <IconButton color="primary" size="small" onClick={() => { setTick((n) => n + 1); void loadNode(); }} disabled={loading} aria-label={t('nemharvest.reload')}><RefreshIcon /></IconButton>
+                      </span>
+                    </Tooltip>
+                    <Box component="span" sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: stateColor, flexShrink: 0 }} />
+                    <Typography sx={{ color: 'primary.main' }}>{stateText}</Typography>
+                  </Box>
+                ))}
+                {stat(t('nemharvest.balance'), bigNumber(state ? formatAtomic(state.balance, NEM_CURRENCY_DIVISIBILITY) : '–'))}
+              </Box>
+            </SectionCard>
+            {mainCard}
+          </>
+        )}
+      </Box>
+        </FlatSectionsContext.Provider>
+      ) : (
       <CardFrame>
       <Box sx={{ width: '100%', maxWidth: { md: 704 }, px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
         <Alert severity="info" sx={{ mb: 2 }}>{t('nemmsharvest.about')}</Alert>
@@ -590,6 +643,7 @@ export default function NemMultisigHarvest() {
         )}
       </Box>
       </CardFrame>
+      )}
 
       <MessageDialog
         open={pending !== null && !passwordOnly && !confirmed}

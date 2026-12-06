@@ -68,6 +68,14 @@ interface Props {
   maxMessageBytes: number;
   messageOk: boolean;
   messageHint: string;
+  /** 「全額送る」 under each amount: the balance last seen while online (the screens cannot ask a node). */
+  sendAll?: {
+    /** Pressable for this row (a remembered balance exists, and something is left after the fee). */
+    enabled: (i: number) => boolean;
+    onClick: (i: number) => void;
+    /** One short line under the button (the remembered balance, or why the button is off). */
+    note: (i: number) => string;
+  };
 }
 
 export default function OfflineTransferFields(p: Props) {
@@ -164,6 +172,14 @@ export default function OfflineTransferFields(p: Props) {
                     input: { endAdornment: <InputAdornment position="end"><Typography sx={{ fontWeight: 'bold' }}>{symbol}</Typography></InputAdornment> },
                   }}
                 />
+                {p.sendAll && (
+                  <>
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.5 }}>
+                      <Button size="small" disabled={!p.sendAll.enabled(i)} onClick={() => p.sendAll?.onClick(i)}>{t('send.send_all')}</Button>
+                    </Box>
+                    <Typography sx={{ color: 'text.secondary', fontSize: 12, textAlign: 'right' }}>{p.sendAll.note(i)}</Typography>
+                  </>
+                )}
               </Box>
             </Box>
           </Box>

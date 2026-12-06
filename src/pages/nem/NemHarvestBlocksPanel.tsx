@@ -1,5 +1,6 @@
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Box, Button, CircularProgress, IconButton, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -23,7 +24,7 @@ const when = (ms: number | null) => (ms === null ? '–' : new Date(ms).toLocale
  * to it - the NEM counterpart of the Symbol HarvestBlocksPanel. On NEM the harvester receives the whole
  * fee of the block, so the "fee" is the reward. `harvestedBlocks` is the lifetime count NIS1 keeps on the account.
  */
-export default function NemHarvestBlocksPanel({ address, harvestedBlocks }: { address: string; harvestedBlocks: number | null }) {
+export default function NemHarvestBlocksPanel({ address, harvestedBlocks, statusTiles, footerExtra }: { address: string; harvestedBlocks: number | null; statusTiles?: ReactNode; footerExtra?: ReactNode }) {
   const { t } = useTranslation();
   const [rows, setRows] = useState<HarvestReward[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,6 +71,7 @@ export default function NemHarvestBlocksPanel({ address, harvestedBlocks }: { ad
 
   return (
     <Box>
+      {statusTiles}
       <StatGrid>
         <StatTile label={t('nemharvest.stats_blocks_total')}>{harvestedBlocks === null ? '–' : harvestedBlocks.toLocaleString()}</StatTile>
         <StatTile label={t('nemharvest.stats_blocks_listed')} hint={rows.length >= NIS_PAGE_SIZE ? t('nemharvest.stats_limit_note', { count: NIS_PAGE_SIZE }) : undefined}>{rows.length}</StatTile>
@@ -113,7 +115,8 @@ export default function NemHarvestBlocksPanel({ address, harvestedBlocks }: { ad
           </Box>
         </>
       )}
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1.5 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1, mt: 1.5 }}>
+        {footerExtra}
         <Button variant="outlined" disabled={loading} onClick={() => setReload((n) => n + 1)}>{t('nemharvest.stats_reload')}</Button>
       </Box>
     </Box>

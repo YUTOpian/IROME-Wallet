@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
+import HintIcon from '../../components/HintIcon';
 import { Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, Typography } from '@mui/material';
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
@@ -140,8 +141,10 @@ export default function AggregateCsvImport({ ctx, full, onAdd }: Props) {
 
   return (
     <Box>
-      <Typography sx={{ fontWeight: 'bold', fontSize: '1.15rem', color: 'primary.main', mt: 1, mb: 2 }}>{t('aggregate.csv_heading')}</Typography>
-      <Alert severity="info" sx={{ mb: 1 }}>{t('aggregate.csv_intro')}</Alert>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 1, mb: 2 }}>
+        <Typography sx={{ fontWeight: 'bold', fontSize: '1.15rem', color: 'primary.main' }}>{t('aggregate.csv_heading')}</Typography>
+        <HintIcon text={t('aggregate.csv_intro')} />
+      </Box>
 
       <FormRow labelWidth={176} label={t('aggregate.csv_step1')} hint={t('aggregate.csv_step1_hint')}>
         <Button variant="outlined" startIcon={<FileDownloadOutlinedIcon />} onClick={downloadSample} disabled={ctx.address === ''}>{t('aggregate.csv_download')}</Button>

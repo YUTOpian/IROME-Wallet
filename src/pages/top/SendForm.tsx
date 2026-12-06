@@ -147,6 +147,8 @@ export default function SendForm() {
   // scanned QR shows what was entered before.
   const [address, setAddress] = useState(receiverAddress);
   const [amountText, setAmountText] = useState(sendAmount);
+  // 「全額送る」を押した欄（メインか、追加モザイクのID）。手数料などが変わると、その欄の金額を全額に合わせ直す。手で金額を書き換えると解除。
+  const [sendAllTarget, setSendAllTarget] = useState<{ kind: 'main' } | { kind: 'extra'; id: string } | null>(null);
   const [assets, setAssets] = useState<AssetOption[]>([]);
   const [loadingAssets, setLoadingAssets] = useState(true);
   // 残高を読めなかった（オフライン、ノードに届かない）。残高が分からないので、「残高不足」の判定はしない（0 とみなさない）。
@@ -444,6 +446,7 @@ export default function SendForm() {
 
   const onChangeMosaic = (id: string) => {
     setSendMosaicId(id);
+    if (sendAllTarget?.kind === 'main') setSendAllTarget(null);
     // Another mosaic can have another divisibility, so a new mosaic starts with an empty amount.
     setAmountText('');
     setSendAmount('');
@@ -451,9 +454,89 @@ export default function SendForm() {
 
   const onChangeAmount = (raw: string) => {
     const next = sanitizeAmount(raw, decimals);
+    if (sendAllTarget?.kind === 'main') setSendAllTarget(null);
     setAmountText(next);
     setSendAmount(next);
   };
+
+  // 「全額送る」: the whole balance of a mosaic (the main one or an extra line). XYM / XEM pay the fee out of the
+  // same balance, so the fee is taken off first; any other mosaic is sent in full (its fee is paid from the XYM balance).
+  const feeKnown = fee !== 'loading' && fee !== null;
+  const sendAllReady = !loadingAssets && !balanceUnknown;
+  const sendAllEnabled = (asset: AssetOption | null) => sendAllReady && asset !== null && asset.amount > 0n && (asset.id.toUpperCase() !== nativeUpper || feeKnown);
+  const allAmountFor = (asset: AssetOption, lineIndex: number): bigint => {
+    const total = asset.amount;
+    if (asset.id.toUpperCase() !== nativeUpper) return total;
+    if (!isNem) return total - feeAtomic;
+    // The NEM fee depends on the amounts, so settle on an amount whose own fee still fits in the balance.
+    const infos: Record<string, NemMosaicFeeInfo> = {};
+    for (const o of assets) if (o.supply !== undefined) infos[o.id.toLowerCase()] = { supply: o.supply, divisibility: o.divisibility };
+    const feeFor = (a: bigint): bigint => {
+      const q = a > 0n ? a : 1n;
+      try {
+        const lines: NemMosaicAmount[] = [
+          { id: mainId.toLowerCase(), quantity: lineIndex === -1 ? q : (amountAtomic !== null && amountAtomic > 0n ? amountAtomic : 1n) },
+          ...extraLines.map((l, i) => ({ id: l.line.id.toLowerCase(), quantity: i === lineIndex ? q : (l.atomic !== null && l.atomic > 0n ? l.atomic : 1n) })),
+        ];
+        return nemSendFee(activeNetworkByte(), lines, infos, messageTooLong || !sendMessage ? undefined : sendMessage, encryptActive);
+      } catch {
+        return feeAtomic;
+      }
+    };
+    let amount = total;
+    for (let i = 0; i < 8; i += 1) {
+      const next = total - feeFor(amount);
+      if (next === amount) break;
+      amount = next;
+    }
+    while (amount > 0n && amount + feeFor(amount) > total) amount -= 1n;
+    return amount;
+  };
+  const canSendAll = sendAllEnabled(selected);
+  const onSendAll = () => {
+    if (!selected) return;
+    const amount = allAmountFor(selected, -1);
+    if (amount <= 0n) {
+      setErrorMessage(t('send.send_all_unavailable'));
+      return;
+    }
+    const text = formatAtomic(amount, decimals);
+    setAmountText(text);
+    setSendAmount(text);
+    setSendAllTarget({ kind: 'main' });
+  };
+  const onSendAllExtra = (index: number) => {
+    const asset = extraLines[index]?.asset;
+    if (!asset) return;
+    const amount = allAmountFor(asset, index);
+    if (amount <= 0n) {
+      setErrorMessage(t('send.send_all_unavailable'));
+      return;
+    }
+    updateExtra(index, { amount: formatAtomic(amount, asset.divisibility) });
+    setSendAllTarget({ kind: 'extra', id: extraLines[index].line.id });
+  };
+
+  // 全額送るにしてある欄は、手数料（速さ・メッセージ・暗号化など）が変わるたびに、手数料を引いた全額へ合わせ直す。
+  useEffect(() => {
+    if (!sendAllTarget || !sendAllReady) return;
+    if (sendAllTarget.kind === 'main') {
+      if (!selected) return;
+      if (selected.id.toUpperCase() === nativeUpper && !feeKnown) return;
+      const amount = allAmountFor(selected, -1);
+      const text = amount > 0n ? formatAtomic(amount, decimals) : '';
+      if (text !== amountText) { setAmountText(text); setSendAmount(text); }
+      return;
+    }
+    const index = extraLines.findIndex((l) => l.line.id === sendAllTarget.id);
+    const asset = index === -1 ? null : extraLines[index].asset;
+    if (!asset) { setSendAllTarget(null); return; }
+    if (asset.id.toUpperCase() === nativeUpper && !feeKnown) return;
+    const amount = allAmountFor(asset, index);
+    const text = amount > 0n ? formatAtomic(amount, asset.divisibility) : '';
+    if (text !== extraLines[index].line.amount) updateExtra(index, { amount: text });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendAllTarget, feeAtomic, feeKnown, sendAllReady, assets, sendMessage, encryptActive, extras.length]);
 
   // Called by the scanner after it has put the scanned recipient / amount / mosaic in the store.
   const onScanned = () => {
@@ -617,6 +700,9 @@ export default function SendForm() {
             {overBalance && (
               <Typography sx={{ color: 'error.main', fontSize: 12, mt: 0.75 }}>{t('chain.insufficient_balance_error')}</Typography>
             )}
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.5 }}>
+              <Button size="small" disabled={!canSendAll} onClick={onSendAll}>{t('send.send_all')}</Button>
+            </Box>
           </Box>
         </Box>
 
@@ -640,13 +726,13 @@ export default function SendForm() {
                   })}
                   loading={loadingAssets}
                   disabled={loadingAssets && assets.length === 0}
-                  onChange={(id) => updateExtra(i, { id: isNem ? id : id.toUpperCase(), amount: '' })}
+                  onChange={(id) => { if (sendAllTarget?.kind === 'extra' && sendAllTarget.id === l.line.id) setSendAllTarget(null); updateExtra(i, { id: isNem ? id : id.toUpperCase(), amount: '' }); }}
                 />
               </Box>
               <Box sx={{ minWidth: 0 }}>
                 <TextField
                   value={l.line.amount}
-                  onChange={(e) => updateExtra(i, { amount: sanitizeAmount(e.target.value, l.decimals) })}
+                  onChange={(e) => { if (sendAllTarget?.kind === 'extra' && sendAllTarget.id === l.line.id) setSendAllTarget(null); updateExtra(i, { amount: sanitizeAmount(e.target.value, l.decimals) }); }}
                   placeholder={t('send.amount_placeholder')}
                   fullWidth
                   error={l.over}
@@ -659,6 +745,9 @@ export default function SendForm() {
                 {l.over && (
                   <Typography sx={{ color: 'error.main', fontSize: 12, mt: 0.75 }}>{t('chain.insufficient_balance_error')}</Typography>
                 )}
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.5 }}>
+                  <Button size="small" disabled={!sendAllEnabled(l.asset)} onClick={() => onSendAllExtra(i)}>{t('send.send_all')}</Button>
+                </Box>
               </Box>
             </Box>
           </Box>

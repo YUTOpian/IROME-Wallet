@@ -9,7 +9,8 @@ import {
   DEFAULT_VOTING_LIMITS, checkVotingRange, defaultVotingRange, isVotingPublicKeyHex, parseEpoch, planVotingLink, planVotingUnlink, votingLifetime,
 } from '../../lib/symbol/votingKeys';
 import type { LinkedVotingKey, VotingLink } from '../../lib/symbol/votingKeys';
-import { Field, FormRow, ValueBox } from '../multisig/parts';
+import { Field, FlatSectionsContext, FormRow, ValueBox } from '../multisig/parts';
+import { cardRadius } from '../../theme/cardRadius';
 
 /** A voting key change the person asked for, handed to the page (which shows the confirmation, asks for the password and sends it). */
 export interface VotingChangeRequest { links: VotingLink[]; fee: bigint | null }
@@ -90,11 +91,12 @@ export default function VotingKeyPanel({ status, busy, extraFeeBytes = 0, onRequ
 
   return (
     <Box>
+      {/* リモート／VRF／ノードの枠と同じ、線で囲んだ枠に入れる（幅は640pxまで）。項目名は左ではなく入力欄の上に置く。注意書きは枠の外。 */}
+      <Box sx={{ maxWidth: 640, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 2, py: 1.5 }}>
       <Typography sx={{ fontWeight: 'bold' }}>{t('harvest.voting_title')}</Typography>
-      <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 1 }}>{t('harvest.voting_hint')}</Typography>
+      <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', lineHeight: 1.5, mb: 1 }}>{t('harvest.voting_hint')}</Typography>
 
-      {/* 入力部分だけ640pxまで（ほかの画面と同じ）。見出しと注意書きは今までの幅。 */}
-      <Box sx={{ maxWidth: 640 }}>
+      <FlatSectionsContext.Provider value>
       <FormRow labelWidth={192} label={t('harvest.voting_current')} top>
         {linked.length === 0 ? (
           <ValueBox>{t('harvest.keys_not_linked')}</ValueBox>
@@ -158,16 +160,19 @@ export default function VotingKeyPanel({ status, busy, extraFeeBytes = 0, onRequ
         />
       </FormRow>
       {rangeError === 'too_many' && <Alert severity="warning" sx={{ mt: 1 }}>{t('harvest.voting_err_too_many', { max: limits.maxKeys })}</Alert>}
-
-      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'flex-end', gap: 1, mt: 1 }}>
-        <Button variant="contained" color="primary" disabled={busy || !plan || !plan.ok || feeShort} onClick={requestLink} sx={{ px: { md: 3 } }}>
+      {/* 手数料は左、「リンク」ボタンは同じ行の右（フォームの右下）に置く。狭い画面では、手数料の下にボタンを横幅いっぱいで出す。 */}
+      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, alignItems: { xs: 'stretch', md: 'flex-end' }, justifyContent: 'space-between', gap: 1 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <FormRow label={t('harvest.keys_fee')}>
+            <Typography>{fee === null ? t('harvest.cost_loading') : xym(fee)}</Typography>
+          </FormRow>
+        </Box>
+        <Button variant="contained" color="primary" disabled={busy || !plan || !plan.ok || feeShort} onClick={requestLink} sx={{ px: { md: 3 }, flexShrink: 0, mb: { md: 1 } }}>
           {t('harvest.keys_link')}
         </Button>
       </Box>
+      </FlatSectionsContext.Provider>
 
-      <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
-        {t('harvest.keys_fee')}: {fee === null ? t('harvest.cost_loading') : xym(fee)}
-      </Typography>
       </Box>
       <Alert severity="info" sx={{ mt: 2 }}>{t('harvest.voting_note')}</Alert>
     </Box>

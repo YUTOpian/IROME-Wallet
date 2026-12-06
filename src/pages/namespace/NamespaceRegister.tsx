@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { LabelWithHint } from '../../components/HintIcon';
 import { Alert, Box, Button, Divider, MenuItem, Typography } from '@mui/material';
 import TextField from '../../components/TextField';
 import OptionSelect, { OptionItem } from '../../components/OptionSelect';
@@ -346,7 +347,6 @@ function NamespaceRegister({ embedded = false, fixedKind, onShowList, onSent }: 
     <Box sx={rootSx}>
       {!embedded && <BackButton onBack={onBack} back="/namespace" />}
       <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
-        <Alert severity="info" sx={{ mb: 2 }}>{t('namespace.caution_taken')}</Alert>
         <CosignAccountPicker accounts={accounts} lockText={aggQuote ? xym(aggQuote.lockAmount) : null} />
 
         {/* wide screens: the inputs on the left, the fee box and the confirm button below it on the right; narrow screens: one column in the same order */}
@@ -385,7 +385,7 @@ function NamespaceRegister({ embedded = false, fixedKind, onShowList, onSent }: 
         ))}
 
         <TextField
-          label={t('namespace.name_label')}
+          label={<LabelWithHint label={t('namespace.name_label')} hint={t('namespace.caution_taken')} />}
           placeholder={t('namespace.name_placeholder')}
           value={name}
           onChange={(e) => setName(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, MAX_NAMESPACE_NAME_LENGTH))}

@@ -11,6 +11,7 @@ import BackButton from '../../components/BackButton';
 import TabCard from '../../components/TabCard';
 import CloseIcon from '@mui/icons-material/Close';
 import { SocialDirectoryView } from '../../components/SocialDirectory';
+import { LabelWithHint } from '../../components/HintIcon';
 import SocialMetadataEditor from '../social/SocialMetadataEditor';
 import { useSssProfile } from '../../hooks/useWatchOnly';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
@@ -506,8 +507,6 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
   const formBody = (
     <Box sx={embedded ? rootSx : { display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
-        <Alert severity="info" sx={{ mb: 2 }}>{t(ownerMode === 'other' ? 'metadata.caution_other' : 'metadata.caution_owner')}</Alert>
-
         {ownerMode === 'self' && <CosignAccountPicker accounts={accounts} onPick={() => setTargetId('')} lockText={otherQuote && otherQuote.bonded ? xym(otherQuote.lockAmount) : null} />}
 
         {/* 画面として開いたときは 2 列: 左に「付ける相手・対象・今のメタデータ」、右に「メタデータを設定」。狭い画面とポップアップの中では 1 列のまま。 */}
@@ -518,7 +517,7 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
             どの欄も同じ幅（広い画面では半分）にそろえる（FIELD_COL）。 */}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 2 }}>
           <Box sx={fieldCol}>
-            <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('metadata.who_label')}</Typography>
+            <Typography component="div" sx={{ fontWeight: 'bold', mb: 0.5 }}><LabelWithHint label={t('metadata.who_label')} hint={t(ownerMode === 'other' ? 'metadata.caution_other' : 'metadata.caution_owner')} /></Typography>
             <OptionSelect
               exclusive
               fullWidth
@@ -769,7 +768,7 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
       {/* ソーシャルメタデータの登録設定: 一覧の検索窓の右の「登録」から開くポップアップ。 */}
       <Dialog open={registerOpen} onClose={() => setRegisterOpen(false)} maxWidth="sm" fullWidth scroll="paper">
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 1 }}>
-          {t('social.register_title')}
+          <LabelWithHint label={t('social.register_title')} hint={t('social.lead')} />
           <IconButton aria-label={t('common.close')} onClick={() => setRegisterOpen(false)}><CloseIcon /></IconButton>
         </DialogTitle>
         <Box sx={{ overflowY: 'auto' }}>

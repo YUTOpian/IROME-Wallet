@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { LabelWithHint } from '../../components/HintIcon';
 import { Alert, Box, Button, MenuItem, Typography } from '@mui/material';
 import TextField from '../../components/TextField';
 import OptionSelect, { OptionItem } from '../../components/OptionSelect';
@@ -170,8 +171,10 @@ function NemNamespaceRegister({ embedded = false, fixedKind, onShowList, onSent 
     <Box sx={rootSx}>
       {!embedded && <BackButton onBack={onBack} back="/namespace" />}
       <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
-        <Alert severity="info" sx={{ mb: 2 }}>{t('nemns.caution_taken')}</Alert>
 
+        {/* 広い画面: 左に入力、右に費用と「確認画面へ」。狭い画面では同じ順に 1 列で並べる（Symbolのネームスペース登録と同じ） */}
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1fr)' }, columnGap: 4, rowGap: 0, alignItems: 'start' }}>
+        <Box sx={{ minWidth: 0 }}>
         {fixedKind === undefined && (
           <>
           <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('nemns.type_label')}</Typography>
@@ -191,7 +194,7 @@ function NemNamespaceRegister({ embedded = false, fixedKind, onShowList, onSent 
         ))}
 
         <TextField
-          label={t('nemns.name_label')}
+          label={<LabelWithHint label={t('nemns.name_label')} hint={t('nemns.caution_taken')} />}
           placeholder={t('nemns.name_placeholder')}
           value={name}
           onChange={(e) => setName(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, maxLength))}
@@ -205,7 +208,11 @@ function NemNamespaceRegister({ embedded = false, fixedKind, onShowList, onSent 
           <Typography variant="body2" sx={{ mb: 2, wordBreak: 'break-all' }}>{t('nemns.full_name')}: <b>{fullName}</b></Typography>
         )}
 
+        </Box>
+
+        <Box sx={{ minWidth: 0, mt: { xs: 3, md: 0 }, position: { md: 'sticky' }, top: { md: 16 } }}>
         <CostBox
+          flush
           title={t('nemns.cost_title')}
           rows={[
             { label: t('nemns.rental_fee'), value: nemXem(rental) },
@@ -220,6 +227,8 @@ function NemNamespaceRegister({ embedded = false, fixedKind, onShowList, onSent 
         </Button>
             }
           />
+        </Box>
+        </Box>
       </Box>
     </Box>
   );

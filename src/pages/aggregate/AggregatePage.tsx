@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Box, Button, ButtonBase, Chip, Divider, IconButton, MenuItem, Select, Snackbar, Typography,
+  Alert, Box, Button, ButtonBase, Chip, Divider, IconButton, MenuItem, Select, Snackbar, Tooltip, Typography,
 } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import BackButton from '../../components/BackButton';
@@ -154,7 +155,7 @@ export default function AggregatePage() {
     return () => { cancelled = true; };
   }, [itemsKey]);
 
-  const ctx: AggregateContext = { address: wallet?.address ?? '', items, balances, ownedMosaics, ownedNamespaces, signers };
+  const ctx: AggregateContext = { address: wallet?.address ?? '', items, balances, ownedMosaics, ownedNamespaces, signers, publicKey: wallet?.publicKey, feeSpeed };
   const bonded = needsBonded(items);
 
   const xym = (amount: bigint) => `${formatAtomic(amount, CURRENCY_DIVISIBILITY)} ${CURRENCY_SYMBOL}`;
@@ -350,18 +351,6 @@ export default function AggregatePage() {
       <FlatSectionsContext.Provider value>
       <SeparateCardsContext.Provider value>
       <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
-        {/* トランザクションURIのインポートは、この説明の枠の右端に置く */}
-        <Alert
-          severity="info"
-          sx={{ mb: 2, alignItems: 'center' }}
-          action={(
-            <Button variant="outlined" size="small" disabled={!wallet} onClick={() => setShowUriImport(true)} sx={{ whiteSpace: 'nowrap' }}>
-              {t('aggregate_uri.import_button')}
-            </Button>
-          )}
-        >
-          {t('aggregate.intro')}
-        </Alert>
         {selfIsMultisig && <Alert severity="warning" sx={{ mb: 2 }}>{t('cosign_account.self_is_multisig')}</Alert>}
 
         {/* 種類ごとのタブ: 入力して「保存」すると、右の「まとめる内容」に積まれる（狭い画面では下） */}
@@ -379,8 +368,8 @@ export default function AggregatePage() {
                     aria-selected={selected}
                     onClick={() => { setFormKind(k); setFormNonce((n) => n + 1); }}
                     sx={{
-                      px: 2, py: 1.5, fontSize: '0.875rem', fontWeight: 500, whiteSpace: 'nowrap',
-                      color: selected ? 'primary.main' : 'text.primary',
+                      px: 2, py: 1.5, fontSize: '0.875rem', fontWeight: 700, whiteSpace: 'nowrap',
+                      color: selected ? 'primary.main' : 'text.disabled',
                       borderBottom: 2, borderColor: selected ? 'primary.main' : 'transparent',
                       '&:hover': { bgcolor: 'action.hover' },
                     }}
@@ -389,6 +378,10 @@ export default function AggregatePage() {
                   </ButtonBase>
                 );
               })}
+              {/* 「!」にカーソルを当てる（タップする）と、まとめて送信する仕組みの説明を出す。 */}
+              <Tooltip title={t('aggregate.intro')} arrow enterTouchDelay={0} leaveTouchDelay={8000}>
+                <IconButton size="small" color="primary" aria-label={t('aggregate.intro')} sx={{ flexShrink: 0, alignSelf: 'center', ml: 0.5 }}><ErrorOutlineOutlinedIcon fontSize="small" /></IconButton>
+              </Tooltip>
             </Box>
           </Box>
           {wallet ? (
@@ -410,7 +403,14 @@ export default function AggregatePage() {
           )}
         </SectionCard>
 
-        <SectionCard title={t('aggregate.items_title', { count: items.length, max: MAX_AGGREGATE_INNER })}>
+        <SectionCard
+          title={t('aggregate.items_title', { count: items.length, max: MAX_AGGREGATE_INNER })}
+          action={(
+            <Button variant="outlined" size="small" disabled={!wallet} onClick={() => setShowUriImport(true)} sx={{ whiteSpace: 'nowrap' }}>
+              {t('aggregate_uri.import_button')}
+            </Button>
+          )}
+        >
           {items.length === 0 ? (
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('aggregate.empty')}</Typography>
           ) : (

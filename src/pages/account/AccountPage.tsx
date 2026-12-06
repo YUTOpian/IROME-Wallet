@@ -38,6 +38,7 @@ import type { AccountStatus } from '../../lib/accountStatus';
 import { fetchAccountOverview, fetchAccountRestrictions, fetchMetadataEntries } from '../../lib/symbol/api';
 import type { MetadataEntry } from '../../lib/symbol/api';
 import { MetadataEditor } from '../metadata/MetadataPage';
+import { LabelWithHint } from '../../components/HintIcon';
 import SocialMetadataEditor from '../social/SocialMetadataEditor';
 import SocialMetadataCard from '../../components/SocialMetadataView';
 import AliasLinkDialog from '../../components/AliasLinkDialog';
@@ -48,7 +49,7 @@ import AddressBookPanel from '../addressbook/AddressBookPanel';
 import ProfileSwitch from '../../components/ProfileSwitch';
 import type { AccountTab } from '../../components/ProfileSwitch';
 import type { RestrictionList } from '../../lib/symbol/restrictions';
-import { copySensitiveText } from '../../lib/sensitiveClipboard';
+import { copySecretToClipboard } from '../../lib/clipboardSecret';
 import { REVEALED_KEY_IDLE_MS, useSecretAutoHide } from '../../hooks/useSecretAutoHide';
 import { cardRadius } from '../../theme/cardRadius';
 
@@ -78,10 +79,13 @@ function Balance({ value, symbol }: { value: string; symbol: string }) {
 
 function Field({ label, children, action }: { label: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, py: 0.6, minHeight: 32 }}>
-      <Typography sx={{ width: { xs: 96, sm: 120 }, flexShrink: 0, fontWeight: 500 }}>{label}</Typography>
-      <Box sx={{ flexGrow: 1, minWidth: 0, wordBreak: 'break-all' }}>{children}</Box>
-      {action}
+    // 項目名の下に内容を置く縦並び。項目の間は薄い線で区切る。コピー・編集などのボタンは内容の右端。
+    <Box sx={{ py: 1.5, borderBottom: 1, borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}>
+      <Typography sx={{ fontWeight: 700, fontSize: '1.1rem', mb: 0.5 }}>{label}</Typography>
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, minHeight: 32 }}>
+        <Box sx={{ flexGrow: 1, minWidth: 0, wordBreak: 'break-all', pt: 0.5, fontWeight: 400, fontSize: '1rem', lineHeight: 1.6, color: 'text.primary' }}>{children}</Box>
+        {action}
+      </Box>
     </Box>
   );
 }
@@ -469,10 +473,15 @@ function AccountsView({ switcher }: { switcher: React.ReactNode }) {
 
   // 秘密鍵など、クリップボードに長く残しておきたくない値を貼り付け用にコピーする。アドレスなど非機密の
   // コピーには使わない（無言でクリップボードが消えるのは、それらにとっては単なる驚きでしかないため）。
-  // 一定時間後、まだその値がクリップボードにあるときだけ消す（lib/sensitiveClipboard.ts）。
+  // ニーモニックと同じ扱い：コピーから1分後、またはこのアプリ内で貼り付けたときにクリップボードを空にする（lib/clipboardSecret.ts）。
   const copySensitive = async (text: string) => {
-    const ok = await copySensitiveText(text);
-    setToast(ok ? t('account.copied') : '');
+    try {
+      await copySecretToClipboard(text);
+      setToast(t('account.copied'));
+    } catch {
+      // 秘密鍵そのものはログに出さない。
+      setToast('');
+    }
   };
 
   const downloadCanvas = (canvas: HTMLCanvasElement | null, fileName: string) => {
@@ -597,8 +606,8 @@ function AccountsView({ switcher }: { switcher: React.ReactNode }) {
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={26} /></Box>
         ) : (
           <>
-            {/* 狭い画面: QR を中央に、その下に情報を縦並び。広い画面(lg以上): QR を左、情報を右の横並び */}
-            <Box sx={{ display: 'flex', flexDirection: { xs: 'column', lg: 'row' }, gap: { xs: 1.5, lg: 4 }, alignItems: { xs: 'center', lg: 'flex-start' } }}>
+            {/* 上段：狭い画面は QR を中央に、その下に情報を縦並び。広い画面(md以上)は QR を左、名前・インポータンス・アドレスを右に並べる */}
+            <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: { xs: 1.5, md: 4 }, alignItems: { xs: 'center', md: 'center' } }}>
               {/* QR（アドレスのみ。公式ウォレットでも読み込める形式: Symbol は type 0、NEM は type 1） */}
               <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, flexShrink: 0, maxWidth: 220 }}>
                 <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', textAlign: 'center' }}>{t('account.qr_label')}</Typography>
@@ -614,7 +623,7 @@ function AccountsView({ switcher }: { switcher: React.ReactNode }) {
               </Box>
 
               {/* fields */}
-              <Box sx={{ minWidth: 0, width: '100%', maxWidth: { xs: 560, lg: 'none' }, flexGrow: { lg: 1 } }}>
+              <Box sx={{ minWidth: 0, width: '100%', maxWidth: { xs: 560, md: 'none' }, flexGrow: { md: 1 } }}>
                 <Field
                   label={t('account.name')}
                   action={(
@@ -640,6 +649,11 @@ function AccountsView({ switcher }: { switcher: React.ReactNode }) {
                 >
                   <Box component="span" sx={mono}>{selected.address}</Box>
                 </Field>
+              </Box>
+            </Box>
+
+            {/* 上段（QR・名前・インポータンス・アドレス）の下に、残りの項目を全幅で並べる */}
+            <Box sx={{ minWidth: 0, mt: 1.5, borderTop: 1, borderColor: 'divider' }}>
 
                 <Field
                   label={t('account.public_key')}
@@ -655,17 +669,17 @@ function AccountsView({ switcher }: { switcher: React.ReactNode }) {
                     <Typography component="span" variant="body2" sx={{ color: 'text.secondary' }}>{t('account.status_failed')}</Typography>
                   ) : (
                     <>
-                      <Box component="span" sx={{ fontWeight: 600, color: published ? 'success.main' : 'text.secondary' }}>
+                      <Box component="span" sx={{ fontWeight: 400, color: published ? 'success.main' : 'text.secondary' }}>
                         {published ? t('account.published') : t('account.unpublished')}
                       </Box>
-                      {!published && <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>{t('account.unpublished_hint')}</Typography>}
+                      {!published && <Typography variant="body2" sx={{ display: 'block', color: 'text.secondary', mt: 0.5, lineHeight: 1.6 }}>{t('account.unpublished_hint')}</Typography>}
                     </>
                   )}
                 </Field>
 
                 <Field label={t('account.multisig')}>
                   {status === 'loading' ? <CircularProgress size={14} /> : status === 'failed' ? '-' : (
-                    <Box component="span" sx={{ fontWeight: status.isMultisig || status.cosignerOfCount > 0 ? 600 : 400, color: status.isMultisig || status.cosignerOfCount > 0 ? 'primary.main' : 'text.secondary' }}>
+                    <Box component="span" sx={{ fontWeight: 400, color: status.isMultisig || status.cosignerOfCount > 0 ? 'primary.main' : 'text.secondary' }}>
                       {multisigText(status)}
                     </Box>
                   )}
@@ -709,28 +723,27 @@ function AccountsView({ switcher }: { switcher: React.ReactNode }) {
                   </Field>
                 )}
 
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'flex-end', mt: 2 }}>
-                  {selected.id !== defaultId && <Button variant="outlined" color="inherit" onClick={setDefaultSelected}>{t('account.set_default')}</Button>}
-                  {canHide && <Button variant="outlined" color="inherit" onClick={hideSelected}>{t('account.hide_account')}</Button>}
-                  {canDelete && <Button variant="outlined" color="inherit" onClick={() => setShowDelete(true)}>{t('account.delete')}</Button>}
-                </Box>
-              </Box>
             </Box>
 
-            {/* メタデータ・アカウント制限（Symbol）：一覧はポップアップで開く */}
-            {isSymbol && (
-              <Box sx={{ mt: 3 }}>
-                <Divider sx={{ mb: 2 }} />
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                  <Button variant="outlined" startIcon={<VerifiedUserOutlinedIcon />} onClick={() => setShowMetaList(true)}>
-                    {t('account.metadata')}
-                  </Button>
-                  <Button variant="outlined" startIcon={<LockOutlinedIcon />} onClick={() => setShowRestrictionList(true)}>
-                    {t('account.restriction')}
-                  </Button>
-                </Box>
+            {/* 線の下：メタデータ・アカウント制限（Symbol）、デフォルト・非表示・削除を右に詰めて並べる */}
+            <Box sx={{ mt: 3 }}>
+              <Divider sx={{ mb: 2 }} />
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'flex-end' }}>
+                {isSymbol && (
+                  <>
+                    <Button variant="outlined" startIcon={<VerifiedUserOutlinedIcon />} onClick={() => setShowMetaList(true)}>
+                      {t('account.metadata')}
+                    </Button>
+                    <Button variant="outlined" startIcon={<LockOutlinedIcon />} onClick={() => setShowRestrictionList(true)}>
+                      {t('account.restriction')}
+                    </Button>
+                  </>
+                )}
+                {selected.id !== defaultId && <Button variant="outlined" color="inherit" onClick={setDefaultSelected}>{t('account.set_default')}</Button>}
+                {canHide && <Button variant="outlined" color="inherit" onClick={hideSelected}>{t('account.hide_account')}</Button>}
+                {canDelete && <Button variant="outlined" color="inherit" onClick={() => setShowDelete(true)}>{t('account.delete')}</Button>}
               </Box>
-            )}
+            </Box>
           </>
         )}
       </Box>
@@ -1005,7 +1018,7 @@ function AccountsView({ switcher }: { switcher: React.ReactNode }) {
       {/* ソーシャルメタデータ: 自分のアドレスに SNS などの URL・名前・アイコンを登録する。 */}
       <Dialog open={showSocial && selected !== null} onClose={() => setShowSocial(false)} maxWidth="sm" fullWidth scroll="paper">
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 1 }}>
-          {t('social.title')}
+          <LabelWithHint label={t('social.title')} hint={t('social.lead')} />
           <IconButton aria-label={t('common.close')} onClick={() => setShowSocial(false)}><CloseIcon /></IconButton>
         </DialogTitle>
         <Box sx={{ overflowY: 'auto' }}>

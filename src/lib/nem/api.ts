@@ -16,7 +16,7 @@ import {
   signNemMosaicSupplyChange, signNemNamespaceRegistration, signNemTransfer,
 } from './tx';
 import { signNemTransferWith } from './tx';
-import { saveKnownNemMosaics } from '../mosaicCache';
+import { saveKnownNemBalances, saveKnownNemMosaics } from '../mosaicCache';
 import { notifyNemAnnounced } from './liveSignal';
 import { isDeviceOffline, isNetworkFailure, issueNemTransactions, readNemAnnounceBody } from '../offline/issue';
 import type { NemMosaicAmount, NemMosaicParams, NemMosaicSupplyChangeParams } from './tx';
@@ -417,6 +417,8 @@ export async function fetchNemBalances(address: string): Promise<MosaicBalance[]
   } catch {
     // other mosaics are optional information
   }
+  // How much of each (XEM too), for 「全額送る」 on the offline screen.
+  void saveKnownNemBalances(getNetwork(), addr, Object.fromEntries(list.map((b) => [b.id.toLowerCase(), b.amount])));
   return list;
 }
 

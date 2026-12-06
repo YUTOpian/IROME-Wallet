@@ -1,3 +1,4 @@
+import HintIcon from '../../components/HintIcon';
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, FormControlLabel, MenuItem, Switch, Typography } from '@mui/material';
 import TextField from '../../components/TextField';
@@ -236,14 +237,15 @@ function NemMosaicCreate({ embedded = false, onShowList, onEdit, onSent }: NemMo
     <Box sx={rootSx}>
       {!embedded && <BackButton onBack={onBack} back="/mosaic" />}
       <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
-        <Alert severity="info" sx={{ mb: 2 }}>{t('nemmosaic.caution_immutable')}</Alert>
-
         {!loadingNs && namespaces.length === 0 && (
           <Alert severity="warning" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => navigate('/namespace/register')}>{t('nemmosaic.go_namespace')}</Button>}>
             {t('nemmosaic.no_namespace')}
           </Alert>
         )}
 
+        {/* 広い画面では 2 列: 左に「名前・説明・数量・設定」、右に「課税・手数料・確認へ進む」。狭い画面では 1 列のまま（Symbolのモザイク作成と同じ）。 */}
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 6, alignItems: 'start' }}>
+        <Box sx={{ minWidth: 0 }}>
         <TextField
           select
           label={t('nemmosaic.namespace_label')}
@@ -258,7 +260,7 @@ function NemMosaicCreate({ embedded = false, onShowList, onEdit, onSent }: NemMo
         </TextField>
 
         <TextField
-          label={t('nemmosaic.name_label')}
+          label={<Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>{t('nemmosaic.name_label')}<HintIcon text={t('nemmosaic.caution_immutable')} /></Box>}
           placeholder={t('nemmosaic.name_placeholder')}
           value={name}
           onChange={(e) => setName(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, NEM_MAX_MOSAIC_NAME_LENGTH))}
@@ -324,6 +326,9 @@ function NemMosaicCreate({ embedded = false, onShowList, onEdit, onSent }: NemMo
           </Box>
         ))}
 
+        </Box>
+
+        <Box sx={{ minWidth: 0, mt: { xs: 3, md: 0 } }}>
         <NemLevyFormFields form={levy} sentMosaic={namespace && name ? id : ''} stacked />
 
         {existing && (
@@ -352,6 +357,8 @@ function NemMosaicCreate({ embedded = false, onShowList, onEdit, onSent }: NemMo
           {t('nemmosaic.go_confirm')}
         </Button>
           </Box>
+        </Box>
+        </Box>
       </Box>
 
     </Box>

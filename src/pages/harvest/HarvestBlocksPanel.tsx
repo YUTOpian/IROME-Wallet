@@ -1,5 +1,6 @@
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
   Box, Button, CircularProgress, IconButton, Link as MuiLink, Table, TableBody, TableCell, TableHead, TableRow, Typography,
 } from '@mui/material';
@@ -25,7 +26,7 @@ interface Row { height: string; timestampMs: number | null; totalFee: bigint | n
  * 「ハーベスト統計」: the blocks this account harvested (signed by its linked remote key, or by its own key), the fees it
  * earned, and its importance score. A block's total fee is what all of its transactions paid; the reward is this account's share.
  */
-export default function HarvestBlocksPanel({ status, address, publicKey }: { status: HarvestStatus; address: string; publicKey: string }) {
+export default function HarvestBlocksPanel({ status, address, publicKey, statusTiles, footerExtra }: { status: HarvestStatus; address: string; publicKey: string; statusTiles?: ReactNode; footerExtra?: ReactNode }) {
   const { t } = useTranslation();
   const [blocks, setBlocks] = useState<HarvestedBlock[]>([]);
   const [rewards, setRewards] = useState<HarvestReward[]>([]);
@@ -103,6 +104,7 @@ export default function HarvestBlocksPanel({ status, address, publicKey }: { sta
 
   return (
     <Box>
+      {statusTiles}
       <StatGrid>
         <StatTile label={t('harvest.stats_importance')} hint={importance !== null && importance.importance > 0n ? `${t('harvest.stats_importance_raw')}: ${importance.importance.toLocaleString()}` : undefined}>
           {importance === null ? '–' : importance.percent === null ? importance.importance.toLocaleString() : percentText(importance.percent)}
@@ -155,7 +157,8 @@ export default function HarvestBlocksPanel({ status, address, publicKey }: { sta
           </Box>
         </>
       )}
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1.5 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1, mt: 1.5 }}>
+        {footerExtra}
         <Button variant="outlined" disabled={loading} onClick={() => setReload((n) => n + 1)}>{t('harvest.retry')}</Button>
       </Box>
     </Box>
