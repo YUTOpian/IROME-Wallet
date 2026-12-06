@@ -217,7 +217,7 @@ export const FlatSectionsContext = createContext(false);
 /** true inside the service screens: every SectionCard is its own white card on the pattern (the form rows keep the flat style). */
 export const SeparateCardsContext = createContext(false);
 
-export function SectionCard({ title, children, sx, compact: compactProp, action }: { title?: string; children: ReactNode; sx?: SxProps<Theme>; compact?: boolean; action?: ReactNode }) {
+export function SectionCard({ title, children, sx, compact: compactProp, action }: { title?: ReactNode; children: ReactNode; sx?: SxProps<Theme>; compact?: boolean; action?: ReactNode }) {
   const flat = useContext(FlatSectionsContext);
   const separate = useContext(SeparateCardsContext);
   const compact = compactProp ?? (flat && !separate);

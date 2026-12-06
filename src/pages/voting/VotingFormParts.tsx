@@ -1,5 +1,6 @@
+import { LabelWithHint } from '../../components/HintIcon';
 import type { ReactNode } from 'react';
-import { Alert, Box, Button, IconButton, Typography } from '@mui/material';
+import { Box, Button, IconButton, Typography } from '@mui/material';
 import TextField from '../../components/TextField';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
@@ -41,8 +42,7 @@ export function VotingFormFrame({ title, intro, onBack, back, left, right, actio
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <BackButton onBack={onBack} back={back} />
       <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
-        <Typography variant="h6" component="h1" sx={{ fontWeight: 'bold', mb: 1 }}>{title}</Typography>
-        <Alert severity="info" sx={{ mb: 0.5 }}>{intro}</Alert>
+        <Typography variant="h6" component="h1" sx={{ fontWeight: 'bold', mb: 1.5 }}><LabelWithHint label={title} hint={intro} /></Typography>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) minmax(0, 1fr)' }, columnGap: 3, alignItems: 'start' }}>
           <Box sx={{ minWidth: 0 }}>{left}</Box>
           <Box sx={{ minWidth: 0 }}>{right}</Box>

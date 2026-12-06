@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { LabelWithHint } from '../../components/HintIcon';
 import type { ReactNode } from 'react';
 import { Alert, Box, Button, CircularProgress, MenuItem, Typography } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -91,7 +92,7 @@ export function SearchPanel({ initialName }: { initialName: string }) {
     <TwoColumns columns>
       {/* 左: 検索 */}
       <SectionCard>
-        <FormStack label={t('nemdns.search_label')} hint={t('symboldns.search_hint')}>
+        <FormStack label={<LabelWithHint label={t('nemdns.search_label')} hint={t('symboldns.search_about')} />} hint={t('symboldns.search_hint')}>
           <Box onKeyDown={(e) => { if (e.key === 'Enter' && name.trim() !== '' && !loading) void search(name); }}>
             <Field
               ariaLabel={t('nemdns.search_label')}
@@ -361,7 +362,6 @@ export function ConfigurePanel() {
 
   return (
     <FlatSectionsContext.Provider value><SeparateCardsContext.Provider value>
-      <Alert severity="info" sx={{ mb: 2 }}>{t('symboldns.configure_about')}</Alert>
       <Alert severity="warning" sx={{ mb: 2 }}>{t('nemdns.public_warning')}</Alert>
 
       <TwoColumns columns>
@@ -382,7 +382,7 @@ export function ConfigurePanel() {
           )}
           {fromMultisig && plan !== null && !plan.eligible && <Alert severity="warning" sx={{ my: 1 }}>{t('apostille.multisig_not_eligible')}</Alert>}
           {fromMultisig && plan !== null && plan.eligible && multisigBonded && <Alert severity="info" sx={{ my: 1 }}>{t('apostille.multisig_waiting_note', { count: plan.others + 1 })}</Alert>}
-          <FormStack label={t('nemdns.namespace')}>
+          <FormStack label={<LabelWithHint label={t('nemdns.namespace')} hint={t('symboldns.configure_about')} />}>
             {namespaces === null ? (
               <Box sx={{ py: 1 }}><CircularProgress size={20} /></Box>
             ) : namespaces.length === 0 ? (

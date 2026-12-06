@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Alert, Box, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { FlatSectionsContext, FormRow, SeparateCardsContext } from '../pages/multisig/parts';
+import { LabelWithHint } from './HintIcon';
 import { cardRadius } from '../theme/cardRadius';
 
 // 画面の外枠と、縦に積むカード、ラベルを左に置く入力欄（DNS・署名付きメッセージ・アポスティーユで共通）。
@@ -9,7 +10,7 @@ import { cardRadius } from '../theme/cardRadius';
 
 interface DesktopPageProps {
   title: ReactNode;
-  /** The explanation under the title, in a blue bar. */
+  /** The explanation, shown when the cursor is on the 「!」 mark right after the title. */
   about?: ReactNode;
   /** The tab bar, when the page has one. */
   tabs?: ReactNode;
@@ -21,8 +22,7 @@ export default function DesktopPage({ title, about, tabs, children }: DesktopPag
   return (
     <Box sx={{ minHeight: '100vh', pb: 4 }}>
       <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
-        <Typography variant="h6" component="h1" sx={{ fontWeight: 'bold', mb: 1 }}>{title}</Typography>
-        {about && <Alert severity="info" sx={{ mb: 2 }}>{about}</Alert>}
+        <Typography variant="h6" component="h1" sx={{ fontWeight: 'bold', mb: 2 }}>{about ? <LabelWithHint label={title} hint={about} /> : title}</Typography>
         {tabs}
         <FlatSectionsContext.Provider value><SeparateCardsContext.Provider value>{children}</SeparateCardsContext.Provider></FlatSectionsContext.Provider>
       </Box>

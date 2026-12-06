@@ -8,7 +8,8 @@ import { useTranslation } from 'react-i18next';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import PasswordDialog from '../../components/PasswordDialog';
 import QrTextPanel from '../../components/QrTextPanel';
-import { loadKnownNemMosaics } from '../../lib/mosaicCache';
+import { loadKnownNemBalances, loadKnownNemMosaics } from '../../lib/mosaicCache';
+import type { KnownBalances } from '../../lib/mosaicCache';
 import { WalletsHelper } from '../../lib/storage';
 import { formatAtomic, parseDecimal } from '../../lib/symbol/amount';
 import { getNetwork } from '../../lib/symbol/network';
@@ -115,6 +116,17 @@ export default function OfflineNemTransfer({ onDone }: { onDone: (done: boolean)
   const setRow = (i: number, patch: Partial<RowState>) => setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const unusedCount = options.filter((o) => !rows.some((r) => r.id === o.id)).length;
 
+  // --- 「全額送る」: the balance last seen while online (lib/mosaicCache.ts) ------------------------------------------
+  const [balances, setBalances] = useState<KnownBalances>({});
+  const [sendAllId, setSendAllId] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setBalances({});
+    if (holder === '') return undefined;
+    void loadKnownNemBalances(getNetwork(), holder).then((b) => { if (!cancelled) setBalances(b); });
+    return () => { cancelled = true; };
+  }, [holder, network]);
+
   // --- checks ------------------------------------------------------------------------------------
   const normalizedRecipient = normalizeNemAddress(recipient);
   // The network byte is part of a NEM address (N... / T...): one of the other network is refused here, not at the node.
@@ -136,6 +148,43 @@ export default function OfflineNemTransfer({ onDone }: { onDone: (done: boolean)
     try { fee = nemSendFee(cfg.networkByte, lines, feeInfos, message || undefined); } catch { fee = null; }
   }
   const canSign = signer !== null && address !== '' && recipientOk && allValid && messageOk && fee !== null && !signing && (!asMultisig || (msKeyOk && msAddress !== ''));
+
+  // The whole remembered balance of a row. XEM pays the fee out of the same balance (on NEM, in the name of a multisig account too:
+  // the account pays the transfer's fee, the cosigner only the wrapper's), so the fee is taken off; its size depends on the
+  // amounts, so settle on an amount whose own fee still fits.
+  const sendAllAmount = (i: number): bigint | null => {
+    const row = rows[i];
+    const total = row ? balances[row.id.toLowerCase()] : undefined;
+    if (total === undefined) return null;
+    if (row.id !== NEM_NATIVE_ID) return total;
+    const feeFor = (a: bigint): bigint => {
+      const q = a > 0n ? a : 1n;
+      const all: NemMosaicAmount[] = rows.map((r, j) => ({ id: r.id, quantity: j === i ? q : (parsedRows[j].amount !== null && parsedRows[j].amount! > 0n ? parsedRows[j].amount as bigint : 1n) }));
+      try { return nemSendFee(cfg.networkByte, all, feeInfos, message || undefined); } catch { return 0n; }
+    };
+    let amount = total;
+    for (let k = 0; k < 8; k += 1) {
+      const next = total - feeFor(amount);
+      if (next === amount) break;
+      amount = next;
+    }
+    while (amount > 0n && amount + feeFor(amount) > total) amount -= 1n;
+    return amount;
+  };
+  const sendAllText = (i: number): string => {
+    const all = sendAllAmount(i);
+    const option = options.find((o) => o.id === rows[i]?.id);
+    return all !== null && all > 0n && option ? formatAtomic(all, option.divisibility) : '';
+  };
+  // A row set to 「全額送る」 follows the fee (message, other mosaics) until its amount is typed over.
+  useEffect(() => {
+    if (sendAllId === null) return;
+    const i = rows.findIndex((r) => r.id === sendAllId);
+    if (i === -1) { setSendAllId(null); return; }
+    const text = sendAllText(i);
+    if (rows[i].amount !== text) setRow(i, { amount: text });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendAllId, rows, balances, known, message]);
 
   // --- signing -----------------------------------------------------------------------------------
   const onPassed = async (password: string) => {
@@ -199,7 +248,7 @@ export default function OfflineNemTransfer({ onDone }: { onDone: (done: boolean)
     }
   };
 
-  const reset = () => { setResult(null); setRecipient(''); setMessage(''); setRows([{ id: NEM_NATIVE_ID, amount: '' }]); onDone(false); };
+  const reset = () => { setResult(null); setRecipient(''); setMessage(''); setSendAllId(null); setRows([{ id: NEM_NATIVE_ID, amount: '' }]); onDone(false); };
 
   return (
     <>
@@ -217,7 +266,7 @@ export default function OfflineNemTransfer({ onDone }: { onDone: (done: boolean)
             onChange={(_, v: string | null) => {
               if (v === null) return;
               setAsMultisig(v === 'multisig');
-              setRows([{ id: NEM_NATIVE_ID, amount: '' }]);
+              setSendAllId(null); setRows([{ id: NEM_NATIVE_ID, amount: '' }]);
             }}
             aria-label={t('offline_cosign.nem_ms_mode')}
             sx={{ width: { xs: '100%', sm: 420 }, maxWidth: '100%' }}
@@ -232,7 +281,7 @@ export default function OfflineNemTransfer({ onDone }: { onDone: (done: boolean)
               <TextField
                 fullWidth
                 value={multisigKey}
-                onChange={(e) => { setMultisigKey(e.target.value); setRows([{ id: NEM_NATIVE_ID, amount: '' }]); }}
+                onChange={(e) => { setMultisigKey(e.target.value); setSendAllId(null); setRows([{ id: NEM_NATIVE_ID, amount: '' }]); }}
                 error={multisigKey.trim() !== '' && !msKeyOk}
                 helperText={multisigKey.trim() !== '' && !msKeyFormatOk ? t('offline_cosign.nem_ms_key_invalid') : msIsSigner ? t('offline_cosign.nem_ms_key_self') : t('offline_cosign.nem_ms_key_hint')}
                 slotProps={{ formHelperText: { sx: { wordBreak: 'break-all' } }, htmlInput: { 'aria-label': t('offline_cosign.nem_ms_key'), autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false, style: { fontFamily: 'monospace' } } }}
@@ -245,7 +294,7 @@ export default function OfflineNemTransfer({ onDone }: { onDone: (done: boolean)
           <OfflineTransferFields
             accounts={accounts}
             signerId={signer ? signer.id : ''}
-            onSignerChange={(id) => { setSignerId(id); setRows([{ id: NEM_NATIVE_ID, amount: '' }]); }}
+            onSignerChange={(id) => { setSignerId(id); setSendAllId(null); setRows([{ id: NEM_NATIVE_ID, amount: '' }]); }}
             senderNone={t('offline.nem_sender_none')}
             senderLabel={asMultisig ? t('offline_cosign.nem_ms_sender') : undefined}
             address={address}
@@ -255,7 +304,7 @@ export default function OfflineNemTransfer({ onDone }: { onDone: (done: boolean)
             options={options.map((o) => ({ id: o.id, symbol: o.native ? NEM_CURRENCY_SYMBOL : o.id, divisibility: o.divisibility }))}
             rows={rows}
             parsedRows={parsedRows}
-            onRow={setRow}
+            onRow={(i, patch) => { if (sendAllId !== null && rows[i]?.id === sendAllId) setSendAllId(null); setRow(i, patch); }}
             onRemoveRow={(i) => setRows((prev) => prev.filter((_, j) => j !== i))}
             onAddRow={() => setRows((prev) => [...prev, { id: options.find((o) => !prev.some((r) => r.id === o.id))?.id ?? '', amount: '' }])}
             canAddRow={rows.length < MAX_MOSAICS && unusedCount > 0}
@@ -269,6 +318,17 @@ export default function OfflineNemTransfer({ onDone }: { onDone: (done: boolean)
             maxMessageBytes={NEM_MAX_MESSAGE_BYTES}
             messageOk={messageOk}
             messageHint={t('offline.message_hint')}
+            sendAll={{
+              enabled: (i) => { const all = sendAllAmount(i); return all !== null && all > 0n; },
+              onClick: (i) => { setRow(i, { amount: sendAllText(i) }); setSendAllId(rows[i].id); },
+              note: (i) => {
+                const total = balances[(rows[i]?.id ?? '').toLowerCase()];
+                const option = options.find((o) => o.id === rows[i]?.id);
+                return total !== undefined && option
+                  ? t('offline.send_all_balance', { amount: `${formatAtomic(total, option.divisibility)} ${option.native ? NEM_CURRENCY_SYMBOL : option.id}` })
+                  : t('offline.send_all_no_balance');
+              },
+            }}
           />
 
           {/* Fee (worked out here by NIS1's rules) and validity. */}

@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import DesktopPage from '../../components/DesktopPage';
 import { useNoKey } from '../../hooks/useWatchOnly';
+import { useAppStore } from '../../store/appStore';
+import { apostilleDriver } from '../../lib/apostilleChain';
 import ApostilleTabs from './ApostilleTabs';
 
 // 「アポスティーユ」（公証）の画面（サービス → アポスティーユ）: 作成 / 監査 / 履歴 / エクスプローラー。
@@ -8,8 +10,9 @@ import ApostilleTabs from './ApostilleTabs';
 export default function ApostillePage() {
   const { t } = useTranslation();
   const noKey = useNoKey();
+  const chain = useAppStore((st) => st.chain);
   return (
-    <DesktopPage title={t('apostille.title')}>
+    <DesktopPage title={t('apostille.title')} about={t('apostille.create_intro', { chain: apostilleDriver(chain).name })}>
       <ApostilleTabs canCreate={!noKey} />
     </DesktopPage>
   );

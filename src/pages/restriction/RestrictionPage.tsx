@@ -1,6 +1,7 @@
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Chip, CircularProgress, Divider, IconButton, MenuItem, Tab, Tabs, Tooltip, Typography } from '@mui/material';
+import HintIcon from '../../components/HintIcon';
 import TextField from '../../components/TextField';
 import OptionSelect, { OptionItem } from '../../components/OptionSelect';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -546,9 +547,12 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
   return (
     <Box sx={{ minHeight: embedded ? undefined : '100vh', display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
-        <Typography sx={{ fontSize: 'x-large', fontWeight: 'bold', mb: 1 }}>{t('restriction.title')}</Typography>
-        <Alert severity="info" sx={{ mb: 2 }}>{t('restriction.intro')}</Alert>
-        {watchOnly && <Alert severity="info" sx={{ mb: 2 }}>{t('restriction.watch_only')}</Alert>}
+        {/* 説明は青いタイルをやめ、タイトルの右の「!」にカーソルを当てると出す */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+          <Typography sx={{ fontSize: 'x-large', fontWeight: 'bold' }}>{t('restriction.title')}</Typography>
+          <HintIcon text={t('restriction.intro')} />
+        </Box>
+        {watchOnly && <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>{t('restriction.watch_only')}</Typography>}
         {cosignAccounts.length > 0 && (
           <TextField
             select
@@ -566,7 +570,7 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
             ))}
           </TextField>
         )}
-        {isMulti && !watchOnly && <Alert severity="info" sx={{ mb: 2 }}>{t('restriction.multisig_note')}</Alert>}
+        {isMulti && !watchOnly && <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>{t('restriction.multisig_note')}</Typography>}
         {isMulti && multiKeyMissing && <Alert severity="warning" sx={{ mb: 2 }}>{t('multisig.err_no_public_key')}</Alert>}
         {address !== '' && (
           <Typography variant="body2" sx={{ mb: 2, wordBreak: 'break-all', fontFamily: 'monospace' }}>{address}</Typography>
@@ -581,6 +585,9 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
           {RESTRICTION_KINDS.map((k) => <Tab key={k} value={k} label={t(`restriction.kind_${k}`)} />)}
         </Tabs>
 
+        {/* 広い画面では2列：左に（方向と）現在の設定、右に変更の入力。狭い画面は1列 */}
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 4, alignItems: 'start' }}>
+        <Box sx={{ minWidth: 0 }}>
         {kind === 'address' && (
           <>
             <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('restriction.direction_label')}</Typography>
@@ -631,6 +638,8 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
           )}
         </Box>
 
+        </Box>
+        <Box sx={{ minWidth: 0 }}>
         {/* ---- change it ---- */}
         {!watchOnly && lists !== 'loading' && lists !== 'failed' && (
           <>
@@ -774,6 +783,8 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
             )}
           </>
         )}
+        </Box>
+        </Box>
       </Box>
 
     </Box>

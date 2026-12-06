@@ -3,7 +3,6 @@ import { useCosignAccounts } from '../../hooks/useCosignAccounts';
 import CosignAccountPicker from '../../components/CosignAccountPicker';
 import { prettyAddress } from '../../lib/symbol/crypto';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
 import { Alert, Box, Button, CircularProgress, IconButton, MenuItem, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import OptionSelect, { OptionItem } from '../../components/OptionSelect';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -37,9 +36,10 @@ import { formatAtomic } from '../../lib/symbol/amount';
 import { hasBlocking, planAccountChecks, planNodeChecks } from '../../lib/symbol/harvestEligibility';
 import { CURRENCY_DIVISIBILITY, CURRENCY_SYMBOL } from '../../lib/symbol/constants';
 import { useAppStore } from '../../store/appStore';
-import { Field, FormRow, SectionCard, ValueBox } from '../multisig/parts';
+import { Field, FlatSectionsContext, FormRow, SectionCard, ValueBox } from '../multisig/parts';
 import EligibilityList from './EligibilityList';
 import HarvestBlocksPanel from './HarvestBlocksPanel';
+import { StatGrid, StatTile } from './StatTile';
 import KeyLinkPanel from './KeyLinkPanel';
 import ResendDelegationPanel from './ResendDelegationPanel';
 import type { ResendRequest } from './ResendDelegationPanel';
@@ -48,7 +48,7 @@ import type { VotingChangeRequest } from './VotingKeyPanel';
 
 type Action = 'start' | 'stop' | 'keys' | 'voting' | 'resend' | 'reveal';
 type NodeMode = 'list' | 'url' | 'manual';
-type MainTab = 'delegated' | 'keylink' | 'stats';
+type MainTab = 'delegated' | 'multisig' | 'keylink' | 'stats';
 
 // Maps the node's transaction-status codes (and local failures) to a message key + detail.
 function classifyError(error: unknown): { kind: string; detail: string } {
@@ -490,16 +490,6 @@ export default function HarvestSettings() {
   const stateColor = status === null ? 'text.disabled' : status.linked ? 'success.main' : status.partial ? 'warning.main' : 'error.main';
   const stateText = status === null ? '' : status.linked ? t('harvest.status_on') : status.partial ? t('harvest.status_partial') : t('harvest.status_off');
 
-  const stat = (title: string, content: ReactNode) => (
-    <Box sx={{ flex: 1, minWidth: 0 }}>
-      <Typography sx={{ fontSize: '1.05rem', mb: 1 }}>{title}</Typography>
-      <Box sx={{ minHeight: 48, display: 'flex', alignItems: 'center' }}>{content}</Box>
-    </Box>
-  );
-  const bigNumber = (text: string) => (
-    <Typography sx={{ fontSize: { xs: '1.6rem', md: '2.2rem' }, lineHeight: 1.1, color: 'primary.main', wordBreak: 'break-all' }}>{text}</Typography>
-  );
-
   const detailRows = status === null ? [] : [
     { label: t('harvest.balance'), value: xym(status.xymBalance) },
     { label: t('harvest.min_balance'), value: xym(status.minBalance) },
@@ -507,19 +497,30 @@ export default function HarvestSettings() {
     ...(status.remotePublicKey ? [{ label: t('harvest.linked_remote'), value: shortKey(status.remotePublicKey) }] : []),
   ];
 
-  // 送信者: 自分のアカウントのほか、連署しているマルチシグアカウントがあれば、ここで選ぶ。
+  // 「委任ハーベストの設定」は自分のアカウント、「マルチシグアカウントの委任ハーベスト設定」は連署しているマルチシグアカウントの設定。
+  // どちらのタブを開くかで、対象のアカウントが決まる（キーリンク／状態のタブは、いま選んでいるアカウントのまま）。
+  const onTab = (v: MainTab) => {
+    if (v === 'delegated' && accounts.accountAddr !== '') {
+      accounts.setAccountAddr('');
+      setStatus(null);
+    } else if (v === 'multisig' && accounts.accountAddr === '' && accounts.signers.length > 0) {
+      accounts.setAccountAddr(accounts.signers[0].address);
+      setStatus(null);
+    }
+    setTab(v);
+  };
+
+  // 送信者: 「委任ハーベストの設定」では自分のアカウント。「マルチシグアカウントの委任ハーベスト設定」では、連署しているマルチシグアカウントから選ぶ。
   const senderRow = (
     <FormRow label={t('harvest.sender_label')} labelWidth={200}>
-      {accounts.signers.length > 0 || accounts.accountAddr !== '' ? (
+      {tab === 'multisig' && accounts.signers.length > 0 ? (
         <Field
           select
           ariaLabel={t('harvest.sender_label')}
-          // 初期値は「このウォレット」（自分のアドレス）。枠の中にはアドレスだけを出す（一覧の中では、どのアカウントか分かる説明を付ける）。
-          value={accounts.accountAddr || accounts.ownAddress}
-          onChange={(e) => { accounts.setAccountAddr(e.target.value === accounts.ownAddress ? '' : e.target.value); setStatus(null); }}
+          value={accounts.accountAddr}
+          onChange={(e) => { accounts.setAccountAddr(e.target.value); setStatus(null); }}
           renderValue={(v) => prettyAddress(v)}
         >
-          <MenuItem value={accounts.ownAddress}>{t('cosign_account.self', { address: accounts.ownAddress ? prettyAddress(accounts.ownAddress) : '' })}</MenuItem>
           {accounts.signers.map((x) => <MenuItem key={x.address} value={x.address}>{t('cosign_account.multisig', { address: prettyAddress(x.address) })}</MenuItem>)}
         </Field>
       ) : (
@@ -533,14 +534,64 @@ export default function HarvestSettings() {
 
   const mainCard = status !== null && (
     <SectionCard sx={{ px: { xs: 2, md: 3 }, pt: 0 }}>
-      <Tabs value={tab} onChange={(_, v: MainTab) => setTab(v)} variant="scrollable" scrollButtons="auto" sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
-        <Tab value="delegated" label={t('harvest.tab_delegated')} />
-        <Tab value="keylink" label={t('harvest.tab_keylink')} />
-        <Tab value="stats" label={t('harvest.tab_stats')} />
-      </Tabs>
+      {/* タブの右に「ハーベスト状況」と「XYM残高」を出す（狭い画面では、タブの下に回り込む）。 */}
+      <Box sx={{ display: 'flex', flexWrap: { xs: 'wrap', md: 'nowrap' }, alignItems: 'center', justifyContent: 'space-between', columnGap: 3, borderBottom: 1, borderColor: 'divider', mb: 2 }}>
+        <Tabs value={tab} onChange={(_, v: MainTab) => onTab(v)} variant="scrollable" scrollButtons="auto" sx={{ minWidth: 0, flex: '1 1 auto', maxWidth: '100%' }}>
+          <Tab value="delegated" label={t('harvest.tab_delegated')} />
+          <Tab value="multisig" label={t('harvest.tab_multisig')} />
+          <Tab value="keylink" label={t('harvest.tab_keylink')} />
+          <Tab value="stats" label={t('harvest.tab_stats')} />
+        </Tabs>
+        <Box sx={{ display: 'flex', alignItems: 'center', columnGap: { xs: 3, md: 4 }, py: 0.5, flexShrink: 0 }}>
+          <Box>
+            <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', lineHeight: 1.4 }}>{t('harvest.status_title')}</Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              <Tooltip title={t('harvest.retry')}>
+                <span>
+                  <IconButton color="primary" size="small" onClick={load} disabled={loading} aria-label={t('harvest.retry')}><RefreshIcon fontSize="small" /></IconButton>
+                </span>
+              </Tooltip>
+              <Box component="span" sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: stateColor, flexShrink: 0 }} />
+              <Typography sx={{ color: 'primary.main' }}>{stateText}</Typography>
+            </Box>
+          </Box>
+          <Box sx={{ textAlign: 'right' }}>
+            <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', lineHeight: 1.4 }}>{t('harvest.balance')}</Typography>
+            <Typography sx={{ color: 'primary.main', fontSize: '1.25rem', lineHeight: 1.3, fontVariantNumeric: 'tabular-nums', wordBreak: 'break-all' }}>{formatAtomic(status.xymBalance, CURRENCY_DIVISIBILITY)}</Typography>
+          </Box>
+        </Box>
+      </Box>
 
       {tab === 'stats' ? (
-        <HarvestBlocksPanel status={status} address={address} publicKey={publicKey} />
+        <HarvestBlocksPanel
+          status={status}
+          address={address}
+          publicKey={publicKey}
+          statusTiles={(
+            <StatGrid>
+              <Box sx={{ gridColumn: '1 / -1' }}>
+                <StatTile label={t('harvest.account')}><Box component="span" sx={{ fontFamily: 'monospace', wordBreak: 'break-all', fontSize: '0.95rem' }}>{address}</Box></StatTile>
+              </Box>
+              <StatTile label={t('harvest.balance')}>{xym(status.xymBalance)}</StatTile>
+              <StatTile label={t('harvest.min_balance')}>{xym(status.minBalance)}</StatTile>
+              <StatTile label={t('harvest.max_balance')}>{xym(status.maxBalance)}</StatTile>
+              <StatTile label={t('harvest.status_title')}>{stateText}</StatTile>
+              <StatTile label={t('harvest.voting_title')}>{status.votingKeys.length === 0 ? t('harvest.keys_not_linked') : status.votingKeys.length}</StatTile>
+              {([
+                [t('harvest.linked_remote'), status.remotePublicKey],
+                [t('harvest.keys_kind_vrf'), status.vrfPublicKey],
+                [t('harvest.linked_node'), status.nodePublicKey],
+              ] as const).map(([label, key]) => (
+                <Box key={label} sx={{ gridColumn: '1 / -1' }}>
+                  <StatTile label={label}><Box component="span" sx={{ fontFamily: key ? 'monospace' : undefined, wordBreak: 'break-all', fontSize: '0.95rem' }}>{key ?? t('harvest.keys_not_linked')}</Box></StatTile>
+                </Box>
+              ))}
+            </StatGrid>
+          )}
+          footerExtra={<Button href={explorerAccountUrl(address)} target="_blank" rel="noopener">{t('harvest.view_account')}</Button>}
+        />
+      ) : tab === 'multisig' && accounts.signers.length === 0 ? (
+        <Alert severity="warning">{t('multisig.no_account')}</Alert>
       ) : tab === 'keylink' ? (
         <KeyLinkPanel status={panelStatus ?? status} ownPublicKey={publicKey} busy={working || cannotSendAlone} hasStored={hasStoredKeys} extraFeeBytes={extraFeeBytes} onRequest={askKeys} onVotingRequest={askVoting} onReveal={askReveal} />
       ) : (
@@ -578,8 +629,9 @@ export default function HarvestSettings() {
               </Box>
             )}
           </Box>
-          {/* 入力フォームは左の列に置く。 */}
+          {/* 入力フォームは左の列に置く。項目名は左ではなく入力欄の上に置く（左に置くと、半分の幅の列では入力欄が狭くなりすぎるため）。 */}
           <Box sx={{ gridArea: 'form', minWidth: 0, width: '100%', maxWidth: 640 }}>
+          <FlatSectionsContext.Provider value>
             {senderRow}
           <FormRow label={t('harvest.node_label')} labelWidth={200}>
             <OptionSelect
@@ -660,6 +712,7 @@ export default function HarvestSettings() {
               {working ? t('harvest.starting') : t('harvest.start_button')}
             </Button>
           </Box>
+          </FlatSectionsContext.Provider>
           </Box>
         </Box>
       ) : (
@@ -717,23 +770,6 @@ export default function HarvestSettings() {
         ) : (
           <Box>
             <Box sx={{ minWidth: 0 }}>
-              {/* 状況 */}
-              <SectionCard>
-                <Box sx={{ display: 'flex', gap: 2 }}>
-                  {stat(t('harvest.status_title'), (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Tooltip title={t('harvest.retry')}>
-                        <span>
-                          <IconButton color="primary" size="small" onClick={load} disabled={loading} aria-label={t('harvest.retry')}><RefreshIcon /></IconButton>
-                        </span>
-                      </Tooltip>
-                      <Box component="span" sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: stateColor, flexShrink: 0 }} />
-                      <Typography sx={{ color: 'primary.main' }}>{stateText}</Typography>
-                    </Box>
-                  ))}
-                  {stat(t('harvest.balance'), bigNumber(formatAtomic(status.xymBalance, CURRENCY_DIVISIBILITY)))}
-                </Box>
-              </SectionCard>
               {mainCard}
             </Box>
           </Box>

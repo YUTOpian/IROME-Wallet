@@ -12,7 +12,7 @@ import { HARVEST_LINK_KINDS, currentKey, isPublicKeyHex, planKeyChange } from '.
 import type { KeyAction, KeyChangePlan } from '../../lib/symbol/harvestKeys';
 import type { HarvestLink, HarvestLinkKind } from '../../lib/symbol/tx';
 import { cardRadius } from '../../theme/cardRadius';
-import { Field, FormRow, ValueBox } from '../multisig/parts';
+import { Field, FlatSectionsContext, FormRow, ValueBox } from '../multisig/parts';
 import VotingKeyPanel from './VotingKeyPanel';
 import type { VotingChangeRequest } from './VotingKeyPanel';
 
@@ -81,8 +81,8 @@ export default function KeyLinkPanel({ status, ownPublicKey, busy, hasStored, ex
   return (
     <Box>
       <Alert severity="info" sx={{ mb: 2 }}>{t('harvest.keys_intro')}</Alert>
-      {/* リモート／VRF／ノードの3つは、広い画面では横に並べる（狭い画面では縦に積む）。各枠の中は、見出しの下に値・入力欄を重ねる。 */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 2, mb: 3 }}>
+      {/* リモート／VRF／ノードの3つは、広い画面では2列に並べる（リモート・VRFが1行目、ノードと手数料が2行目。狭い画面では縦に積む）。各枠の中は、見出しの下に値・入力欄を重ねる。 */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, gap: 2, mb: 3 }}>
         {HARVEST_LINK_KINDS.map((kind) => {
           const current = currentKey(status, kind);
           const input = inputs[kind];
@@ -125,7 +125,7 @@ export default function KeyLinkPanel({ status, ownPublicKey, busy, hasStored, ex
                   htmlInput={{ autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }}
                 />
               </Box>
-              {/* 3枠でボタンの高さが揃うよう、ボタンは枠の下端に寄せる。 */}
+              {/* 同じ行の枠でボタンの高さが揃うよう、ボタンは枠の下端に寄せる。 */}
               <Box sx={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 1, mt: 'auto' }}>
                 {current && (
                   <Button
@@ -149,32 +149,35 @@ export default function KeyLinkPanel({ status, ownPublicKey, busy, hasStored, ex
             </Box>
           );
         })}
-      </Box>
-      <Box sx={{ maxWidth: 640 }}>
-      <FormRow label={t('harvest.keys_fee')} top>
-        <Box>
-          <Select
-            fullWidth
-            value={feeSpeed}
-            onChange={(e) => setFeeSpeed(e.target.value as FeeSpeed)}
-            inputProps={{ 'aria-label': t('harvest.keys_fee') }}
-            sx={{ '& .MuiSelect-select': { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.25 } }}
-          >
-            {FEE_SPEEDS.map((speed) => (
-              <MenuItem key={speed} value={speed} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.25 }}>
-                <span>{t(`send.fee_speed_${speed}`)}</span>
-                <Typography component="span" sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>
-                  {allFees === null ? t('harvest.cost_loading') : `${xym(allFees[speed].one)}`}
+        {/* 手数料は、ノードの枠の右（2行目の右）に置く。項目名は枠の中で入力欄の上に出す。 */}
+        <Box sx={{ minWidth: 0, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 2, py: 1.5, alignSelf: 'start' }}>
+          <FlatSectionsContext.Provider value>
+            <FormRow label={t('harvest.keys_fee')} top>
+              <Box>
+                <Select
+                  fullWidth
+                  value={feeSpeed}
+                  onChange={(e) => setFeeSpeed(e.target.value as FeeSpeed)}
+                  inputProps={{ 'aria-label': t('harvest.keys_fee') }}
+                  sx={{ '& .MuiSelect-select': { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.25 } }}
+                >
+                  {FEE_SPEEDS.map((speed) => (
+                    <MenuItem key={speed} value={speed} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.25 }}>
+                      <span>{t(`send.fee_speed_${speed}`)}</span>
+                      <Typography component="span" sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>
+                        {allFees === null ? t('harvest.cost_loading') : `${xym(allFees[speed].one)}`}
+                      </Typography>
+                    </MenuItem>
+                  ))}
+                </Select>
+                <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 0.75 }}>
+                  {fees === null ? t('harvest.cost_loading') : `${t('harvest.keys_fee_replace')}: ${xym(fees.two)}`}
                 </Typography>
-              </MenuItem>
-            ))}
-          </Select>
-          <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 0.75 }}>
-            {fees === null ? t('harvest.cost_loading') : `${t('harvest.keys_fee_replace')}: ${xym(fees.two)}`}
-          </Typography>
-          {isBelowAverageFee(feeSpeed) && <Alert severity="warning" sx={{ mt: 1 }}>{t('harvest.keys_fee_slow_warning')}</Alert>}
+                {isBelowAverageFee(feeSpeed) && <Alert severity="warning" sx={{ mt: 1 }}>{t('harvest.keys_fee_slow_warning')}</Alert>}
+              </Box>
+            </FormRow>
+          </FlatSectionsContext.Provider>
         </Box>
-      </FormRow>
       </Box>
       <Alert severity="warning" sx={{ mt: 2 }}>{t('harvest.keys_private_note')}</Alert>
       <Divider sx={{ my: 3 }} />

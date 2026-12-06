@@ -677,8 +677,8 @@ export function createIromeTheme(requestedMode: ThemeMode, chain: DesignKey = 's
         },
       },
       MuiTabs: { styleOverrides: { indicator: { height: 3, borderRadius: 3, background: gradient } } },
-      // タブは、白いカードの外でIROME模様の上に置かれることがある。選ばれていないタブの文字は、明るいテーマでは濃い黒にして、模様と重なっても読めるようにする。
-      MuiTab: { styleOverrides: { root: dark ? {} : { '&:not(.Mui-selected)': { color: '#111', opacity: 1 } } } },
+      // タブの文字は常に太字。選ばれていないタブは灰色（マイアカウント／マイ連絡先の切り替えと同じ text.disabled）にして、選択中のタブと見分ける。
+      MuiTab: { styleOverrides: { root: ({ theme }) => ({ fontWeight: 700, '&:not(.Mui-selected)': { color: theme.palette.text.disabled, opacity: 1 } }) } },
       MuiLinearProgress: { styleOverrides: { bar: { background: gradient } } },
       MuiChip: { styleOverrides: { root: { borderRadius: buttonRadius } } },
       MuiCheckbox: { defaultProps: { color: 'primary' } },

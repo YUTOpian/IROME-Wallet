@@ -374,7 +374,6 @@ function MosaicCreate({ embedded = false, onShowList, onSent }: MosaicCreateProp
     <Box sx={rootSx}>
       {!embedded && <BackButton onBack={onBack} back="/mosaic" />}
       <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
-        <Alert severity="info" sx={{ mb: 2 }}>{t('mosaic.caution_immutable')}</Alert>
         <CosignAccountPicker accounts={accounts} lockText={aggQuote ? xym(aggQuote.lockAmount) : null} />
 
         {/* 広い画面では(タブの中に埋め込んだときも) 2 列: 左に「数量・設定・有効期限」、右に「メタデータ・手数料・確認へ進む」。狭い画面では 1 列のまま。 */}
@@ -461,7 +460,8 @@ function MosaicCreate({ embedded = false, onShowList, onSent }: MosaicCreateProp
           <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 1 }}>{t('mosaic.cost_hint')}</Typography>
           {balanceShort && <Alert severity="warning" sx={{ mt: 1.5 }}>{t('mosaic.xym_short_warning')}</Alert>}
         </Box>
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', columnGap: 2, rowGap: 1, mt: 2 }}>
+            <Typography variant="body2" sx={{ color: 'text.secondary', flex: '1 1 200px', minWidth: 0, textAlign: 'right' }}>{t('mosaic.caution_immutable')}</Typography>
             <Button variant="contained" color="primary" size="large" disabled={!canContinue} onClick={() => { setStep('confirm'); setShowCaution(true); }} sx={{ py: 1.5, minWidth: 220 }}>
               {t('mosaic.go_confirm')}
             </Button>
