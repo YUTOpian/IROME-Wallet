@@ -113,7 +113,6 @@ export function SocialDirectoryView({ onRegister, hideTitle = false }: { onRegis
           onChange={(e) => { setQuery(e.target.value); setShown(SHOW_STEP); }}
           placeholder={t('social.search')}
           fullWidth
-          size="small"
           slotProps={{
             input: { startAdornment: <SearchIcon fontSize="small" sx={{ mr: 1, color: 'text.secondary' }} />, sx: { borderRadius: 6 } },
             htmlInput: { 'aria-label': t('social.search'), autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false },

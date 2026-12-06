@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, Checkbox, FormControlLabel, InputAdornment, MenuItem, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, FormControlLabel, MenuItem, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { formatAtomic, parseDecimal } from '../../lib/symbol/amount';
+import type { FeeSpeed } from '../../lib/symbol/api';
 import { fetchBalances, fetchOwnedMosaics, fetchOwnedNamespaces, fetchRecipientInfo, fetchTransfersWith, resolveRecipientInput } from '../../lib/symbol/api';
 import type { MosaicBalance, OwnedMosaic, OwnedNamespace, RecipientInfo, RecipientResolution, SymbolTransfer } from '../../lib/symbol/api';
 import { WalletsHelper } from '../../lib/storage';
@@ -13,7 +14,7 @@ import {
   aggregateMosaicId, aggregateNamespaceId, namespaceFullName, validateItem,
 } from '../../lib/symbol/aggregate';
 import type { AggregateItem, AggregateItemKind, AggregateSigner } from '../../lib/symbol/aggregate';
-import { quoteRental, resolveSignerByKey } from '../../lib/symbol/aggregateApi';
+import { quoteAggregate, quoteRental, resolveSignerByKey } from '../../lib/symbol/aggregateApi';
 import {
   BLOCKS_PER_DAY, MAX_MESSAGE_BYTES, MAX_MOSAIC_DIVISIBILITY, MAX_MOSAIC_SUPPLY, MAX_NAMESPACE_DAYS, MAX_NAMESPACE_DEPTH,
   MAX_NAMESPACE_NAME_LENGTH, MIN_NAMESPACE_DAYS, MOSAIC_FLAG_SUPPLY_MUTABLE, MOSAIC_FLAG_TRANSFERABLE, isValidNamespaceName,
@@ -23,8 +24,11 @@ import { CURRENCY_DIVISIBILITY, CURRENCY_SYMBOL } from '../../lib/symbol/constan
 import { getNetworkConfig } from '../../lib/symbol/network';
 import { MOSAIC_FLAG_LABELS } from '../mosaic/mosaicFlags';
 import { Field, FormPair, FormRow } from '../multisig/parts';
+import HintIcon from '../../components/HintIcon';
+import { AMOUNT_BOX_HEIGHT, MosaicMenuItem, MosaicValue, UnitAdornment, amountBoxSx, amountInputStyle, amountSelectSx } from '../../components/mosaicBox';
 import { fieldRadius } from '../../theme/fieldRadius';
 import { newLocalId } from '../../lib/random';
+import { clampToBytes } from '../../lib/textBytes';
 
 const MAX_MOSAIC_DAYS = 3650;
 
@@ -36,6 +40,8 @@ export interface AggregateContext {
   ownedMosaics: OwnedMosaic[];
   ownedNamespaces: OwnedNamespace[];
   signers: AggregateSigner[]; // multisig accounts the wallet cosigns for (candidates for the sender of a transfer)
+  publicKey?: string; // the wallet's public key (the aggregate's size, hence its fee, is worked out with it)
+  feeSpeed?: FeeSpeed; // the fee level chosen on the page
 }
 
 interface Props {
@@ -68,6 +74,7 @@ interface MosaicOption { id: string; symbol: string; divisibility: number; balan
 export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Props) {
   const { t } = useTranslation();
   const networkByte = getNetworkConfig().networkByte;
+  const netCfgCurrencyId = () => getNetworkConfig().currencyMosaicId;
 
   // Mosaics created earlier in this draft (their ids are known already, so later items can use them).
   // (a mosaic issued for a multisig account belongs to that account, so its owner is the item's signer)
@@ -98,6 +105,10 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
   const [senderChoice, setSenderChoice] = useState('self');
   const [customKey, setCustomKey] = useState('');
   const [customSigner, setCustomSigner] = useState<AggregateSigner | null | 'loading'>(null);
+  // 「全額送る」: the amount follows the balance minus what the aggregate costs, and is worked out again when the fee level or the draft changes.
+  const [sendAll, setSendAll] = useState(false);
+  const [sendAllBusy, setSendAllBusy] = useState(false);
+  const [sendAllNote, setSendAllNote] = useState('');
   const [senderBalances, setSenderBalances] = useState<MosaicBalance[] | 'loading'>([]);
 
   // ---- recipient of a transfer ----
@@ -266,6 +277,53 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
   const selected = options.find((o) => o.id === assetId) ?? options[0];
   const selectedDiv = selected?.divisibility ?? 0;
 
+  // The full amount of the chosen mosaic: its balance, less what the items already in the draft send of it from the same
+  // sender. XYM sent by the wallet itself also leaves room for what the aggregate costs: its fee (with the hash lock's
+  // fee and deposit when it needs one) and the rental of mosaics / namespaces. null = cannot be worked out.
+  const canSendAll = kind === 'transfer' && selected?.balance !== undefined && selected.balance > 0n && !senderPending && senderBalances !== 'loading';
+  const computeAll = async (): Promise<bigint | null> => {
+    if (!selected || selected.balance === undefined) return null;
+    const spent = ctx.items.reduce((sum, i) => (i.kind === 'transfer' && i.mosaicId === selected.id && i.signer?.address === signer?.address ? sum + i.amount : sum), 0n);
+    let amount = selected.balance - spent;
+    if (selected.id === netCfgCurrencyId() && !signer) {
+      if (!ctx.publicKey) return null;
+      const probe: AggregateItem = { uid: 'probe', kind: 'transfer', signer: undefined, recipient: toAddress !== '' ? toAddress : ctx.address, mosaicId: selected.id, mosaicSymbol: selected.symbol, divisibility: selectedDiv, amount: amount > 0n ? amount : 1n, message };
+      const all = [...ctx.items, probe];
+      const q = await quoteAggregate(ctx.publicKey, ctx.address, all);
+      const speed = ctx.feeSpeed ?? 'standard';
+      // Items made for a multisig account are rented by that account, not by the wallet.
+      const own = all.filter((i) => i.signer === undefined);
+      const rental = own.length === all.length ? q.rental : await quoteRental(own);
+      if (rental === null) return null;
+      amount -= q.fees[speed].fee + q.lockFees[speed] + q.lockAmount + rental;
+    }
+    return amount;
+  };
+  const applyAll = async (isCancelled: () => boolean) => {
+    setSendAllBusy(true);
+    try {
+      const amount = await computeAll();
+      if (isCancelled()) return;
+      if (amount === null) { setSendAllNote(t('aggregate.send_all_failed')); return; }
+      if (amount <= 0n) { setAmountText(''); setSendAllNote(t('send.send_all_unavailable')); return; }
+      setSendAllNote('');
+      setAmountText(formatAtomic(amount, selectedDiv));
+    } catch (e) {
+      console.error('Failed to work out the full amount', e);
+      if (!isCancelled()) setSendAllNote(t('aggregate.send_all_failed'));
+    } finally {
+      if (!isCancelled()) setSendAllBusy(false);
+    }
+  };
+  const draftKey = ctx.items.map((i) => i.uid).join(',');
+  useEffect(() => {
+    if (!sendAll || kind !== 'transfer' || !selected) return undefined;
+    let cancelled = false;
+    const timer = setTimeout(() => { void applyAll(() => cancelled); }, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendAll, ctx.feeSpeed, draftKey, selected?.id, selected?.balance, message, toAddress, signer?.address]);
+
   // ---- namespace parents ----
   const parents = useMemo(() => {
     const owned = ownedNamespacesOfActor.filter((n) => n.depth < MAX_NAMESPACE_DEPTH && !n.expired).map((n) => ({ id: n.id, name: n.name }));
@@ -347,21 +405,28 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
   const showRental = kind === 'mosaic_definition' || kind === 'namespace';
   const rentalText = rental === 'none' ? '-' : rental === 'loading' ? t('aggregate.cost_loading') : rental === null ? t('aggregate.cost_unavailable') : `${formatAtomic(rental, CURRENCY_DIVISIBILITY)} ${CURRENCY_SYMBOL}`;
 
-  const assetMenu = options.map((o) => <MenuItem key={o.id} value={o.id}>{o.local ? `${o.id} ${t('aggregate.new_mosaic_tag')}` : o.symbol}</MenuItem>);
+  const assetSub = (o: (typeof options)[number]) => (o.balance !== undefined ? `${t('send.available_balance')}: ${fmt(o.balance, o.divisibility ?? 0)} ${o.symbol}` : undefined);
+  const assetName = (o: (typeof options)[number]) => (o.local ? `${o.id} ${t('aggregate.new_mosaic_tag')}` : o.symbol);
+  const assetMenu = options.map((o) => <MosaicMenuItem key={o.id} value={o.id} symbol={assetName(o)} sub={assetSub(o)} />);
+  const assetValue = (id: string) => { const o = options.find((x) => x.id === id); return o ? <MosaicValue symbol={assetName(o)} sub={assetSub(o)} /> : ''; };
   const address = { style: { fontFamily: 'monospace' }, autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false } as const;
   // An alias is typed in lower case, so the recipient field must not capitalise what is typed.
   const recipientField = { style: { fontFamily: 'monospace' }, autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } as const;
 
   return (
     <Box>
-      <Typography sx={{ fontWeight: 'bold', fontSize: '1.15rem', color: 'primary.main', mt: 1, mb: 2 }}>
-        {t('aggregate.form_heading', { name: t(`aggregate.tab_${kind}`), n: index })}
-      </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 1, mb: 2 }}>
+        <Typography sx={{ fontWeight: 'bold', fontSize: '1.15rem', color: 'primary.main' }}>
+          {t('aggregate.form_heading', { name: t(`aggregate.tab_${kind}`), n: index })}
+        </Typography>
+        {kind === 'mosaic_definition' && <HintIcon text={t('aggregate.mosaic_hint')} />}
+        {kind === 'mosaic_supply' && <HintIcon text={`${t('mosaic.supply_intro')} ${t('mosaic.supply_rule_hint')}`} />}
+      </Box>
 
       {kind === 'transfer' && (
         <>
-          <FormRow label={t('aggregate.sender')} hint={senderChoice === 'self' ? undefined : t('aggregate.sender_cosign_hint')}>
-            <Field select ariaLabel={t('aggregate.sender')} value={senderChoice} onChange={(e) => { setSenderChoice(e.target.value); setAssetId(''); setAmountText(''); }}>
+          <FormRow labelWidth={156} label={t('aggregate.sender')} hint={senderChoice === 'self' ? undefined : t('aggregate.sender_cosign_hint')}>
+            <Field select ariaLabel={t('aggregate.sender')} value={senderChoice} onChange={(e) => { setSenderChoice(e.target.value); setAssetId(''); setAmountText(''); setSendAll(false); setSendAllNote(''); }}>
               <MenuItem value="self">{t('aggregate.sender_self')}</MenuItem>
               {ctx.signers.map((x) => (
                 <MenuItem key={x.address} value={x.address} sx={{ fontFamily: 'monospace', wordBreak: 'break-all', whiteSpace: 'normal' }}>
@@ -372,14 +437,14 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
             </Field>
           </FormRow>
           {senderChoice === 'custom' && (
-            <FormRow label={t('aggregate.sender_public_key')}>
+            <FormRow labelWidth={156} label={t('aggregate.sender_public_key')}>
               <Field ariaLabel={t('aggregate.sender_public_key')} value={customKey} onChange={(e) => setCustomKey(e.target.value.trim())}
                 error={customKey !== '' && customSigner === null}
                 helperText={customSigner === 'loading' ? t('aggregate.cost_loading') : customSigner ? customSigner.address : t('aggregate.sender_public_key_hint')}
                 htmlInput={address} />
             </FormRow>
           )}
-          <FormRow label={t('common.destination')}>
+          <FormRow labelWidth={156} label={t('common.destination')}>
             <Field ariaLabel={t('common.destination')} placeholder={t('aggregate.recipient_placeholder')} value={recipient} onChange={(e) => setRecipient(e.target.value)}
               error={recipientError !== ''}
               helperText={recipientError !== '' ? recipientError : recipientNote !== '' ? recipientNote : t('send.input_address_hint')}
@@ -389,12 +454,12 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
           {noTarget ? <Alert severity="info" sx={{ my: 1 }}>{t('aggregate.no_asset')}</Alert> : (
             <>
               {/* the mosaic on the left, its amount on the right (the mosaic's symbol at the end of the field, the balance under it) */}
-              <FormPair
+              <FormPair labelWidth={156}
                 left={{
                   label: t('aggregate.asset'),
                   children: (
-                    <Field select ariaLabel={t('aggregate.asset')} value={selected?.id ?? ''} onChange={(e) => { setAssetId(e.target.value); setAmountText(''); }}
-                      helperText={selected?.local ? t('aggregate.new_mosaic_hint') : undefined}>
+                    <Field select ariaLabel={t('aggregate.asset')} value={selected?.id ?? ''} onChange={(e) => { setAssetId(e.target.value); setAmountText(''); setSendAll(false); setSendAllNote(''); }}
+                      helperText={selected?.local ? t('aggregate.new_mosaic_hint') : undefined} sx={amountBoxSx} renderValue={assetValue}>
                       {assetMenu}
                     </Field>
                   ),
@@ -402,17 +467,23 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
                 right={{
                   label: t('aggregate.amount_label'),
                   children: (
-                    <Field ariaLabel={t('common.amount')} placeholder="0" value={amountText} onChange={(e) => setAmountText(sanitizeAmount(e.target.value, selectedDiv))}
-                      helperText={selected?.balance !== undefined ? t('aggregate.balance', { balance: fmt(selected.balance, selectedDiv) }) : undefined}
-                      endAdornment={selected ? <InputAdornment position="end">{selected.symbol}</InputAdornment> : undefined}
-                      htmlInput={{ inputMode: 'decimal' }} />
+                    <>
+                    <Field ariaLabel={t('common.amount')} placeholder={t('send.amount_placeholder')} value={amountText} onChange={(e) => { setSendAll(false); setSendAllNote(''); setAmountText(sanitizeAmount(e.target.value, selectedDiv)); }}
+                      sx={amountBoxSx}
+                      endAdornment={selected ? <UnitAdornment symbol={selected.symbol} /> : undefined}
+                      htmlInput={{ inputMode: 'decimal', style: amountInputStyle }} />
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                      {sendAllNote !== '' && <Typography sx={{ color: 'warning.main', fontSize: 12, flexGrow: 1 }}>{sendAllNote}</Typography>}
+                      <Button size="small" disabled={!canSendAll || sendAllBusy} onClick={() => { setSendAllNote(''); setSendAll(true); }}>{t('send.send_all')}</Button>
+                    </Box>
+                  </>
                   ),
                 }}
               />
             </>
           )}
-          <FormRow label={t('send.message_optional')}>
-            <Field ariaLabel={t('send.message_optional')} placeholder={t('aggregate.message_placeholder')} value={message} onChange={(e) => setMessage(e.target.value)} multiline minRows={3}
+          <FormRow labelWidth={156} label={t('send.message_optional')}>
+            <Field ariaLabel={t('send.message_optional')} placeholder={t('aggregate.message_placeholder')} value={message} onChange={(e) => setMessage(clampToBytes(e.target.value, MAX_MESSAGE_BYTES))} multiline minRows={3}
               error={messageByteLength(message) > MAX_MESSAGE_BYTES}
               helperText={message === '' ? undefined : `${messageByteLength(message)} / ${MAX_MESSAGE_BYTES} bytes`} />
           </FormRow>
@@ -421,7 +492,7 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
 
       {/* 実行するアカウント: the wallet itself, or a multisig account it cosigns for (the item is then signed by that account inside this aggregate) */}
       {(kind === 'mosaic_definition' || kind === 'mosaic_supply' || kind === 'namespace') && ctx.signers.length > 0 && (
-        <FormRow label={t('cosign_account.label')} hint={signer && !signer.selfSufficient ? t('aggregate.sender_cosign_hint') : undefined}>
+        <FormRow labelWidth={156} label={t('cosign_account.label')} hint={signer && !signer.selfSufficient ? t('aggregate.sender_cosign_hint') : undefined}>
           <Field select ariaLabel={t('cosign_account.label')} value={senderChoice} onChange={(e) => { setSenderChoice(e.target.value); setAssetId(''); setAmountText(''); setParentId(''); }}>
             <MenuItem value="self">{t('cosign_account.self', { address: prettyAddress(ctx.address) })}</MenuItem>
             {ctx.signers.map((x) => (
@@ -435,33 +506,32 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
 
       {kind === 'mosaic_definition' && (
         <>
-          <Alert severity="info" sx={{ mb: 1 }}>{t('aggregate.mosaic_hint')}</Alert>
           {/* initial supply (optional) on the left, the divisibility it is counted in on the right */}
-          <FormPair
+          <FormPair labelWidth={156}
             left={{
               label: t('aggregate.initial_supply_optional'),
               hint: t('aggregate.initial_supply_hint'),
-              children: <Field ariaLabel={t('aggregate.initial_supply_optional')} value={initialSupply} onChange={(e) => setInitialSupply(sanitizeAmount(e.target.value, divisibility))} htmlInput={{ inputMode: 'decimal' }} />,
+              children: <Field ariaLabel={t('aggregate.initial_supply_optional')} value={initialSupply} onChange={(e) => setInitialSupply(sanitizeAmount(e.target.value, divisibility))} sx={amountBoxSx} htmlInput={{ inputMode: 'decimal', style: amountInputStyle }} />,
             }}
             right={{
               label: t('mosaic.divisibility_label'),
               hint: t('mosaic.divisibility_hint'),
               children: (
-                <Field select ariaLabel={t('mosaic.divisibility_label')} value={divisibility} onChange={(e) => setDivisibility(Number(e.target.value))}>
+                <Field select ariaLabel={t('mosaic.divisibility_label')} value={divisibility} onChange={(e) => setDivisibility(Number(e.target.value))} sx={amountSelectSx}>
                   {Array.from({ length: MAX_MOSAIC_DIVISIBILITY + 1 }, (_, d) => <MenuItem key={d} value={d}>{d}</MenuItem>)}
                 </Field>
               ),
             }}
           />
           {/* the validity in days on the left (with the unlimited switch and the flags under it), the same period in blocks on the right */}
-          <FormPair
+          <FormPair labelWidth={156}
             left={{
               label: t('mosaic.duration_label'),
               hint: unlimited ? undefined : t('mosaic.days_hint'),
               children: (
                 <>
                   <Field ariaLabel={t('mosaic.days_label')} value={unlimited ? '' : daysText} placeholder={unlimited ? t('mosaic.duration_unlimited') : t('mosaic.days_label')}
-                    onChange={(e) => setDaysText(e.target.value.replace(/[^0-9]/g, ''))} htmlInput={{ inputMode: 'numeric', disabled: unlimited }} />
+                    onChange={(e) => setDaysText(e.target.value.replace(/[^0-9]/g, ''))} sx={amountBoxSx} htmlInput={{ inputMode: 'numeric', disabled: unlimited, style: amountInputStyle }} />
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2, mt: 0.5 }}>
                     <FormControlLabel label={t('mosaic.unlimited_label')} control={<Checkbox size="small" checked={unlimited} onChange={(e) => setUnlimited(e.target.checked)} />} />
                     {MOSAIC_FLAG_LABELS.map((f) => (
@@ -475,7 +545,7 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
             right={{
               label: t('mosaic.blocks_label'),
               children: (
-                <Box sx={{ bgcolor: 'action.hover', borderRadius: fieldRadius, px: 1.5, minHeight: 40, display: 'flex', alignItems: 'center', color: !unlimited && /^\d+$/.test(daysText) ? 'text.primary' : 'text.secondary' }}>
+                <Box sx={{ bgcolor: (th) => th.irome.field.bg, borderRadius: fieldRadius, px: 1.75, height: AMOUNT_BOX_HEIGHT, boxSizing: 'border-box', fontSize: amountInputStyle.fontSize, display: 'flex', alignItems: 'center', color: !unlimited && /^\d+$/.test(daysText) ? 'text.primary' : 'text.secondary' }}>
                   {!unlimited && /^\d+$/.test(daysText) ? t('mosaic.blocks_value', { blocks: (Number(daysText) * BLOCKS_PER_DAY).toLocaleString() }) : '-'}
                 </Box>
               ),
@@ -487,11 +557,11 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
       {kind === 'mosaic_supply' && (
         noTarget ? <Alert severity="info" sx={{ my: 1 }}>{t('aggregate.no_supply_target')}</Alert> : (
           <>
-            <FormRow label={t('aggregate.asset')}>
-              <Field select ariaLabel={t('aggregate.asset')} value={selected?.id ?? ''} onChange={(e) => { setAssetId(e.target.value); setAmountText(''); }}>{assetMenu}</Field>
+            <FormRow labelWidth={156} label={t('aggregate.asset')}>
+              <Field select ariaLabel={t('aggregate.asset')} value={selected?.id ?? ''} onChange={(e) => { setAssetId(e.target.value); setAmountText(''); }} sx={amountBoxSx} renderValue={assetValue}>{assetMenu}</Field>
             </FormRow>
             {/* the operation on the left, the amount to change by on the right */}
-            <FormPair
+            <FormPair labelWidth={156}
               left={{
                 label: t('aggregate.action'),
                 children: (
@@ -504,7 +574,7 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
               right={{
                 label: t('aggregate.delta'),
                 hint: t('aggregate.supply_hint'),
-                children: <Field ariaLabel={t('aggregate.delta')} value={amountText} onChange={(e) => setAmountText(sanitizeAmount(e.target.value, selectedDiv))} htmlInput={{ inputMode: 'decimal' }} />,
+                children: <Field ariaLabel={t('aggregate.delta')} placeholder={t('send.amount_placeholder')} value={amountText} onChange={(e) => setAmountText(sanitizeAmount(e.target.value, selectedDiv))} sx={amountBoxSx} endAdornment={selected ? <UnitAdornment symbol={selected.symbol} /> : undefined} htmlInput={{ inputMode: 'decimal', style: amountInputStyle }} />,
               }}
             />
           </>
@@ -513,7 +583,7 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
 
       {kind === 'namespace' && (
         <>
-          <FormRow label={t('namespace.type_label')}>
+          <FormRow labelWidth={156} label={t('namespace.type_label')}>
             <Field select ariaLabel={t('namespace.type_label')} value={nsType} onChange={(e) => setNsType(e.target.value as 'root' | 'child')}>
               <MenuItem value="root">{t('namespace.type_root')}</MenuItem>
               <MenuItem value="child">{t('namespace.type_child')}</MenuItem>
@@ -522,28 +592,28 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
           {nsType === 'child' && (parents.length === 0
             ? <Alert severity="info" sx={{ my: 1 }}>{t('namespace.no_parent')}</Alert>
             : (
-              <FormRow label={t('namespace.parent_label')}>
+              <FormRow labelWidth={156} label={t('namespace.parent_label')}>
                 <Field select ariaLabel={t('namespace.parent_label')} value={parent?.id ?? ''} onChange={(e) => setParentId(e.target.value)}>
                   {parents.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
                 </Field>
               </FormRow>
             ))}
-          <FormRow label={t('namespace.name_label')} hint={t('namespace.name_hint')}>
+          <FormRow labelWidth={156} label={t('namespace.name_label')} hint={t('namespace.name_hint')}>
             <Field ariaLabel={t('namespace.name_label')} placeholder={t('namespace.name_placeholder')} value={nsName} onChange={(e) => setNsName(e.target.value.toLowerCase())}
               error={nsName !== '' && !isValidNamespaceName(nsName)} htmlInput={{ maxLength: MAX_NAMESPACE_NAME_LENGTH, autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }} />
           </FormRow>
           {nsType === 'root' && (
             // the rental period in days on the left, the same period in blocks (worked out as it is typed) on the right
-            <FormPair
+            <FormPair labelWidth={156}
               left={{
                 label: t('namespace.days_label'),
                 hint: t('namespace.days_hint', { min: MIN_NAMESPACE_DAYS, max: MAX_NAMESPACE_DAYS }),
-                children: <Field ariaLabel={t('namespace.days_label')} value={nsDays} onChange={(e) => setNsDays(e.target.value.replace(/[^0-9]/g, ''))} htmlInput={{ inputMode: 'numeric' }} />,
+                children: <Field ariaLabel={t('namespace.days_label')} value={nsDays} onChange={(e) => setNsDays(e.target.value.replace(/[^0-9]/g, ''))} sx={amountBoxSx} htmlInput={{ inputMode: 'numeric', style: amountInputStyle }} />,
               }}
               right={{
                 label: t('namespace.blocks_label'),
                 children: (
-                  <Box sx={{ bgcolor: 'action.hover', borderRadius: fieldRadius, px: 1.5, minHeight: 40, display: 'flex', alignItems: 'center', color: /^\d+$/.test(nsDays) ? 'text.primary' : 'text.secondary' }}>
+                  <Box sx={{ bgcolor: (th) => th.irome.field.bg, borderRadius: fieldRadius, px: 1.75, height: AMOUNT_BOX_HEIGHT, boxSizing: 'border-box', fontSize: amountInputStyle.fontSize, display: 'flex', alignItems: 'center', color: /^\d+$/.test(nsDays) ? 'text.primary' : 'text.secondary' }}>
                     {/^\d+$/.test(nsDays) ? t('namespace.blocks_value', { blocks: (Number(nsDays) * BLOCKS_PER_DAY).toLocaleString() }) : '-'}
                   </Box>
                 ),
@@ -554,7 +624,7 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
       )}
 
       {showRental && (
-        <FormRow label={t('aggregate.est_rental')}>
+        <FormRow labelWidth={156} label={t('aggregate.est_rental')}>
           <Typography sx={{ color: rental === 'none' || rental === 'loading' ? 'text.secondary' : 'error.main' }}>{rentalText}</Typography>
         </FormRow>
       )}

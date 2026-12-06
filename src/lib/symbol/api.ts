@@ -13,7 +13,7 @@ import { isAllowedNodeUrl } from '../nodePolicy';
 import { getAutoSwitch, getCustomNode, getNetwork, getNetworkConfig, getSavedNodes, onNetworkSettingsChange } from './network';
 import { formatAtomic } from './amount';
 import { logDebug, logInfo, logWarn } from '../diagnostics';
-import { saveKnownMosaics } from '../mosaicCache';
+import { saveKnownBalances, saveKnownMosaics } from '../mosaicCache';
 import { isDeviceOffline, isIssuableSymbolTx, isNetworkFailure, issueSymbolTransactions } from '../offline/issue';
 import {
   MOSAIC_CREATION_SIZE, MOSAIC_SUPPLY_CHANGE_SIZE, encryptMessage, transferSizeForMessageField, harvestDelegationSize, harvestLinkSize, namespaceRegistrationEmbeddedSize, namespaceRegistrationSize,
@@ -474,6 +474,8 @@ export async function fetchBalances(address: string): Promise<MosaicBalance[]> {
   void saveKnownMosaics(getNetwork(), address, balances
     .filter((b) => b.id !== cfg.currencyMosaicId && b.amount > 0n && b.transferable && mosaicInfoCache[cacheKey(b.id)] !== undefined)
     .map((b) => ({ id: b.id, symbol: b.symbol, name: b.name, divisibility: b.divisibility })));
+  // And how much of each (the currency too), for 「全額送る」 there.
+  void saveKnownBalances(getNetwork(), address, Object.fromEntries(balances.map((b) => [b.id.toUpperCase(), b.amount])));
   return balances;
 }
 

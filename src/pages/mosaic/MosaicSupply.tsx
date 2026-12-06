@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, Divider, MenuItem, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, MenuItem, Typography } from '@mui/material';
 import TextField from '../../components/TextField';
 import OptionSelect, { OptionItem } from '../../components/OptionSelect';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -29,7 +29,9 @@ import type { SupplyAction } from '../../lib/symbol/tx';
 import { useAppStore } from '../../store/appStore';
 import { groupDigits } from './mosaicFlags';
 import { fieldBoxSx } from '../../components/fieldBox';
-import { cardRadius } from '../../theme/cardRadius';
+import ConfirmLayout from '../../components/ConfirmLayout';
+import type { ConfirmRow } from '../../components/ConfirmLayout';
+import { amountBoxSx, amountInputStyle } from '../../components/mosaicBox';
 
 // Keep only what a decimal amount can contain: digits and a single '.', limited to `decimals` places.
 function sanitizeAmount(raw: string, decimals: number): string {
@@ -196,47 +198,40 @@ function MosaicSupply({ initialMosaicId, embedded, onDone, onSent }: MosaicSuppl
 
   // ============================ confirm ============================
   if (step === 'confirm' && selected && delta !== null && after !== null) {
-    const confirmRows: { label: string; value: string; big?: boolean }[] = [
+    const confirmRows: ConfirmRow[] = [
       { label: t('mosaic.supply_pick'), value: `${selected.name ?? selected.id}${selected.name ? `\n${selected.id}` : ''}` },
       { label: t('send.network'), value: `Symbol ${netCfg.label}` },
       ...(signer ? [{ label: t('cosign_account.label'), value: signer.address }] : []),
       { label: t('mosaic.supply_action'), value: `${action === 'increase' ? t('mosaic.supply_increase') : t('mosaic.supply_decrease')}  ${action === 'increase' ? '+' : '−'}${fmt(delta)}`, big: true },
       { label: t('mosaic.supply_current'), value: fmt(selected.supply) },
       { label: t('mosaic.supply_after'), value: fmt(after), big: true },
-      { label: t('mosaic.tx_fee'), value: feeText },
+      { label: t('mosaic.tx_fee'), value: feeText, cost: true },
     ];
     return (
       <Box sx={rootSx}>
         <BackButton onBack={() => setStep('form')} back="/mosaic" />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <Box sx={{ bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 3, py: 1 }}>
-            {confirmRows.map((row, i) => (
-              <Box key={row.label}>
-                {i > 0 && <Divider />}
-                <Box sx={{ py: 2 }}>
-                  <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
-                  <Typography sx={{ fontSize: row.big ? '1.4rem' : '1rem', fontWeight: row.big ? 'bold' : 'normal', lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
-                    {row.value}
-                  </Typography>
-                </Box>
-              </Box>
-            ))}
-          </Box>
-          {after === 0n && <Alert severity="warning" sx={{ mt: 2 }}>{t('mosaic.supply_to_zero_warning')}</Alert>}
-          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2 }}>{t('mosaic.supply_caution')}</Typography>
-        </Box>
+        <ConfirmLayout
+          rows={confirmRows}
+          costTitle={t('common.fee')}
+          extra={(
+            <>
+              {after === 0n && <Alert severity="warning" sx={{ mt: 2 }}>{t('mosaic.supply_to_zero_warning')}</Alert>}
+                        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2 }}>{t('mosaic.supply_caution')}</Typography>
+            </>
+          )}
+          footer={(
+            <>
+              <Typography>{sending ? t('mosaic.supply_sending') : t('mosaic.supply_confirm_ready')}</Typography>
+              <Button
+                variant="contained" color="primary" size="large" fullWidth disabled={sending}
+                onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}
+              >
+                {t('mosaic.supply_confirm_password')}
+              </Button>
 
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{sending ? t('mosaic.supply_sending') : t('mosaic.supply_confirm_ready')}</Typography>
-            <Button
-              variant="contained" color="primary" size="large" fullWidth disabled={sending}
-              onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}
-            >
-              {t('mosaic.supply_confirm_password')}
-            </Button>
-          </Box>
-        </Box>
+            </>
+          )}
+        />
 
         <PasswordDialog open={showPasswordDialog} mode="check" popup onClose={() => setShowPasswordDialog(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
@@ -304,8 +299,8 @@ function MosaicSupply({ initialMosaicId, embedded, onDone, onSent }: MosaicSuppl
               helperText={problemText || undefined}
               disabled={blocked !== null}
               fullWidth
-              slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-              sx={{ mb: 2 }}
+              slotProps={{ htmlInput: { inputMode: 'decimal', style: amountInputStyle } }}
+              sx={{ mb: 2, ...amountBoxSx }}
             />
 
             {after !== null && (

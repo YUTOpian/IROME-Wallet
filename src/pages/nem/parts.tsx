@@ -47,10 +47,10 @@ export function ConfirmRows({ rows }: { rows: { label: string; value: string; bi
 }
 
 /** The cost box of a form. */
-export function CostBox({ title, rows, hint, warning, action }: { title: string; rows: { label: string; value: string; bold?: boolean }[]; hint?: string; warning?: string; action?: ReactNode }) {
+export function CostBox({ title, rows, hint, warning, action, flush }: { title: string; rows: { label: string; value: string; bold?: boolean }[]; hint?: string; warning?: string; action?: ReactNode; /** No margin above (when the box starts a column). */ flush?: boolean }) {
   return (
     <>
-      <Box sx={{ mt: 3, ...fieldBoxSx }}>
+      <Box sx={{ mt: flush ? 0 : 3, ...fieldBoxSx }}>
         <Typography sx={{ fontWeight: 'bold', mb: 1 }}>{title}</Typography>
         {rows.map((r) => (
           <Typography key={r.label} variant="body2" sx={{ py: 0.25, fontWeight: r.bold ? 'bold' : 'normal', wordBreak: 'break-all' }}>{r.label}: {r.value}</Typography>

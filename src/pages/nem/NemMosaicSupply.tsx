@@ -19,9 +19,11 @@ import type { NemSupplyAction } from '../../lib/nem/mosaicSupply';
 import { NEM_MAX_MOSAIC_INITIAL_SUPPLY, NEM_PROVISION_TX_FEE } from '../../lib/nem/tx';
 import { useAppStore } from '../../store/appStore';
 import { groupDigits } from '../mosaic/mosaicFlags';
-import { ConfirmRows, classifyNemError, nemXem } from './parts';
+import { classifyNemError, nemXem } from './parts';
 import { supplyWithDecimals } from './mosaicLayout';
 import { fieldBoxSx } from '../../components/fieldBox';
+import ConfirmLayout from '../../components/ConfirmLayout';
+import { amountBoxSx, amountInputStyle } from '../../components/mosaicBox';
 
 type Step = 'form' | 'confirm';
 
@@ -175,23 +177,26 @@ function NemMosaicSupply({ initialMosaicId, onDone, onSent }: NemMosaicSupplyPro
       { label: t('nemmosaic.supply_type'), value: actionLabel },
       { label: t('nemmosaic.supply_delta'), value: `${action === 'increase' ? '+' : '-'}${groupDigits(delta.toString())}` },
       { label: t('nemmosaic.supply_after'), value: show(after) },
-      { label: t('nemmosaic.tx_fee'), value: nemXem(NEM_PROVISION_TX_FEE) },
+      { label: t('nemmosaic.tx_fee'), value: nemXem(NEM_PROVISION_TX_FEE), cost: true },
     ];
     return (
       <Box sx={rootSx}>
         <BackButton onBack={() => setStep('form')} back="/mosaic" />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <ConfirmRows rows={rows} />
-        </Box>
+        <ConfirmLayout
+          rows={rows}
+          costTitle={t('common.fee')}
+          footer={(
+            <>
+              <Typography>{sending ? t('nemmosaic.supply_sending') : t('nemmosaic.supply_confirm_ready')}</Typography>
+              <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
+                {t('nemmosaic.supply_confirm_password')}
+              </Button>
+
+            </>
+          )}
+        />
         <MessageDialog open={showCaution} title={t('nemmosaic.supply_confirm_title')} texts={t('nemmosaic.supply_confirm_dialog_message', { returnObjects: true }) as string[]} onClose={() => setShowCaution(false)} />
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{sending ? t('nemmosaic.supply_sending') : t('nemmosaic.supply_confirm_ready')}</Typography>
-            <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
-              {t('nemmosaic.supply_confirm_password')}
-            </Button>
-          </Box>
-        </Box>
+
         <PasswordDialog open={showPasswordDialog} mode="check" popup onClose={() => setShowPasswordDialog(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
         <MessageDialog open={sendError != null} title={errorTitle} texts={errorTexts} onClose={() => setSendError(null)} />
@@ -206,7 +211,7 @@ function NemMosaicSupply({ initialMosaicId, onDone, onSent }: NemMosaicSupplyPro
       <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
         <Alert severity="info" sx={{ mb: 2 }}>{t('nemmosaic.supply_intro')}</Alert>
 
-        <TextField select label={t('nemmosaic.supply_select')} value={mosaicId} onChange={(e) => setMosaicId(e.target.value)} fullWidth sx={{ mb: 2 }}>
+        <TextField select label={t('nemmosaic.supply_select')} value={mosaicId} onChange={(e) => setMosaicId(e.target.value)} fullWidth sx={{ mb: 2, ...amountBoxSx }}>
           {mosaics.map((m) => <MenuItem key={m.id} value={m.id}>{m.id}</MenuItem>)}
         </TextField>
 
@@ -226,7 +231,7 @@ function NemMosaicSupply({ initialMosaicId, onDone, onSent }: NemMosaicSupplyPro
         {!infoLoading && info !== null && current === null && <Alert severity="warning" sx={{ mb: 2 }}>{t('nemmosaic.supply_unknown')}</Alert>}
 
         {/* the operation on the left, the amount to change by on the right (one column on a phone); both carry a label above, so the boxes line up */}
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mb: 2 }}>
+        <Box sx={{ display: 'grid', maxWidth: 508, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mb: 2 }}>
           <Box>
             <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('nemmosaic.supply_type')}</Typography>
             <OptionSelect
@@ -245,7 +250,8 @@ function NemMosaicSupply({ initialMosaicId, onDone, onSent }: NemMosaicSupplyPro
               error={problemText !== ''}
               helperText={problemText || decreaseHint || t('nemmosaic.supply_delta_hint')}
               fullWidth
-              slotProps={{ htmlInput: { inputMode: 'numeric', 'aria-label': t('nemmosaic.supply_delta') }, input: { endAdornment: <InputAdornment position="end"><Typography sx={{ fontSize: '0.8rem', fontWeight: 'bold', color: 'text.secondary' }}>{mosaicId}</Typography></InputAdornment> } }}
+              sx={amountBoxSx}
+              slotProps={{ htmlInput: { inputMode: 'numeric', 'aria-label': t('nemmosaic.supply_delta'), style: amountInputStyle }, input: { endAdornment: <InputAdornment position="end"><Typography sx={{ fontWeight: 'bold', color: 'text.secondary' }}>{mosaicId}</Typography></InputAdornment> } }}
             />
           </Box>
         </Box>

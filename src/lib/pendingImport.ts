@@ -11,6 +11,9 @@ import type { KeystoreAccount } from './keystore';
 export type ShownIndexes = Record<ChainKey, number[]>;
 
 let pendingKey: KeystoreAccount | null = null;
+// 秘密鍵の取り込み元：キーストアファイル、または画面に入力（読み取り）した秘密鍵。次の画面の案内文を分けるのに使う。
+export type KeyImportSource = 'keystore' | 'privatekey';
+let pendingKeySource: KeyImportSource = 'keystore';
 type PendingImport = { phrase: string; chain: ChainKey; network: SymbolNetwork | null; shownIndexes: Record<ChainKey, number[]> };
 let pending: PendingImport | null = null;
 
@@ -32,9 +35,14 @@ export function getPendingImport(): PendingImport | null {
 }
 
 /** キーストアファイルから読み込んだアカウント（秘密鍵つき）。次の画面（プロファイル名とパスワード）に、メモリ上だけで渡す。 */
-export function setPendingKeyImport(account: KeystoreAccount): void {
+export function setPendingKeyImport(account: KeystoreAccount, source: KeyImportSource = 'keystore'): void {
   pending = null;
   pendingKey = account;
+  pendingKeySource = source;
+}
+
+export function getPendingKeySource(): KeyImportSource {
+  return pendingKeySource;
 }
 
 export function getPendingKeyImport(): KeystoreAccount | null {
@@ -44,4 +52,5 @@ export function getPendingKeyImport(): KeystoreAccount | null {
 export function clearPendingImport(): void {
   pending = null;
   pendingKey = null;
+  pendingKeySource = 'keystore';
 }

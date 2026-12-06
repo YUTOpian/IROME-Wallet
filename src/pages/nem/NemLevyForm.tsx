@@ -125,7 +125,7 @@ export function NemLevyFieldsBox(p: NemLevyFieldsProps) {
           error={p.error === 'recipient'}
           helperText={p.error === 'recipient' ? errorText : t('nemmosaic.edit_levy_recipient_hint')}
           fullWidth
-          slotProps={{ htmlInput: { autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false, style: { fontFamily: 'monospace', fontSize: 13 } } }}
+          slotProps={{ htmlInput: { autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false, style: { fontFamily: 'monospace', fontSize: '1rem' } } }}
         />
       ))}
       {row(t('nemmosaic.levy_fee_short'), (
@@ -138,7 +138,7 @@ export function NemLevyFieldsBox(p: NemLevyFieldsProps) {
           fullWidth
           slotProps={{
             htmlInput: { inputMode: 'numeric' },
-            input: { endAdornment: <InputAdornment position="end"><Typography sx={{ fontSize: '0.8rem', fontWeight: 'bold', color: 'text.secondary' }}>{p.feeType === 'percentile' ? '/ 10,000' : `${p.mosaicId} (μ)`}</Typography></InputAdornment> },
+            input: { endAdornment: <InputAdornment position="end"><Typography sx={{ fontWeight: 'bold', color: 'text.secondary' }}>{p.feeType === 'percentile' ? '/ 10,000' : `${p.mosaicId} (μ)`}</Typography></InputAdornment> },
           }}
         />
       ))}

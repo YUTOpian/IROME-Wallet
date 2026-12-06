@@ -25,12 +25,13 @@ import { useCosignAccounts } from '../../hooks/useCosignAccounts';
 import { fetchHashLockAmount } from '../../lib/symbol/multisigApi';
 import { HASH_LOCK_SIZE } from '../../lib/symbol/tx';
 import { useAppStore } from '../../store/appStore';
-import { classifyNemError, ConfirmRows } from '../nem/parts';
+import { classifyNemError } from '../nem/parts';
 import { SectionCard, xymText } from '../multisig/parts';
 import { showTxNotice } from '../../store/txNoticeStore';
 import { votingErrorKey } from './votingText';
 import { holderRuleBadgeKey, pollApproximateKey, pollCountingKey, pollMosaicLabelKey, pollTypeLabelKey } from './votingText';
 import { cardRadius } from '../../theme/cardRadius';
+import ConfirmLayout from '../../components/ConfirmLayout';
 
 type Step = 'view' | 'confirm';
 
@@ -264,24 +265,31 @@ export default function SymbolVotingDetail() {
       { label: t('send.network'), value: `Symbol ${netCfg.label}` },
       ...(signer ? [{ label: t('cosign_account.label'), value: signer.address }] : []),
       { label: t('nemvoting.your_choice'), value: selected.join('\n') },
-      { label: t('nemvoting.vote_fee'), value: feeText },
+      { label: t('nemvoting.vote_fee'), value: feeText, cost: true },
     ];
     return (
       <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <BackButton onBack={onBack} back={`/voting/poll/${poll.address}`} />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <ConfirmRows rows={rows} />
-          {!poll.multiple && <Alert severity="warning" sx={{ mt: 2 }}>{t('nemvoting.single_warning')}</Alert>}
-        </Box>
+        <ConfirmLayout
+          rows={rows}
+          costTitle={t('common.fee')}
+          extra={(
+            <>
+              {!poll.multiple && <Alert severity="warning" sx={{ mt: 2 }}>{t('nemvoting.single_warning')}</Alert>}
+            </>
+          )}
+          footer={(
+            <>
+              <Typography>{sending ? t('nemvoting.sending') : t('nemvoting.confirm_ready')}</Typography>
+              <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
+                {t('nemvoting.confirm_password')}
+              </Button>
+
+            </>
+          )}
+        />
         <MessageDialog open={showCaution} title={t('nemvoting.confirm_title')} texts={t('nemvoting.confirm_dialog_message', { returnObjects: true }) as string[]} onClose={() => setShowCaution(false)} />
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{sending ? t('nemvoting.sending') : t('nemvoting.confirm_ready')}</Typography>
-            <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
-              {t('nemvoting.confirm_password')}
-            </Button>
-          </Box>
-        </Box>
+
         <PasswordDialog open={showPasswordDialog} mode="check" popup onClose={() => setShowPasswordDialog(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
         <MessageDialog open={sendError != null} title={errorTitle} texts={errorTexts} onClose={() => setSendError(null)} />

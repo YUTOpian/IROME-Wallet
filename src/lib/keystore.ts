@@ -25,6 +25,10 @@ export const KEYPAIR_FORMAT = 'kasane-keypair';
 // hostile file cannot freeze the page.
 const SCRYPT = { n: 1 << 15, r: 8, p: 1, dklen: 32 };
 const SCRYPT_MAX_N = 1 << 20;
+// N だけでなく r と p も掛け合わせて上限を決める（メモリは 128 x N x r バイト）。N と r を両方大きくした細工ファイルで、
+// 何 GiB も確保させてタブを固まらせるのを防ぐ。自分で書く値（N=2^15, r=8, p=1 → N x r = 2^18）の8倍まで読める。
+const SCRYPT_MAX_N_TIMES_R = 1 << 21; // 256 MiB
+const SCRYPT_MAX_WORK = 1 << 23;
 
 export interface KeystoreAccount {
   chain: ChainKey;
@@ -223,7 +227,7 @@ export async function readKeystore(text: string, password = ''): Promise<Keystor
   const c = json.crypto;
   if (json.format !== KEYSTORE_FORMAT || !c || c.cipher !== 'aes-256-gcm' || c.kdf !== 'scrypt' || !c.kdfparams) throw new Error('invalid_keystore');
   const p = c.kdfparams;
-  if (![p.n, p.r, p.p, p.dklen].every((v) => Number.isInteger(v) && v > 0) || p.n > SCRYPT_MAX_N || p.n & (p.n - 1) || p.dklen !== 32 || p.r > 32 || p.p > 16) {
+  if (![p.n, p.r, p.p, p.dklen].every((v) => Number.isInteger(v) && v > 0) || p.n > SCRYPT_MAX_N || p.n & (p.n - 1) || p.dklen !== 32 || p.r > 32 || p.p > 16 || p.n * p.r > SCRYPT_MAX_N_TIMES_R || p.n * p.r * p.p > SCRYPT_MAX_WORK) {
     throw new Error('invalid_keystore');
   }
   let sealed: Uint8Array;

@@ -8,6 +8,7 @@ import {
 } from '../lib/symbol/metadata';
 import type { MetadataDraft } from '../lib/symbol/metadata';
 import { cardRadius } from '../theme/cardRadius';
+import { clampToBytes } from '../lib/textBytes';
 
 interface Props {
   drafts: MetadataDraft[];
@@ -51,7 +52,6 @@ export default function MetadataEntriesEditor({ drafts, onChange }: Props) {
                 error={error === 'key_required' || error === 'duplicate_key'}
                 helperText={key !== null ? t('metadata.key_resolved', { hex: keyToHex(key) }) : t('metadata.key_hint')}
                 fullWidth
-                size="small"
                 slotProps={{ htmlInput: { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } }}
               />
               <IconButton sx={{ mt: 4 }} aria-label={t('metadata.remove_row')} onClick={() => onChange(drafts.filter((x) => x.id !== d.id))}>
@@ -61,13 +61,12 @@ export default function MetadataEntriesEditor({ drafts, onChange }: Props) {
             <TextField
               label={t('metadata.value_label')}
               value={d.value}
-              onChange={(e) => update(d.id, { value: e.target.value })}
+              onChange={(e) => update(d.id, { value: clampToBytes(e.target.value, MAX_METADATA_VALUE_BYTES) })}
               error={error === 'value_required' || error === 'value_too_long'}
               helperText={t('metadata.value_bytes', { bytes, max: MAX_METADATA_VALUE_BYTES })}
               fullWidth
               multiline
               minRows={2}
-              size="small"
               sx={{ mt: 1.5 }}
             />
             {error !== null && (

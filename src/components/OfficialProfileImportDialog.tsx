@@ -230,7 +230,7 @@ export default function OfficialProfileImportDialog({ open, onClose, auto }: { o
               label={t('wallet.official_import_paste_label')}
               value={text}
               onChange={(e) => { setText(e.target.value); setError(''); }}
-              slotProps={{ htmlInput: { autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false, style: { fontFamily: 'monospace', fontSize: 12 } } }}
+              slotProps={{ htmlInput: { autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false, style: { fontFamily: 'monospace', fontSize: '1rem' } } }}
             />
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 1.5 }}>
               <Button variant="outlined" onClick={() => fileInput.current?.click()}>{t('wallet.official_import_pick_file')}</Button>

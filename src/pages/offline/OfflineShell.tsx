@@ -52,8 +52,8 @@ export default function OfflineShell({ tab, steps, step, children }: Props) {
                 aria-selected={x.key === tab}
                 onClick={() => { if (x.key !== tab) navigate(x.path, { replace: true }); }}
                 sx={{
-                  py: 1.25, fontSize: '0.95rem', fontWeight: x.key === tab ? 'bold' : 'normal',
-                  color: x.key === tab ? 'primary.main' : 'text.secondary',
+                  py: 1.25, fontSize: '0.95rem', fontWeight: 'bold',
+                  color: x.key === tab ? 'primary.main' : 'text.disabled',
                   borderBottom: 2, borderColor: x.key === tab ? 'primary.main' : 'transparent', mb: '-1px',
                 }}
               >

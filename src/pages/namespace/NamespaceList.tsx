@@ -1,7 +1,7 @@
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Box, Button, Card, Checkbox, Chip, CircularProgress, Dialog, DialogTitle, FormControlLabel, IconButton, LinearProgress,
+  Box, Button, Card, Checkbox, Chip, CircularProgress, Dialog, DialogTitle, FormControlLabel, IconButton, LinearProgress,
   Link as MuiLink, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Tooltip,
   Typography, useMediaQuery,
 } from '@mui/material';
@@ -211,7 +211,6 @@ export default function NamespaceList({ initialTab = 'held' }: { initialTab?: Na
         />
       ) : shownTab === 'dns_search' ? (
         <Box sx={dnsPanelSx}>
-          <Alert severity="info" sx={{ mb: 2 }}>{t('symboldns.search_about')}</Alert>
           <SearchPanel initialName={dnsName} />
         </Box>
       ) : shownTab === 'dns_config' ? (

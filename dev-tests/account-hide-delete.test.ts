@@ -24,7 +24,8 @@ Storage.setup();
 
 // --- 1. インポートしたアカウント：使っている状態でも削除できる ---------------------------------
 setChain('nem');
-const base = await Wallet.createWithKeys('main', 'AA'.repeat(32), 'BB'.repeat(32), 'pw', 'nem');
+// アカウントを足せるのはニーモニックのあるプロファイルだけ（秘密鍵だけのプロファイルには足せない: key-profile.test.ts）。
+const base = await Wallet.createWithMnemonic('main', 'AA'.repeat(32), 'BB'.repeat(32), 'word '.repeat(24).trim(), 'pw', 0, 'nem');
 await WalletsHelper.addProfile([base], base.id, 'pw');
 const keyA = nemKeyPairFromPrivateKey('11'.repeat(32));
 const keyB = nemKeyPairFromPrivateKey('22'.repeat(32));

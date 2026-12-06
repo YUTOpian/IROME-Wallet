@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Box, Button, Chip, CircularProgress, IconButton, MenuItem, Typography } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
+import type { ReactNode } from 'react';
 import AddCircleIcon from '@mui/icons-material/AddCircle';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
 import UndoIcon from '@mui/icons-material/Undo';
@@ -20,13 +22,32 @@ import { MAX_MULTISIG_COSIGNERS, multisigModificationAggregateSize } from '../..
 import { normalizeAddress } from '../../lib/symbol/crypto';
 import { getNetworkConfig } from '../../lib/symbol/network';
 import { useAppStore } from '../../store/appStore';
-import { ConfirmScreen, CostBox, Field, FormRow, SectionCard, ValueBox, addressPrefix, addressProblem, mono, xymText } from './parts';
+import { fieldRadius } from '../../theme/fieldRadius';
+import { cardRadius } from '../../theme/cardRadius';
+import { ConfirmScreen, CostBox, Field, FormPair, ValueBox, addressPrefix, addressProblem, mono, xymText } from './parts';
 import type { ConfirmRow } from './parts';
 import { withFormReset, type SentProps } from '../../lib/withFormReset';
 import { showTxNotice } from '../../store/txNoticeStore';
 import { explorerTxUrl } from '../../lib/symbol/api';
 
 type Step = 'form' | 'confirm';
+
+/** 画面を区切る枠。入力欄は灰色なので、枠は白地＋細い線にして、欄との差が出るようにする。 */
+export function Panel({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <Box sx={{ bgcolor: (th) => th.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 }, mb: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>
+        <Typography sx={{ fontWeight: 'bold', fontSize: '1.05rem', color: 'primary.main' }}>{title}</Typography>
+        {aside}
+      </Box>
+      {children}
+    </Box>
+  );
+}
+
+/** 連署者 1 人ぶんの行（今の連署者・追加するアドレスの両方で使う）。 */
+export const cosignerRowSx = { display: 'flex', alignItems: 'center', gap: 1, bgcolor: (th: Theme) => th.irome.field.bg, borderRadius: fieldRadius, pl: 1.75, pr: 0.5, py: 0.5, minHeight: 64, maxWidth: 508 } as const;
+
 
 /** DAO 設定など、ほかの画面の中に埋め込んで使うときの指定（account = 設定を変える DAO アカウントのアドレス。embedded = 戻るボタンと画面いっぱいの枠を出さない。onDone = 送ったあと）。 */
 export interface ConvertEmbed { account?: string; embedded?: boolean; onDone?: () => void }
@@ -217,7 +238,7 @@ function MultisigConvert({ onSent, account, embedded, onDone }: SentProps & Conv
       { label: t('multisig.min_removal_label'), value: info && editing ? `${info.minRemoval} → ${removal}` : `${removal}` },
       { label: t('multisig.total_after', { count: total }), value: [...remaining, ...added].join('\n') },
       ...(nestedAfter ? [{ label: t('multisig.multilevel_signatures_row'), value: t('multisig.multilevel_signatures_value', { count: signaturesNeeded }) }] : []),
-      { label: t('multisig.total_needed'), value: cost ? xymText(cost.totalNeeded) : t('multisig.cost_unavailable') },
+      { label: t('multisig.total_needed'), value: cost ? xymText(cost.totalNeeded) : t('multisig.cost_unavailable'), cost: true, total: true },
     ];
     return <ConfirmScreen rows={confirmRows} onBack={() => setStep('form')} onPassword={onSend} />;
   }
@@ -229,30 +250,30 @@ function MultisigConvert({ onSent, account, embedded, onDone }: SentProps & Conv
     <Box sx={{ minHeight: embedded ? undefined : '100vh', display: 'flex', flexDirection: 'column' }}>
       {!embedded && <BackButton onBack={() => navigate('/multisig')} />}
       <CardFrame plain={embedded}>
-      <Box sx={{ flexGrow: 1, width: '100%', px: embedded ? 0 : { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
+      <Box sx={{ flexGrow: 1, width: '100%', maxWidth: embedded ? 640 : { md: 704 }, mx: embedded ? 0 : 'auto', px: embedded ? 0 : { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
         {loading && <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={24} /></Box>}
         {blocked && <Alert severity="warning" sx={{ mb: 2 }}>{t(`multisig.${blocked}`)}</Alert>}
-        <Alert severity={editing ? 'info' : 'warning'} sx={{ mb: 2 }}>
+        <Alert severity={editing ? 'info' : 'warning'} sx={{ mb: 2.5 }}>
           {editing ? t('multisig.edit_note') : (t('multisig.convert_warning', { returnObjects: true }) as string[]).map((l, i) => <span key={i}>{l}<br /></span>)}
         </Alert>
 
-        <SectionCard title={t('multisig.manage_title')}>
-          <FormRow label={t('multisig.op_type_label')}>
-            <Typography>{editing ? t('multisig.op_edit') : t('multisig.op_convert')}</Typography>
-          </FormRow>
-          <FormRow label={editing ? t('multisig.account_label') : t('multisig.convert_account_label')}>
-            <ValueBox>{target || walletAddress}</ValueBox>
-          </FormRow>
+        <Panel title={editing ? t('multisig.account_label') : t('multisig.convert_account_label')} aside={<Chip size="small" variant="outlined" color="primary" label={editing ? t('multisig.op_edit') : t('multisig.op_convert')} />}>
+          <ValueBox>{target || walletAddress}</ValueBox>
+        </Panel>
 
-          <FormRow label={t('multisig.cosigners_label')} top>
-            {editing && existing.length > 0 && (
-              <Box sx={{ mb: 1.5 }}>
-                <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 0.5 }}>{t('multisig.current_cosigners')}</Typography>
+        <Panel
+          title={t('multisig.cosigners_label')}
+          aside={<Chip size="small" color={tooMany ? 'error' : 'default'} label={t('multisig.total_after', { count: total })} />}
+        >
+          {editing && existing.length > 0 && (
+            <Box sx={{ mb: 2 }}>
+              <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 0.75 }}>{t('multisig.current_cosigners')}</Typography>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                 {existing.map((a) => {
                   const gone = removed.includes(a);
                   return (
-                    <Box key={a} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}>
-                      <Typography variant="body2" sx={{ flexGrow: 1, minWidth: 0, textDecoration: gone ? 'line-through' : 'none', color: gone ? 'text.disabled' : 'text.primary', ...mono }}>
+                    <Box key={a} sx={{ ...cosignerRowSx, flexWrap: 'wrap' }}>
+                      <Typography variant="body2" sx={{ flex: '1 1 260px', minWidth: 0, fontSize: '1rem', textDecoration: gone ? 'line-through' : 'none', color: gone ? 'text.disabled' : 'text.primary', ...mono }}>
                         {a}
                       </Typography>
                       {graph?.get(a)?.isMultisig && <Chip size="small" variant="outlined" color="primary" label={t('multisig.multilevel_chip', { approval: graph.get(a)!.minApproval, count: graph.get(a)!.cosignatories.length })} />}
@@ -268,64 +289,79 @@ function MultisigConvert({ onSent, account, embedded, onDone }: SentProps & Conv
                   );
                 })}
               </Box>
-            )}
-
-            {remaining.length === 0 && rows.length === 0 && !loading && (
-              <Typography variant="body2" sx={{ textAlign: 'center', color: 'text.secondary', py: 1.5 }}>{t('multisig.no_cosigners')}</Typography>
-            )}
-
-            {rows.map((text, i) => (
-              <Box key={i} sx={{ display: 'flex', gap: 1, mb: 1.5, alignItems: 'flex-start' }}>
-                <Field
-                  ariaLabel={t('multisig.cosigner_n', { n: i + 1 })}
-                  placeholder={t('multisig.cosigner_n', { n: i + 1 })}
-                  value={text}
-                  onChange={(e) => setRows((r) => r.map((x, j) => (j === i ? e.target.value : x)))}
-                  error={rowErrors[i] !== ''}
-                  helperText={rowErrors[i] ? t(`multisig.${rowErrors[i]}`) : rowNorm[i] && allGraph.get(rowNorm[i])?.isMultisig
-                    ? t('multisig.added_is_multisig', {
-                      approval: allGraph.get(rowNorm[i])!.minApproval,
-                      count: allGraph.get(rowNorm[i])!.cosignatories.length,
-                      needed: missingSignatures(allGraph, rowNorm[i], new Set([normalizeAddress(walletAddress)])),
-                    })
-                    : t('multisig.address_hint', { prefix: addressPrefix() })}
-                  htmlInput={addressInput}
-                />
-                <IconButton aria-label={t('multisig.remove_row')} onClick={() => setRows((r) => r.filter((_, j) => j !== i))}>
-                  <DeleteOutlinedIcon />
-                </IconButton>
-              </Box>
-            ))}
-
-            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 0.5 }}>
-              <Button startIcon={<AddCircleIcon />} onClick={() => setRows((r) => [...r, ''])} disabled={total >= MAX_MULTISIG_COSIGNERS}>
-                {t('multisig.add_cosigner')}
-              </Button>
             </Box>
-            {tooMany && <Alert severity="error" sx={{ mt: 1.5 }}>{t('multisig.err_too_many', { max: MAX_MULTISIG_COSIGNERS })}</Alert>}
-            {tooDeep && <Alert severity="error" sx={{ mt: 1.5 }}>{t('multisig.err_too_deep', { max: maxDepth })}</Alert>}
-            {nestedAfter && !tooDeep && <Alert severity="info" sx={{ mt: 1.5 }}>{t('multisig.multilevel_edit_note')}</Alert>}
-            <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', color: 'text.secondary', mt: 0.5 }}>{t('multisig.total_after', { count: total })}</Typography>
-          </FormRow>
+          )}
 
-          <FormRow label={t('multisig.f_min_approval')} hint={t('multisig.hint_min_approval')}>
-            <Field select ariaLabel={t('multisig.f_min_approval')} value={approval} onChange={(e) => setApprovalInput(Number(e.target.value))}>{selectOptions}</Field>
-          </FormRow>
-          <FormRow label={t('multisig.f_min_removal')} hint={t('multisig.hint_min_removal')}>
-            <Field select ariaLabel={t('multisig.f_min_removal')} value={removal} onChange={(e) => setRemovalInput(Number(e.target.value))}>{selectOptions}</Field>
-          </FormRow>
-          {editing && !changed && <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 0.5 }}>{t('multisig.err_no_change')}</Typography>}
+          {remaining.length === 0 && rows.length === 0 && !loading && (
+            <Typography variant="body2" sx={{ textAlign: 'center', color: 'text.secondary', py: 1.5 }}>{t('multisig.no_cosigners')}</Typography>
+          )}
 
-          <FormRow label={t('multisig.f_fee')}>
-            <Typography>{cost ? xymText(cost.aggregateFee.fee) : t('multisig.cost_unavailable')}</Typography>
-          </FormRow>
-        </SectionCard>
+          {rows.length > 0 && (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mb: 1.5 }}>
+              {rows.map((text, i) => (
+                <Box key={i} sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
+                  <Field
+                    ariaLabel={t('multisig.cosigner_n', { n: i + 1 })}
+                    placeholder={t('multisig.cosigner_n', { n: i + 1 })}
+                    value={text}
+                    onChange={(e) => setRows((r) => r.map((x, j) => (j === i ? e.target.value : x)))}
+                    error={rowErrors[i] !== ''}
+                    helperText={rowErrors[i] ? t(`multisig.${rowErrors[i]}`) : rowNorm[i] && allGraph.get(rowNorm[i])?.isMultisig
+                      ? t('multisig.added_is_multisig', {
+                        approval: allGraph.get(rowNorm[i])!.minApproval,
+                        count: allGraph.get(rowNorm[i])!.cosignatories.length,
+                        needed: missingSignatures(allGraph, rowNorm[i], new Set([normalizeAddress(walletAddress)])),
+                      })
+                      : t('multisig.address_hint', { prefix: addressPrefix() })}
+                    htmlInput={addressInput}
+                  />
+                  <IconButton aria-label={t('multisig.remove_row')} onClick={() => setRows((r) => r.filter((_, j) => j !== i))} sx={{ mt: 0.25 }}>
+                    <DeleteOutlinedIcon />
+                  </IconButton>
+                </Box>
+              ))}
+            </Box>
+          )}
 
-        <CostBox cost={cost} hasBalanceShort={balanceShort} action={
-          <Button variant="contained" color="primary" size="large" disabled={!canContinue} onClick={() => setStep('confirm')} sx={{ py: 1.5, minWidth: 220 }}>
+          <Button
+            fullWidth
+            variant="outlined"
+            startIcon={<AddCircleIcon />}
+            onClick={() => setRows((r) => [...r, ''])}
+            disabled={total >= MAX_MULTISIG_COSIGNERS}
+            sx={{ borderStyle: 'dashed', borderRadius: fieldRadius, py: 1, maxWidth: 508 }}
+          >
+            {t('multisig.add_cosigner')}
+          </Button>
+          {tooMany && <Alert severity="error" sx={{ mt: 1.5 }}>{t('multisig.err_too_many', { max: MAX_MULTISIG_COSIGNERS })}</Alert>}
+          {tooDeep && <Alert severity="error" sx={{ mt: 1.5 }}>{t('multisig.err_too_deep', { max: maxDepth })}</Alert>}
+          {nestedAfter && !tooDeep && <Alert severity="info" sx={{ mt: 1.5 }}>{t('multisig.multilevel_edit_note')}</Alert>}
+        </Panel>
+
+        <Panel title={t('multisig.thresholds_title')}>
+          <FormPair labelWidth={188}
+            left={{
+              label: t('multisig.f_min_approval'),
+              hint: t('multisig.hint_min_approval'),
+              children: <Field select ariaLabel={t('multisig.f_min_approval')} value={approval} onChange={(e) => setApprovalInput(Number(e.target.value))}>{selectOptions}</Field>,
+            }}
+            right={{
+              label: t('multisig.f_min_removal'),
+              hint: t('multisig.hint_min_removal'),
+              children: <Field select ariaLabel={t('multisig.f_min_removal')} value={removal} onChange={(e) => setRemovalInput(Number(e.target.value))}>{selectOptions}</Field>,
+            }}
+          />
+          {editing && !changed && <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 1 }}>{t('multisig.err_no_change')}</Typography>}
+        </Panel>
+
+        {/* 枠の中の入力欄と左端を揃える（枠の内側の余白ぶん） */}
+        <Box sx={{ px: { xs: 2, sm: 3 } }}>
+          <CostBox cost={cost} hasBalanceShort={balanceShort} action={
+          <Button variant="contained" color="primary" size="large" disabled={!canContinue} onClick={() => setStep('confirm')} sx={{ py: 1.5, minWidth: { sm: 220 }, width: { xs: '100%', sm: 'auto' } }}>
           {t('multisig.go_confirm')}
         </Button>
         } />
+        </Box>
       </Box>
       </CardFrame>
 

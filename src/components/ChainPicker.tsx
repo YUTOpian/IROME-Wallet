@@ -13,6 +13,8 @@ import { useAppStore } from '../store/appStore';
 interface ChainPickerProps {
   value: ChainChoice;
   onChange: (choice: ChainChoice) => void;
+  // 秘密鍵のインポートのとき true: 秘密鍵から作られるのは選んだチェーンのアカウントだけなので、その説明に替える。
+  privateKey?: boolean;
 }
 
 const BASE_CHOICES: ChainChoice[] = [
@@ -22,7 +24,7 @@ const BASE_CHOICES: ChainChoice[] = [
   { chain: 'nem', network: 'testnet' },
 ];
 
-export default function ChainPicker({ value, onChange }: ChainPickerProps) {
+export default function ChainPicker({ value, onChange, privateKey = false }: ChainPickerProps) {
   const { t } = useTranslation();
   const network = useAppStore((s) => s.network);
   // mijin v2 はノードにつないだときだけ入る（選択肢には出さない）。すでに mijin につないでいるあいだだけ、Symbol の選択肢に加える。
@@ -34,7 +36,7 @@ export default function ChainPicker({ value, onChange }: ChainPickerProps) {
         {t('chain.new_profile_title')}
       </Typography>
       <Typography variant="body2" align="center" color="text.secondary" sx={{ mt: 0.5 }}>
-        {t('chain.new_profile_desc')}
+        {t(privateKey ? 'chain.new_profile_desc_key' : 'chain.new_profile_desc')}
       </Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2, mt: 2 }}>
         {choices.map((choice) => {

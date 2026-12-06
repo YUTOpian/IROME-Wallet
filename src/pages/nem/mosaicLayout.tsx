@@ -33,7 +33,7 @@ export function FormRow({ label, children, top = false }: { label: ReactNode; ch
 /** A value that can't be edited (grey box, like NanoWallet's read-only fields). */
 export function ReadOnlyValue({ value, unit, mono = false, bold = false }: { value: string; unit?: string; mono?: boolean; bold?: boolean }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, bgcolor: 'action.hover', borderBottom: 1, borderColor: 'divider', px: 1.5, py: 0.9, minHeight: 36, boxSizing: 'border-box' }}>
+    <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, bgcolor: 'action.hover', borderBottom: 1, borderColor: 'divider', px: 1.5, py: 0.9, minHeight: 36, boxSizing: 'border-box', maxWidth: 508 }}>
       <Typography sx={{ fontSize: mono ? '0.85rem' : '0.95rem', fontFamily: mono ? 'monospace' : undefined, fontWeight: bold ? 'bold' : 'normal', wordBreak: 'break-all' }}>{value}</Typography>
       {unit && <Typography sx={{ fontSize: '0.8rem', fontWeight: 'bold', whiteSpace: 'nowrap', color: 'text.secondary' }}>{unit}</Typography>}
     </Box>

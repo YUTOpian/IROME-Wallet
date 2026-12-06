@@ -18,7 +18,7 @@ import { Environment } from '../../lib/environment';
 import cautionIcon from '../../assets/icon_caution.png';
 import { getChain } from '../../lib/chain';
 import type { ChainKey } from '../../lib/chain';
-import type { PaperWalletAccount } from '../../lib/paperWalletExport';
+import type { PaperWalletAccount, PaperWalletImportedKey } from '../../lib/paperWalletExport';
 import { BACKUP_SCREEN_IDLE_MS, useSecretAutoHide } from '../../hooks/useSecretAutoHide';
 
 export default function WalletBackup() {
@@ -41,18 +41,24 @@ export default function WalletBackup() {
   // id, `back=/settings/top`) - shows the recovery phrase for the active wallet. 'key' when
   // reached from a specific wallet's own settings screen (WalletSettings, has `id`) - shows
   // that wallet's private key. See WalletBackupCaution, which sets this same param.
-  const mode = searchParams.get('mode') === 'mnemonic' ? 'mnemonic' : 'key';
+  const requestedMode = searchParams.get('mode') === 'mnemonic' ? 'mnemonic' : 'key';
+  // 秘密鍵だけでインポートしたプロファイルにはニーモニックが無い。ニーモニックを求められても、そのプロファイルの
+  // 秘密鍵（とペーパーウォレット）をバックアップとして見せる。
+  const [noPhrase, setNoPhrase] = useState(false);
+  const mode = requestedMode === 'mnemonic' && !noPhrase ? 'mnemonic' : 'key';
 
   const [key, setKey] = useState('');
   // The secret was hidden again (left untouched for a while, or the page went to the background): shows a notice and a
   // "show again" button instead of the words / key.
   const [autoHidden, setAutoHidden] = useState(false);
-  const [hasMnemonic, setHasMnemonic] = useState(true);
   // テストネットで公式互換の鍵（コイン種別 1）を使っているプロファイルのとき 1（ペーパーウォレットの導出に合わせる）。
   const [symbolCoinType, setSymbolCoinType] = useState<number | undefined>(undefined);
   // The accounts the profile shows (not hidden) that the recovery phrase derives: the paper wallet can add a private-key
   // page for each. Only indices and names - no secret.
   const [profileAccounts, setProfileAccounts] = useState<PaperWalletAccount[]>([]);
+  // 後から秘密鍵で足したアカウント（インデックスなし）。ニーモニックでは作り直せないので、ペーパーウォレットには秘密鍵そのものを
+  // 載せる。これは秘密なので、パスワードを確かめたあとにだけ入れ、ニーモニックと同じく自動で隠すときに消す。
+  const [importedKeys, setImportedKeys] = useState<PaperWalletImportedKey[]>([]);
   const [walletNotFound, setWalletNotFound] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [showPinDialog, setShowPinDialog] = useState(false);
@@ -63,7 +69,7 @@ export default function WalletBackup() {
   // Chain + public key of the wallet whose private key is shown (the paper wallet needs them in 'key' mode).
   const [keyWallet, setKeyWallet] = useState<{ chain: ChainKey; publicKey: string } | null>(null);
   const getWallet = async () => {
-    const base = id.length === 0 ? await WalletsHelper.getActive() : await WalletsHelper.get(id);
+    const base = id.length === 0 ? await WalletsHelper.getActiveAny() : await WalletsHelper.get(id);
     // ニーモニックはプロファイルに1つ。開いているアカウントが秘密鍵インポート分などで
     // ニーモニックを持たなくても、同じプロファイルのニーモニックを持つアカウントから取り出す。
     if (base && mode === 'mnemonic' && !base.hasMnemonic()) {
@@ -86,12 +92,11 @@ export default function WalletBackup() {
         setProfileWalletId(wallet.id);
         setSymbolCoinType(wallet.usesTestnetKeys ? SYMBOL_TESTNET_COIN_TYPE : undefined);
         if (mode === 'mnemonic' && !wallet.hasMnemonic()) {
-          // Imported by private key - there is no recovery phrase to show.
-          setHasMnemonic(false);
+          // Imported by private key - there is no recovery phrase to show: this screen goes on in key mode (see `mode`).
+          setNoPhrase(true);
           setKey('');
           return;
         }
-        setHasMnemonic(true);
         setProfileKey(wallet.profileKey);
         setKeyWallet({ chain: wallet.chain, publicKey: wallet.publicKey });
         if (mode === 'mnemonic') {
@@ -130,6 +135,19 @@ export default function WalletBackup() {
         const secret = mode === 'mnemonic'
           ? await WalletsHelper.decryptMnemonic(wallet.id, pin)
           : await WalletsHelper.decryptKey(wallet.id, pin);
+        // 後から秘密鍵で足したアカウントの秘密鍵も、同じパスワードで開く（ペーパーウォレットの 2 枚目以降用）。1つでも開けなければ
+        // 一部だけ載った用紙になってしまうので、エラーにする。
+        const imported: PaperWalletImportedKey[] = [];
+        if (mode === 'mnemonic' && secret != null && secret.trim().length > 0) {
+          const importedWallets = (await WalletsHelper.getProfileWallets(wallet.id))
+            .filter((w) => !w.hidden && !w.keyless && w.accountIndex === null && !w.hasMnemonic());
+          for (const w of importedWallets) {
+            const privateKey = await w.decryptSecret(pin);
+            if (privateKey == null || privateKey.trim().length === 0) throw new Error('imported key could not be opened');
+            imported.push({ chain: w.chain, privateKey: privateKey.trim(), publicKey: w.publicKey, name: w.accountName });
+          }
+        }
+        setImportedKeys(imported);
         setLoadError(secret == null || secret.trim().length === 0);
         setKey(secret || '');
       }
@@ -137,12 +155,13 @@ export default function WalletBackup() {
       console.error('WalletBackup: failed to decrypt wallet secret after PIN entry', e);
       setLoadError(true);
       setKey('');
+      setImportedKeys([]);
     }
   };
 
   // While the recovery phrase / private key is on screen: hide it after a while without any touch, and as soon as the
   // page goes to the background. It is dropped from state, so showing it again asks for the password again.
-  useSecretAutoHide(key !== '', () => { setKey(''); setAutoHidden(true); }, BACKUP_SCREEN_IDLE_MS);
+  useSecretAutoHide(key !== '', () => { setKey(''); setImportedKeys([]); setAutoHidden(true); }, BACKUP_SCREEN_IDLE_MS);
 
   const showAgain = () => {
     setAutoHidden(false);
@@ -151,7 +170,8 @@ export default function WalletBackup() {
 
   const goBackSettings = async () => {
     // Having seen the recovery phrase and pressed 完了 counts as backed up (the reminder stops).
-    if (mode === 'mnemonic' && key) {
+    // 秘密鍵だけのプロファイルには、ニーモニックの代わりに秘密鍵を見たことがバックアップになる。
+    if ((mode === 'mnemonic' || noPhrase) && key) {
       try { markBackupDone((await getWallet())?.profileKey ?? ''); } catch { /* the reminder just stays */ }
     }
     if (Environment.isIos() && Environment.isInStandaloneMode()) {
@@ -162,7 +182,7 @@ export default function WalletBackup() {
   };
 
   const backParam = back ? `&back=${encodeURIComponent(back)}` : '';
-  const modeParam = mode === 'mnemonic' ? '&mode=mnemonic' : '';
+  const modeParam = requestedMode === 'mnemonic' ? '&mode=mnemonic' : '';
 
   const words = mode === 'mnemonic' && key.length > 0 ? key.split(' ') : [];
 
@@ -189,11 +209,6 @@ export default function WalletBackup() {
             <Typography align="center">{t('wallet.backup_auto_hidden')}</Typography>
             <Button variant="outlined" onClick={showAgain}>{t('wallet.backup_show_again')}</Button>
           </Box>
-        ) : mode === 'mnemonic' && !hasMnemonic ? (
-          <>
-            <Typography align="center" sx={{ mt: 2, mx: 2 }}>{t('wallet.mnemonic_unavailable')}</Typography>
-            <OfficialProfileExportButton walletId={profileWalletId} />
-          </>
         ) : mode === 'mnemonic' ? (
           <>
             <Typography align="center" sx={{ mt: 2, color: 'error.main' }}>{t('wallet.mnemonic_title')}</Typography>
@@ -214,12 +229,13 @@ export default function WalletBackup() {
             </Grid>
             <MnemonicCopyButton mnemonic={key} />
             <MnemonicQrExport mnemonic={key} />
-            <PaperWalletButton source={key.length > 0 ? { kind: 'mnemonic', mnemonic: key, symbolCoinType, accounts: profileAccounts } : null} />
+            <PaperWalletButton source={key.length > 0 ? { kind: 'mnemonic', mnemonic: key, symbolCoinType, accounts: profileAccounts, importedKeys } : null} />
             <MnemonicKeystoreButton mnemonic={key} symbolCoinType={symbolCoinType} />
             {key.length > 0 && <OfficialProfileExportButton walletId={profileWalletId} />}
           </>
         ) : (
           <>
+            {noPhrase && <Typography align="center" sx={{ mt: 2, mx: 2 }}>{t('wallet.mnemonic_unavailable')}</Typography>}
             <Typography align="center" sx={{ mt: 2, color: 'error.main' }}>{t('wallet.private_key_title')}</Typography>
             <Typography align="center" sx={{ mt: 2, mx: 2, wordBreak: 'break-all' }}>{key}</Typography>
             <PaperWalletButton

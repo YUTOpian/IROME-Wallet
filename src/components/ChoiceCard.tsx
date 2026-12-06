@@ -12,12 +12,14 @@ export interface ChoiceCardProps {
   hintFloating?: boolean;
   badge?: string;
   action?: ReactNode;
+  // アイコンの代わりに出す画像（プロファイルのサムネイルなど。data: の画像）。無ければ icon を出す。
+  iconImage?: string;
   selected?: boolean;
   dashed?: boolean;
   onClick: () => void;
 }
 
-export default function ChoiceCard({ icon: Icon, title, desc, hint, hintFloating, badge, action, selected, dashed, onClick }: ChoiceCardProps) {
+export default function ChoiceCard({ icon: Icon, title, desc, hint, hintFloating, badge, action, iconImage, selected, dashed, onClick }: ChoiceCardProps) {
   return (
     <Box
       onClick={onClick}
@@ -47,7 +49,21 @@ export default function ChoiceCard({ icon: Icon, title, desc, hint, hintFloating
           {badge}
         </Box>
       )}
-      <Icon sx={{ fontSize: { xs: 44, sm: 56, md: 68 }, color: 'primary.main', mb: { xs: 0.5, md: 1 } }} />
+      {iconImage ? (
+        // サムネイル: アイコンと同じ場所に、少し大きめの丸で出す（カードの高さはそろえてあるので、並びは崩れない）。
+        <Box
+          component="img"
+          src={iconImage}
+          alt=""
+          draggable={false}
+          sx={{
+            width: { xs: 52, sm: 64, md: 76 }, height: { xs: 52, sm: 64, md: 76 }, objectFit: 'cover', borderRadius: '50%', display: 'block',
+            border: 2, borderColor: (t) => t.irome.line, bgcolor: 'action.hover', mb: { xs: 0.25, md: 0.5 }, userSelect: 'none',
+          }}
+        />
+      ) : (
+        <Icon sx={{ fontSize: { xs: 44, sm: 56, md: 68 }, color: 'primary.main', mb: { xs: 0.5, md: 1 } }} />
+      )}
       <Typography sx={{ fontWeight: 800, fontSize: { xs: 17, sm: 19, md: 'min(21px, 10cqw)' }, color: 'text.primary', wordBreak: 'break-word', whiteSpace: 'pre-line', textWrap: 'balance' }}>{title}</Typography>
       {desc && <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: { xs: 1.7, md: 1.8 }, fontSize: { md: 15 } }}>{desc}</Typography>}
       {hint && !hintFloating && <Typography variant="caption" sx={{ color: 'text.secondary', opacity: 0.8, mt: 'auto', pt: { xs: 1, md: 2 }, fontSize: { md: 13 }, lineHeight: 1.6 }}>{hint}</Typography>}

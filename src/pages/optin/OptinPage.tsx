@@ -27,6 +27,7 @@ import imgTerms from '../../assets/optin/terms.png';
 import imgNamespace from '../../assets/optin/namespace.png';
 import imgVrf from '../../assets/optin/vrfkeys.png';
 import imgLogoWhite from '../../assets/optin/logo_white.png';
+import { copySecretToClipboard } from '../../lib/clipboardSecret';
 import imgClipboard from '../../assets/optin/clipboard.png';
 import imgCheck from '../../assets/optin/check.png';
 import './optin.css';
@@ -240,6 +241,15 @@ export default function OptinPage() {
   const onCopy = async (text: string) => {
     showToast((await copyText(text)) ? tr('copied') : '', false);
   };
+  // 秘密鍵：ニーモニックと同じく、コピーから1分後、またはこのアプリ内で貼り付けたときにクリップボードを空にする。
+  const onCopySecret = async (text: string) => {
+    try {
+      await copySecretToClipboard(text);
+      showToast(tr('copied'), false);
+    } catch {
+      showToast('', false);
+    }
+  };
 
   // step 10 の「次へ」：新しいニーモニックを作り、BIP32 でオプトイン先のアカウントを導く。
   // パスワードは聞かない（このプロファイルのニーモニックは使わない）。
@@ -332,8 +342,8 @@ export default function OptinPage() {
   const Ico = ({ side, children }: { side: 'left' | 'right'; children: ReactNode }) => (
     <span className={`optin-ico optin-ico--${side}`} aria-hidden="true">{children}</span>
   );
-  const CopyIcon = ({ text }: { text: string }) => (
-    <img className="clipboard-icon" src={imgClipboard} alt="" onClick={() => onCopy(text)} />
+  const CopyIcon = ({ text, secret = false }: { text: string; secret?: boolean }) => (
+    <img className="clipboard-icon" src={imgClipboard} alt="" onClick={() => (secret ? onCopySecret(text) : onCopy(text))} />
   );
   const BackBtn = ({ onClick }: { onClick: () => void }) => (
     <button type="button" className="btn symbol-button symbol-button__block float-right" onClick={onClick}>
@@ -566,7 +576,7 @@ export default function OptinPage() {
                 <div className="form-group" style={{ marginBottom: '4em' }}>
                   <p>{tr('your_mnemonic')}</p>
                   <label className="text-center optin-label-form">{dest.mnemonic}</label>
-                  <CopyIcon text={dest.mnemonic} />
+                  <CopyIcon text={dest.mnemonic} secret />
                 </div>
                 <div className="text-center">
                   <a className="btn symbol-button" role="button" onClick={downloadAndGo}>
@@ -636,7 +646,7 @@ export default function OptinPage() {
                     <div className="mt-4">
                       <p>{tr('vrf_private')}</p>
                       <label className="text-center optin-label-form">{dest.vrfPrivateKey}</label>
-                      <CopyIcon text={dest.vrfPrivateKey} />
+                      <CopyIcon text={dest.vrfPrivateKey} secret />
                     </div>
                   </div>
                 )}

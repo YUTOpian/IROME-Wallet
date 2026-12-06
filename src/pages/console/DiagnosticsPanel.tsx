@@ -86,13 +86,13 @@ export default function DiagnosticsPanel({ visible = true }: { visible?: boolean
       <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t('settings.diag_hint')}</Typography>
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', mt: 1.5 }}>
-        <Select size="small" value={level} onChange={(e) => setLevel(e.target.value as LogLevel)} inputProps={{ 'aria-label': t('settings.diag_level') }} sx={{ minWidth: 150 }}>
+        <Select value={level} onChange={(e) => setLevel(e.target.value as LogLevel)} inputProps={{ 'aria-label': t('settings.diag_level') }} sx={{ minWidth: 150 }}>
           <MenuItem value="debug">{t('settings.diag_level_debug')}</MenuItem>
           <MenuItem value="info">{t('settings.diag_level_info')}</MenuItem>
           <MenuItem value="warn">{t('settings.diag_level_warn')}</MenuItem>
           <MenuItem value="error">{t('settings.diag_level_error')}</MenuItem>
         </Select>
-        <TextField size="small" placeholder={t('settings.diag_search')} value={query} onChange={(e) => setQuery(e.target.value)} sx={{ flexGrow: 1, minWidth: 140 }} />
+        <TextField placeholder={t('settings.diag_search')} value={query} onChange={(e) => setQuery(e.target.value)} sx={{ flexGrow: 1, minWidth: 140 }} />
         <FormControlLabel control={<Switch size="small" checked={follow} onChange={(e) => setFollow(e.target.checked)} />} label={<Typography sx={{ fontSize: 13 }}>{t('settings.diag_follow')}</Typography>} />
       </Box>
 

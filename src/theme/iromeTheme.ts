@@ -157,6 +157,9 @@ declare module '@mui/material/styles' {
   }
 }
 
+/** 入力欄の幅の上限（px）。ホームの送金フォームの「送信先」欄の幅（640px の列から右のアイコン 3 つぶんを引いた幅）と同じ。 */
+const FIELD_MAX_WIDTH = 508;
+
 const FONT = '"Segoe UI", "Helvetica Neue", Arial, Roboto, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Noto Sans JP", "PingFang SC", "Microsoft YaHei", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
 
 const FONT_BLOSSOM = '"Hiragino Maru Gothic ProN", "HG丸ｺﾞｼｯｸM-PRO", "Zen Maru Gothic", "M PLUS Rounded 1c", "Kosugi Maru", "Quicksand", "Hiragino Sans", "Yu Gothic", "Meiryo", "Noto Sans JP", "PingFang SC", "Microsoft YaHei", "Malgun Gothic", "Segoe UI", system-ui, sans-serif';
@@ -635,16 +638,25 @@ export function createIromeTheme(requestedMode: ThemeMode, chain: DesignKey = 's
           { props: { variant: 'outlined', color: 'primary' }, style: { borderColor: sd ? SYMBOL_DARK.line : dark ? IROME_LOGO.limeLine : alpha(accent, 0.55) } },
         ],
       },
+      // 入力欄・プルダウンの幅の上限。ホームの送金フォームの「送信先」欄と同じ。広い画面でも、どの画面の入力欄もこれ以上は伸ばさない。
+      MuiTextField: { styleOverrides: { root: { maxWidth: FIELD_MAX_WIDTH } } },
       MuiOutlinedInput: {
         styleOverrides: {
           root: {
+            maxWidth: FIELD_MAX_WIDTH,
             borderRadius: tokens.field.radius,
             backgroundColor: tokens.field.bg,
             '& .MuiOutlinedInput-notchedOutline': { borderColor: 'transparent' },
             '&:hover': { backgroundColor: fieldFillHover },
             '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'transparent' },
+            // 使えない状態（disabled）でも枠線は出さない（MUI の既定は、使えない欄にだけ灰色の枠線を付けるため、ほかの欄と見た目が変わってしまう）。
+            '&.Mui-disabled .MuiOutlinedInput-notchedOutline': { borderColor: 'transparent' },
             '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: alpha(accent, 0.7), borderWidth: 1 },
             '&.Mui-error .MuiOutlinedInput-notchedOutline': { borderColor: errorMain },
+            // size="small" の入力欄・プルダウンも、ホームの送金フォーム（標準サイズ）と同じ高さ・文字の大きさにする。
+            fontSize: '1rem',
+            '&.MuiInputBase-sizeSmall.MuiInputBase-multiline': { padding: '16.5px 14px' },
+            '& .MuiInputBase-inputSizeSmall:not(.MuiInputBase-inputMultiline)': { paddingTop: '16.5px', paddingBottom: '16.5px', paddingLeft: '14px', fontSize: '1rem' },
           },
         },
       },
@@ -665,8 +677,8 @@ export function createIromeTheme(requestedMode: ThemeMode, chain: DesignKey = 's
         },
       },
       MuiTabs: { styleOverrides: { indicator: { height: 3, borderRadius: 3, background: gradient } } },
-      // タブは、白いカードの外でIROME模様の上に置かれることがある。選ばれていないタブの文字は、明るいテーマでは濃い黒にして、模様と重なっても読めるようにする。
-      MuiTab: { styleOverrides: { root: dark ? {} : { '&:not(.Mui-selected)': { color: '#111', opacity: 1 } } } },
+      // タブの文字は常に太字。選ばれていないタブは灰色（マイアカウント／マイ連絡先の切り替えと同じ text.disabled）にして、選択中のタブと見分ける。
+      MuiTab: { styleOverrides: { root: ({ theme }) => ({ fontWeight: 700, '&:not(.Mui-selected)': { color: theme.palette.text.disabled, opacity: 1 } }) } },
       MuiLinearProgress: { styleOverrides: { bar: { background: gradient } } },
       MuiChip: { styleOverrides: { root: { borderRadius: buttonRadius } } },
       MuiCheckbox: { defaultProps: { color: 'primary' } },

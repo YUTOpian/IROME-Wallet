@@ -20,19 +20,21 @@ export default function PaperWalletButton({ source }: PaperWalletButtonProps) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   // Starts on the network the app is on (mijin v2 has no choice here - it falls back to mainnet).
-  // Recovery-phrase sheet only: add the private key of each account the profile shows as page 2 onwards.
+  // Recovery-phrase sheet only: add the private key of each account the profile shows (including accounts added later
+  // from a private key) as page 2 onwards.
   const [withKeys, setWithKeys] = useState(true);
   const [network, setNetwork] = useState<PublicNetwork>(() => (getNetwork() === 'testnet' ? 'testnet' : 'mainnet'));
 
   if (source == null) return null;
-  const accountCount = source.kind === 'mnemonic' ? source.accounts?.length ?? 0 : 0;
+  // 表示中のアカウント（インデックス）に、後から秘密鍵で足したアカウントを加えた数。
+  const accountCount = source.kind === 'mnemonic' ? (source.accounts?.length ?? 0) + (source.importedKeys?.length ?? 0) : 0;
 
   const onClick = async () => {
     if (busy) return;
     setBusy(true);
     setFailed(false);
     try {
-      await downloadPaperWallet(source.kind === 'mnemonic' ? { ...source, network, accounts: withKeys ? source.accounts : undefined } : { ...source, network });
+      await downloadPaperWallet(source.kind === 'mnemonic' ? { ...source, network, accounts: withKeys ? source.accounts : undefined, importedKeys: withKeys ? source.importedKeys : undefined } : { ...source, network });
     } catch (e) {
       // Never log the secret itself - only that something went wrong.
       console.error('PaperWalletButton: failed to build the paper wallet', e instanceof Error ? e.message : 'unknown error');

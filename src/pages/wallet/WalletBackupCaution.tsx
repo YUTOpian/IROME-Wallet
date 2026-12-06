@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { handOverPassword } from '../../lib/passedPassword';
 import { Box, Button, Typography } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -21,10 +21,26 @@ export default function WalletBackupCaution() {
   // SettingsTop's goToBackup), 'key' when reached from a specific wallet's own settings
   // screen (see WalletSettings) - controls whether the next screen (WalletBackup) reveals
   // the private key or the recovery phrase.
-  const mode = searchParams.get('mode') === 'mnemonic' ? 'mnemonic' : 'key';
+  const requestedMode = searchParams.get('mode') === 'mnemonic' ? 'mnemonic' : 'key';
+  // 秘密鍵だけでインポートしたプロファイルにはニーモニックが無いので、ニーモニックを求められても秘密鍵の案内にする。
+  const [keyOnly, setKeyOnly] = useState(false);
+  useEffect(() => {
+    if (requestedMode !== 'mnemonic') return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const wallet = id.length === 0 ? await WalletsHelper.getActiveAny() : await WalletsHelper.get(id);
+        if (wallet && !cancelled) setKeyOnly(await WalletsHelper.isKeyProfile(wallet.id));
+      } catch (e) {
+        console.error('WalletBackupCaution: could not tell whether the profile has a recovery phrase', e);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [id, requestedMode]);
+  const mode = requestedMode === 'mnemonic' && !keyOnly ? 'mnemonic' : 'key';
 
   const backParam = back ? `&back=${encodeURIComponent(back)}` : '';
-  const modeParam = mode === 'mnemonic' ? '&mode=mnemonic' : '';
+  const modeParam = requestedMode === 'mnemonic' ? '&mode=mnemonic' : '';
 
   const cautionTitleKey = mode === 'mnemonic' ? 'wallet.mnemonic_caution_title' : 'wallet.key_caution_title';
   const cautionMessageLines = mode === 'mnemonic'
@@ -39,7 +55,7 @@ export default function WalletBackupCaution() {
   // The popup is dismissed by tapping outside it, which leaves this screen as it is.
   const onOk = async () => {
     try {
-      const wallet = id.length === 0 ? await WalletsHelper.getActive() : await WalletsHelper.get(id);
+      const wallet = id.length === 0 ? await WalletsHelper.getActiveAny() : await WalletsHelper.get(id);
       if (wallet && (await PinCodeHelper.hasSavedCode(wallet.profileKey))) {
         setProfileKey(wallet.profileKey);
         setShowPinDialog(true);

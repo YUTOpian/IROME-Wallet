@@ -9,7 +9,7 @@ import { useEffectiveTheme } from './theme/useThemeChoices'
 import { alpha } from '@mui/material/styles'
 import { resolveDesign } from './theme/designScope'
 import { router } from './router'
-import { Storage, WalletsHelper } from './lib/storage'
+import { Storage, WalletsHelper, hasSeenProfile, markProfileSeen } from './lib/storage'
 import { selectActiveCustomTheme, useAppStore } from './store/appStore'
 import { sanitizeCustomTheme } from './theme/customTheme'
 import { applyTabIdentity } from './theme/tabIdentity'
@@ -107,8 +107,30 @@ function ThemedApp() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ThemedApp />
-  </StrictMode>,
-)
+// プロファイルが1つも無い状態で、はじめて起動したとき（この端末でプロファイルを持ったことが無いとき）は、保存されているテーマに関わらず、必ず「色目」にする。
+// 前に選んだ Symbolダークなどが残っていても、はじめての画面は色目で出す。最初の画面を描く前に確かめる。
+// 保存データが読めないときは、アプリが開かなくならないよう、短い待ちで諦めてそのまま開く。
+async function applyFirstRunTheme() {
+  try {
+    const hasProfile = await Promise.race([
+      WalletsHelper.hasAny(),
+      new Promise<null>((resolve) => { window.setTimeout(() => resolve(null), 1500); }),
+    ]);
+    if (hasProfile === null) return; // 読み込みが間に合わなかった: 何も変えない
+    if (hasProfile) { markProfileSeen(); return; }
+    // すべて削除したあとの起動は対象外（前にプロファイルを持ったことがあれば、選んでいたテーマのまま）。
+    if (hasSeenProfile()) return;
+    const { themeMode, setThemeMode } = useAppStore.getState();
+    if (themeMode !== 'irome') setThemeMode('irome');
+  } catch (e) {
+    console.error('Failed to check for saved profiles', e);
+  }
+}
+
+void applyFirstRunTheme().then(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ThemedApp />
+    </StrictMode>,
+  );
+});

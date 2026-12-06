@@ -16,6 +16,7 @@ import type { SentProps } from '../../lib/withFormReset';
 import { Field, FormRow, SectionCard, mono } from '../multisig/parts';
 import { DaoAction, LoadingBox, useDao } from './daoUi';
 import { cardRadius } from '../../theme/cardRadius';
+import { UnitAdornment, amountBoxSx, amountInputStyle } from '../../components/mosaicBox';
 
 /** DAO アカウントが持っているモザイク 1 種類ぶん。 */
 interface Holding {
@@ -159,13 +160,13 @@ const WalletSend = withFormReset<{ holding: Holding; onBack: () => void }>(funct
         <Alert severity="info" sx={{ mb: 1 }}>{t('dao.wallet_send_note')}</Alert>
         {holding.id === currencyId && <Alert severity="warning" sx={{ mb: 1 }}>{t('dao.wallet_xym_note')}</Alert>}
         {!holding.transferable && !holding.own && <Alert severity="warning" sx={{ mb: 1 }}>{t('dao.wallet_nontransferable')}</Alert>}
-        <FormRow label={t('dao.wallet_f_addresses')} hint={t('dao.gov_hint_addresses', { max: MAX_DAO_ITEMS, per: MAX_DAO_INNER })} top>
+        <FormRow labelWidth={212} label={t('dao.wallet_f_addresses')} hint={t('dao.gov_hint_addresses', { max: MAX_DAO_ITEMS, per: MAX_DAO_INNER })} top>
           <Field ariaLabel={t('dao.wallet_f_addresses')} multiline minRows={3} value={addressText} onChange={(e) => setAddressText(e.target.value)} error={badOnes.length > 0 || tooMany} helperText={`${addresses.length}`} htmlInput={{ style: { fontFamily: 'monospace' } }} />
         </FormRow>
-        <FormRow label={t('dao.wallet_f_amount')} hint={t('dao.wallet_hint_amount', { held, div: holding.divisibility })}>
-          <Field ariaLabel={t('dao.wallet_f_amount')} value={amountText} onChange={(e) => setAmountText(e.target.value)} error={(amountText !== '' && amount === null) || shortStock} htmlInput={{ inputMode: 'decimal' }} />
+        <FormRow labelWidth={212} label={t('dao.wallet_f_amount')} hint={t('dao.wallet_hint_amount', { held, div: holding.divisibility })}>
+          <Field ariaLabel={t('dao.wallet_f_amount')} value={amountText} onChange={(e) => setAmountText(e.target.value)} error={(amountText !== '' && amount === null) || shortStock} sx={amountBoxSx} endAdornment={<UnitAdornment symbol={holding.label} />} htmlInput={{ inputMode: 'decimal', style: amountInputStyle }} />
         </FormRow>
-        <FormRow label={t('dao.f_message')}>
+        <FormRow labelWidth={212} label={t('dao.f_message')}>
           <Field ariaLabel={t('dao.f_message')} value={message} onChange={(e) => setMessage(e.target.value)} error={!msgOk} helperText={`${byteLength(message)} / ${DESCRIPTION_MAX_BYTES * 5} bytes`} />
         </FormRow>
         {badOnes.length > 0 && <Alert severity="error" sx={{ mt: 1 }}>{t('dao.gov_err_address', { address: badOnes[0] })}</Alert>}

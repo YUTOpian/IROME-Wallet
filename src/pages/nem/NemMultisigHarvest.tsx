@@ -30,7 +30,7 @@ import { getNemNetworkConfig } from '../../lib/nem/network';
 import { NEM_IMPORTANCE_TRANSFER_FEE, NEM_MULTISIG_WRAPPER_FEE } from '../../lib/nem/tx';
 import { formatAtomic } from '../../lib/symbol/amount';
 import { useAppStore } from '../../store/appStore';
-import { Field, FormRow, SectionCard, ValueBox } from '../multisig/parts';
+import { Field, FlatSectionsContext, FormRow, SectionCard, ValueBox } from '../multisig/parts';
 import { classifyNemMultisigError } from './multisigParts';
 import { nemXem } from './parts';
 import NemHarvestBlocksPanel from './NemHarvestBlocksPanel';
@@ -47,7 +47,7 @@ const REVEAL_MS = 60_000; // how long the remote private key stays on screen
 //  1. 有効化: an importance transfer in the name of the multisig account (this wallet signs the wrapper; the
 //     other cosigners sign it on the マルチシグ screen when more than one signature is needed).
 //  2. ハーベスト開始: the remote account's private key goes to the chosen node.
-export default function NemMultisigHarvest() {
+export default function NemMultisigHarvest({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -341,7 +341,7 @@ export default function NemMultisigHarvest() {
   );
 
   const remoteAddressRow = (
-    <FormRow label={t('nemharvest.remote_address')}>
+    <FormRow labelWidth={236} label={t('nemharvest.remote_address')}>
       <ValueBox>{remoteAddress || t('nemmsharvest.remote_unknown')}</ValueBox>
     </FormRow>
   );
@@ -355,7 +355,7 @@ export default function NemMultisigHarvest() {
         <>
           <Typography variant="body2" sx={{ lineHeight: 1.9, mb: 1 }}>{t('nemmsharvest.custom_about')}</Typography>
           {remoteStatus === 'ACTIVE' && isActivator !== true && <Alert severity="info" sx={{ mb: 1 }}>{t('nemmsharvest.custom_takeover_hint')}</Alert>}
-          <FormRow label={t('nemmsharvest.custom_public_label')} top>
+          <FormRow labelWidth={236} label={t('nemmsharvest.custom_public_label')} top>
             <Field
               ariaLabel={t('nemmsharvest.custom_public_label')}
               value={customInput}
@@ -365,7 +365,7 @@ export default function NemMultisigHarvest() {
               htmlInput={{ autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }}
             />
           </FormRow>
-          {customAddress && <FormRow label={t('nemharvest.remote_address')}><ValueBox>{customAddress}</ValueBox></FormRow>}
+          {customAddress && <FormRow labelWidth={236} label={t('nemharvest.remote_address')}><ValueBox>{customAddress}</ValueBox></FormRow>}
           {customAddress && remoteStatus === 'ACTIVE' && (
             <Typography variant="body2" sx={{ color: customIsActive === true ? 'success.main' : customIsActive === false ? 'error.main' : 'text.secondary', mt: 0.5 }}>
               {customIsActive === true ? t('nemmsharvest.custom_active_yes') : customIsActive === false ? t('nemmsharvest.custom_active_no') : t('nemmsharvest.custom_active_unknown')}
@@ -426,12 +426,12 @@ export default function NemMultisigHarvest() {
         <>
           <Typography variant="body2" sx={{ lineHeight: 1.9, mb: 2 }}>{t('nemmsharvest.keys_about')}</Typography>
           <Alert severity="warning" sx={{ mb: 2 }}>{t('nemmsharvest.keys_caution')}</Alert>
-          <FormRow label={t('nemmsharvest.account_label')}><ValueBox>{account}</ValueBox></FormRow>
+          <FormRow labelWidth={236} label={t('nemmsharvest.account_label')}><ValueBox>{account}</ValueBox></FormRow>
           {remoteAddressRow}
-          <FormRow label={t('nemmsharvest.key_public')}>
+          <FormRow labelWidth={236} label={t('nemmsharvest.key_public')}>
             <ValueBox>{remotePublicKey || t('nemmsharvest.remote_unknown')}</ValueBox>
           </FormRow>
-          <FormRow label={t('nemmsharvest.key_private')}>
+          <FormRow labelWidth={236} label={t('nemmsharvest.key_private')}>
             <ValueBox>
               <Box component="span" sx={{ ...mono, userSelect: 'text', color: revealed ? 'error.main' : 'text.secondary' }}>
                 {revealed && revealed.account === account ? revealed.privateKey : t('nemmsharvest.key_hidden')}
@@ -453,19 +453,19 @@ export default function NemMultisigHarvest() {
         </>
       ) : tab === 'status' ? (
         <>
-          <FormRow label={t('nemmsharvest.account_label')}><ValueBox>{account}</ValueBox></FormRow>
+          <FormRow labelWidth={236} label={t('nemmsharvest.account_label')}><ValueBox>{account}</ValueBox></FormRow>
           {state && (
             <>
-              <FormRow label={t('nemharvest.balance')}><ValueBox>{nemXem(state.balance)}</ValueBox></FormRow>
-              <FormRow label={t('nemharvest.vested')}><ValueBox>{nemXem(state.vestedBalance)}</ValueBox></FormRow>
-              <FormRow label={t('nemharvest.min_vested')}><ValueBox>{nemXem(NEM_MIN_HARVEST_VESTED)}</ValueBox></FormRow>
-              <FormRow label={t('nemharvest.harvested_blocks')}><ValueBox>{state.harvestedBlocks}</ValueBox></FormRow>
+              <FormRow labelWidth={236} label={t('nemharvest.balance')}><ValueBox>{nemXem(state.balance)}</ValueBox></FormRow>
+              <FormRow labelWidth={236} label={t('nemharvest.vested')}><ValueBox>{nemXem(state.vestedBalance)}</ValueBox></FormRow>
+              <FormRow labelWidth={236} label={t('nemharvest.min_vested')}><ValueBox>{nemXem(NEM_MIN_HARVEST_VESTED)}</ValueBox></FormRow>
+              <FormRow labelWidth={236} label={t('nemharvest.harvested_blocks')}><ValueBox>{state.harvestedBlocks}</ValueBox></FormRow>
             </>
           )}
-          <FormRow label={t('nemharvest.remote_status')}><ValueBox>{remoteLabel[remoteStatus] ?? remoteLabel.UNKNOWN}</ValueBox></FormRow>
+          <FormRow labelWidth={236} label={t('nemharvest.remote_status')}><ValueBox>{remoteLabel[remoteStatus] ?? remoteLabel.UNKNOWN}</ValueBox></FormRow>
           {remoteAddressRow}
-          <FormRow label={t('nemmsharvest.activator_label')}><ValueBox>{activatorText}</ValueBox></FormRow>
-          <FormRow label={t('nemharvest.node_status')}>
+          <FormRow labelWidth={236} label={t('nemmsharvest.activator_label')}><ValueBox>{activatorText}</ValueBox></FormRow>
+          <FormRow labelWidth={236} label={t('nemharvest.node_status')}>
             <ValueBox>{running ? t('nemharvest.node_running') : nodeStatus === 'LOCKED' ? t('nemharvest.node_stopped') : t('nemharvest.unknown')}</ValueBox>
           </FormRow>
           {!remoteAddress && <Alert severity="info" sx={{ mt: 1 }}>{t('nemmsharvest.check_hint')}</Alert>}
@@ -478,11 +478,11 @@ export default function NemMultisigHarvest() {
         <>
           {plan.vestedShort && <Alert severity="warning" sx={{ mb: 2 }}>{t('nemharvest.vested_short', { amount: nemXem(NEM_MIN_HARVEST_VESTED) })}</Alert>}
           <Typography variant="body2" sx={{ lineHeight: 1.9, mb: 2 }}>{t('nemmsharvest.step1_about')}</Typography>
-          <FormRow label={t('nemmsharvest.account_label')}><ValueBox>{account}</ValueBox></FormRow>
+          <FormRow labelWidth={236} label={t('nemmsharvest.account_label')}><ValueBox>{account}</ValueBox></FormRow>
           {!useCustom && remoteAddressRow}
-          <FormRow label={t('nemmultisig.inner_fee_row')}><Typography>{nemXem(NEM_IMPORTANCE_TRANSFER_FEE)}</Typography></FormRow>
-          <FormRow label={t('nemmultisig.wrapper_fee_row')}><Typography>{nemXem(NEM_MULTISIG_WRAPPER_FEE)}</Typography></FormRow>
-          <FormRow label={t('multisig.approval_row')}><Typography>{info ? `${required} / ${info.cosignatories.length}` : '–'}</Typography></FormRow>
+          <FormRow labelWidth={236} label={t('nemmultisig.inner_fee_row')}><Typography>{nemXem(NEM_IMPORTANCE_TRANSFER_FEE)}</Typography></FormRow>
+          <FormRow labelWidth={236} label={t('nemmultisig.wrapper_fee_row')}><Typography>{nemXem(NEM_MULTISIG_WRAPPER_FEE)}</Typography></FormRow>
+          <FormRow labelWidth={236} label={t('multisig.approval_row')}><Typography>{info ? `${required} / ${info.cosignatories.length}` : '–'}</Typography></FormRow>
           {plan.ownShort && <Alert severity="warning" sx={{ mt: 1 }}>{t('nemmsharvest.own_short')}</Alert>}
           {plan.multisigShort && <Alert severity="warning" sx={{ mt: 1 }}>{t('nemmsharvest.multisig_short')}</Alert>}
           {remoteActions}
@@ -495,13 +495,13 @@ export default function NemMultisigHarvest() {
           {remoteStatus === 'ACTIVE' && isActivator === null && <Alert severity="info" sx={{ mb: 2 }}>{t('nemmsharvest.unknown_activator_note')}</Alert>}
           {plan.vestedShort && <Alert severity="warning" sx={{ mb: 2 }}>{t('nemharvest.vested_short', { amount: nemXem(NEM_MIN_HARVEST_VESTED) })}</Alert>}
 
-          <FormRow label={t('nemharvest.node_label')}>
+          <FormRow labelWidth={236} label={t('nemharvest.node_label')}>
             <OptionSelect exclusive fullWidth size="small" color="primary" value={nodeMode} onChange={(_, v: NodeMode | null) => { if (v) setNodeMode(v); }}>
               <OptionItem value="list">{t('nemharvest.node_from_list')}</OptionItem>
               <OptionItem value="manual">{t('nemharvest.node_manual')}</OptionItem>
             </OptionSelect>
           </FormRow>
-          <FormRow label={nodeMode === 'list' ? t('nemharvest.node_select') : t('nemharvest.node_url_label')} top>
+          <FormRow labelWidth={236} label={nodeMode === 'list' ? t('nemharvest.node_select') : t('nemharvest.node_url_label')} top>
             {nodeMode === 'list' ? (
               candidates.length === 0 ? (
                 <Alert severity="warning">{t('nemharvest.no_nodes')}</Alert>
@@ -522,7 +522,7 @@ export default function NemMultisigHarvest() {
             )}
           </FormRow>
           {slots && (
-            <FormRow label={t('nemharvest.node_status')}>
+            <FormRow labelWidth={236} label={t('nemharvest.node_status')}>
               <Typography sx={{ color: slotsFull ? 'warning.main' : 'text.primary' }}>
                 {slotsFull ? t('nemharvest.slots_full') : t('nemharvest.slots', { free: Math.max(slots.max - slots.used, 0), max: slots.max })}
               </Typography>
@@ -537,10 +537,11 @@ export default function NemMultisigHarvest() {
   );
 
   return (
-    <Box sx={{ minHeight: '100vh', pb: 4 }}>
-      <BackButton onBack={() => navigate('/multisig')} />
-      <CardFrame>
-      <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
+    <Box sx={embedded ? undefined : { minHeight: '100vh', pb: 4 }}>
+      {!embedded && <BackButton onBack={() => navigate('/multisig')} />}
+      {embedded ? (
+        <FlatSectionsContext.Provider value>
+      <Box sx={{ width: '100%', px: 0, py: 0, boxSizing: 'border-box', textAlign: 'left' }}>
         <Alert severity="info" sx={{ mb: 2 }}>{t('nemmsharvest.about')}</Alert>
 
         {failed && (
@@ -556,7 +557,59 @@ export default function NemMultisigHarvest() {
           <>
             {/* 対象のマルチシグアカウント */}
             <SectionCard>
-              <FormRow label={t('nemmsharvest.account_label')}>
+              <FormRow labelWidth={236} label={t('nemmsharvest.account_label')}>
+                <Field select ariaLabel={t('nemmsharvest.account_label')} value={account} onChange={(e) => setAccount(e.target.value)}>
+                  {accounts.map((a) => <MenuItem key={a} value={a} sx={{ ...mono, whiteSpace: 'normal' }}>{a}</MenuItem>)}
+                </Field>
+              </FormRow>
+              {info && (
+                <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 0.5 }}>
+                  {t('nemmultisig.threshold_text', { approval: required, count: info.cosignatories.length })}
+                </Typography>
+              )}
+            </SectionCard>
+
+            {/* 状況 */}
+            <SectionCard>
+              <Box sx={{ display: 'flex', gap: 2 }}>
+                {stat(t('nemharvest.status_title'), (
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Tooltip title={t('nemharvest.reload')}>
+                      <span>
+                        <IconButton color="primary" size="small" onClick={() => { setTick((n) => n + 1); void loadNode(); }} disabled={loading} aria-label={t('nemharvest.reload')}><RefreshIcon /></IconButton>
+                      </span>
+                    </Tooltip>
+                    <Box component="span" sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: stateColor, flexShrink: 0 }} />
+                    <Typography sx={{ color: 'primary.main' }}>{stateText}</Typography>
+                  </Box>
+                ))}
+                {stat(t('nemharvest.balance'), bigNumber(state ? formatAtomic(state.balance, NEM_CURRENCY_DIVISIBILITY) : '–'))}
+              </Box>
+            </SectionCard>
+            {mainCard}
+          </>
+        )}
+      </Box>
+        </FlatSectionsContext.Provider>
+      ) : (
+      <CardFrame>
+      <Box sx={{ width: '100%', maxWidth: { md: 704 }, px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
+        <Alert severity="info" sx={{ mb: 2 }}>{t('nemmsharvest.about')}</Alert>
+
+        {failed && (
+          <Alert severity="warning" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => setTick((n) => n + 1)}>{t('nemharvest.retry')}</Button>}>
+            {t('nemharvest.load_failed')}
+          </Alert>
+        )}
+
+        {!walletId && <Typography>{t('nemharvest.no_wallet')}</Typography>}
+        {walletId && accounts.length === 0 && !loading && <Alert severity="warning" sx={{ mb: 2 }}>{t('multisig.no_account')}</Alert>}
+
+        {walletId && accounts.length > 0 && (
+          <>
+            {/* 対象のマルチシグアカウント */}
+            <SectionCard>
+              <FormRow labelWidth={236} label={t('nemmsharvest.account_label')}>
                 <Field select ariaLabel={t('nemmsharvest.account_label')} value={account} onChange={(e) => setAccount(e.target.value)}>
                   {accounts.map((a) => <MenuItem key={a} value={a} sx={{ ...mono, whiteSpace: 'normal' }}>{a}</MenuItem>)}
                 </Field>
@@ -590,6 +643,7 @@ export default function NemMultisigHarvest() {
         )}
       </Box>
       </CardFrame>
+      )}
 
       <MessageDialog
         open={pending !== null && !passwordOnly && !confirmed}

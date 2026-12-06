@@ -170,8 +170,7 @@ export default function NftViewer() {
         <Alert severity="info" sx={{ mt: 2 }}>{t('nftviewer.caution')}</Alert>
 
         <Box sx={{ mt: 3, display: 'flex', gap: 1, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-          <TextField
-            size="small" label={t('nftviewer.lookup_label')} value={lookupText} sx={{ width: { xs: '100%', sm: 360 } }}
+          <TextField label={t('nftviewer.lookup_label')} value={lookupText} sx={{ width: { xs: '100%', sm: 360 } }}
             onChange={(e) => setLookupText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void lookup(); }}
             error={lookupError !== ''} helperText={lookupError || ' '}

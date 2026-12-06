@@ -57,6 +57,11 @@ ok(!withCred('https://user:pass@192.168.0.1/'), 'internal hosts stay blocked (li
 ok(withCred('https://user:pass@192.168.0.1/', HTTP, true), 'both off: internal host with credentials is allowed');
 // isInternalHost 単体
 ok(isInternalHost('') && isInternalHost('[::1]') && isInternalHost('::1') && isInternalHost('10.1.2.3') && !isInternalHost('example.com') && !isInternalHost('93.184.216.34'), 'isInternalHost basics');
+// IPv4互換（::a.b.c.d）・Teredo・ローカル用 NAT64 でも、自分のPC・LAN を指せない
+for (const h of ['[::7f00:1]', '[::127.0.0.1]', '[::a00:1]', '[::c0a8:1]', '[2001:0:4136:e378:8000:63bf:3fff:fdd2]', '[64:ff9b:1::7f00:1]']) {
+  ok(isInternalHost(new URL(`http://${h}/`).hostname), `internal: ${h}`);
+}
+ok(!isInternalHost(new URL('http://[2606:4700::1111]/').hostname) && !isInternalHost(new URL('http://[2001:db8::1]/').hostname), 'public IPv6 stays allowed');
 // 返す URL は正規化されたもの
 ok(checkOutboundUrl('HTTPS://Symbol.FYI/a b', HTTP, '') === 'https://symbol.fyi/a%20b', 'the normalised URL is returned');
 

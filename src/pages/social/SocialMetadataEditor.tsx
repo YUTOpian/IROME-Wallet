@@ -1,3 +1,4 @@
+import { LabelWithHint } from '../../components/HintIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
@@ -211,8 +212,7 @@ export default function SocialMetadataEditor({ embedded = false, account, onClos
     <Box sx={rootSx}>
       {!embedded && <BackButton onBack={onBack} back="/account" />}
       <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left', maxWidth: 640, mx: 'auto' }}>
-        {!embedded && <Typography sx={{ fontWeight: 'bold', fontSize: '1.3rem', mb: 1 }}>{t('social.title')}</Typography>}
-        <Alert severity="info" sx={{ mb: 2 }}>{t('social.lead')}</Alert>
+        {!embedded && <Typography component="div" sx={{ fontWeight: 'bold', fontSize: '1.3rem', mb: 2 }}><LabelWithHint label={t('social.title')} hint={t('social.lead')} /></Typography>}
 
         {(accounts.signers.length > 0 || accounts.accountAddr !== '' || accounts.selfIsMultisig || address !== '') && (<SectionCard>
         <CosignAccountPicker accounts={accounts} onPick={() => { setForm(EMPTY); setTouched({}); }} lockText={aggQuote ? xym(aggQuote.lockAmount) : null} />

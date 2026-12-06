@@ -79,7 +79,7 @@ const Request = withFormReset<{ item: DaoMosaic; onBack: () => void }>(function 
         })}
         onSent={() => { reload(); onSent(); onBack(); }}
       >
-        <FormRow label={t('dao.f_quantity')}>
+        <FormRow labelWidth={156} label={t('dao.f_quantity')}>
           <Field ariaLabel={t('dao.f_quantity')} value={qtyText} onChange={(e) => setQtyText(e.target.value)} error={(qtyText !== '' && qty === null) || overStock || overPoints} htmlInput={{ inputMode: 'numeric' }} />
         </FormRow>
         {overStock && <Alert severity="error" sx={{ mt: 1 }}>{t('dao.err_exchange_stock')}</Alert>}
@@ -121,20 +121,20 @@ const SetItem = withFormReset<object>(function SetItem({ onSent }: SentProps) {
           })}
           onSent={() => { reload(); onSent(); }}
         >
-          <FormRow label={t('dao.exchange_reward')}>
+          <FormRow labelWidth={156} label={t('dao.exchange_reward')}>
             <Field select ariaLabel={t('dao.exchange_reward')} value={rewardId} onChange={(e) => setRewardId(e.target.value)}>
               {rewards.map((m) => <MenuItem key={m.id} value={m.id}>{m.name} <Typography component="span" variant="caption" sx={{ ml: 1, ...mono }}>{m.namespace || m.id}</Typography></MenuItem>)}
             </Field>
           </FormRow>
-          <FormRow label={t('dao.exchange_point')}>
+          <FormRow labelWidth={156} label={t('dao.exchange_point')}>
             <Field select ariaLabel={t('dao.exchange_point')} value={pointId} onChange={(e) => setPointId(e.target.value)}>
               {points.map((m) => <MenuItem key={m.id} value={m.id}>{m.name} <Typography component="span" variant="caption" sx={{ ml: 1, ...mono }}>{m.namespace || m.id}</Typography></MenuItem>)}
             </Field>
           </FormRow>
-          <FormRow label={t('dao.f_cost')} hint={t('dao.hint_cost')}>
+          <FormRow labelWidth={156} label={t('dao.f_cost')} hint={t('dao.hint_cost')}>
             <Field ariaLabel={t('dao.f_cost')} value={costText} onChange={(e) => setCostText(e.target.value)} error={costText !== '' && cost === null} htmlInput={{ inputMode: 'numeric' }} />
           </FormRow>
-          <FormRow label={t('dao.f_description')}>
+          <FormRow labelWidth={156} label={t('dao.f_description')}>
             <Field ariaLabel={t('dao.f_description')} value={description} onChange={(e) => setDescription(e.target.value)} error={description !== '' && !descOk} helperText={`${byteLength(description)} / ${DESCRIPTION_MAX_BYTES} bytes`} />
           </FormRow>
         </DaoAction>

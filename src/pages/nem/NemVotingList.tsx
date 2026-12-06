@@ -137,7 +137,6 @@ export default function NemVotingList() {
         <Typography sx={{ mb: 0.5, fontWeight: 'bold' }}>{t('nemvoting.open_by_address')}</Typography>
         <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', maxWidth: 640 }}>
           <TextField
-            size="small"
             fullWidth
             placeholder={t('nemvoting.address_placeholder')}
             value={addressInput}
@@ -157,7 +156,6 @@ export default function NemVotingList() {
         <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 1.5 }}>{t('nemvoting.list_hint')}</Typography>
         <TextField
           select
-          size="small"
           value={filter}
           onChange={(e) => setFilter(e.target.value as Filter)}
           slotProps={{ htmlInput: { 'aria-label': t('nemvoting.polls_title') } }}

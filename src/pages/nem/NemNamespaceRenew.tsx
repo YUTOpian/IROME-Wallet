@@ -18,9 +18,11 @@ import { getNemNetworkConfig } from '../../lib/nem/network';
 import { NEM_MULTISIG_WRAPPER_FEE, NEM_PROVISION_TX_FEE, nemNamespaceRentalFee, nemNamespaceSinkAddress } from '../../lib/nem/tx';
 import { NEM_RENEW_DAYS, nemExtendedExpiryMs, nemRemainingDays, renewableNemNamespaces } from '../../lib/nem/namespaceRenew';
 import { useAppStore } from '../../store/appStore';
-import { ConfirmRows, CostBox, classifyNemError, nemXem } from './parts';
+import { CostBox, classifyNemError, nemXem } from './parts';
 import { classifyNemMultisigError } from './multisigParts';
 import { fieldBoxSx } from '../../components/fieldBox';
+import ConfirmLayout from '../../components/ConfirmLayout';
+import type { ConfirmRow } from '../../components/ConfirmLayout';
 
 type Mode = 'normal' | 'multisig';
 type Step = 'form' | 'confirm';
@@ -165,7 +167,7 @@ function NemNamespaceRenew({ initialName, onDone, lockedAccount, onSent }: NemNa
 
   // ============================ confirm ============================
   if (step === 'confirm' && ns) {
-    const rows: { label: string; value: string; big?: boolean }[] = [
+    const rows: ConfirmRow[] = [
       { label: t('namespace.table_name'), value: ns.name, big: true },
       { label: t('send.network'), value: `NEM ${netCfg.label}` },
       ...(isMultisig ? [{ label: t('nemns.renew_multisig_account'), value: account }] : []),
@@ -173,16 +175,26 @@ function NemNamespaceRenew({ initialName, onDone, lockedAccount, onSent }: NemNa
       { label: t('nemns.renew_period_label'), value: daysLabel },
       { label: t('nemns.renew_after_expiry'), value: date(nemExtendedExpiryMs(ns)) },
       { label: t('nemns.renew_sink'), value: nemNamespaceSinkAddress(netCfg.networkByte) },
-      { label: t('nemns.rental_fee'), value: nemXem(rental) },
-      { label: t('nemns.tx_fee'), value: nemXem(txFee) },
-      { label: t('nemns.total'), value: nemXem(total) },
+      { label: t('nemns.rental_fee'), value: nemXem(rental), cost: true },
+      { label: t('nemns.tx_fee'), value: nemXem(txFee), cost: true },
+      { label: t('nemns.total'), value: nemXem(total), cost: true, total: true },
     ];
     return (
       <Box sx={rootSx}>
         <BackButton onBack={() => setStep('form')} back="/namespace" />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <ConfirmRows rows={rows} />
-        </Box>
+        <ConfirmLayout
+          rows={rows}
+          costTitle={t('common.fee')}
+          footer={(
+            <>
+              <Typography>{sending ? t('nemns.renew_sending') : t('nemns.renew_confirm_ready')}</Typography>
+              <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPassword(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
+                {t('nemns.renew_confirm_password')}
+              </Button>
+
+            </>
+          )}
+        />
 
         <MessageDialog
           open={showCaution}
@@ -190,15 +202,6 @@ function NemNamespaceRenew({ initialName, onDone, lockedAccount, onSent }: NemNa
           texts={t('nemns.renew_confirm_dialog', { returnObjects: true }) as string[]}
           onClose={() => setShowCaution(false)}
         />
-
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{sending ? t('nemns.renew_sending') : t('nemns.renew_confirm_ready')}</Typography>
-            <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPassword(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
-              {t('nemns.renew_confirm_password')}
-            </Button>
-          </Box>
-        </Box>
 
         <PasswordDialog open={showPassword} mode="check" popup onClose={() => setShowPassword(false)} onPass={(pw) => { setShowPassword(false); onPassed(pw); }} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />

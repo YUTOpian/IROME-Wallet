@@ -1,10 +1,12 @@
 import { useState, useRef } from 'react';
 import type { ClipboardEvent, KeyboardEvent } from 'react';
-import { Box, Button, Typography, Dialog, IconButton, InputAdornment, Popper, Paper, List, ListItemButton, ListItemText } from '@mui/material';
+import { Box, Button, Typography, Dialog, IconButton, InputAdornment, Popper, Paper, List, ListItemButton, ListItemText, Tab, Tabs } from '@mui/material';
 import TextField from '../../components/TextField';
 import CloseIcon from '@mui/icons-material/Close';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Scanner } from '@yudiel/react-qr-scanner';
@@ -15,7 +17,11 @@ import KeystoreImportButton from '../../components/KeystoreImportButton';
 import QrImageButton from '../../components/QrImageButton';
 import { setPendingImport, setPendingKeyImport } from '../../lib/pendingImport';
 import type { KeystoreAccount } from '../../lib/keystore';
-import { MnemonicHelper } from '../../lib/symbol/hd';
+import { MnemonicHelper, PrivateKeyHelper } from '../../lib/symbol/hd';
+import { accountFromPrivateKey } from '../../lib/accounts';
+import { addressFromPublicKey } from '../../lib/symbol/crypto';
+import { nemAddressFromPublicKey } from '../../lib/nem/crypto';
+import { getNetworkConfig } from '../../lib/symbol/network';
 import { parseMnemonicQr } from '../../lib/symbol/mnemonicQr';
 import { cardRadius } from '../../theme/cardRadius';
 import ChainPicker from '../../components/ChainPicker';
@@ -25,6 +31,20 @@ import type { ChainChoice } from '../../lib/chain';
 // Symbol wallets use 24-word phrases; a 12-word phrase is accepted too (leave the rest blank).
 const MNEMONIC_LENGTH = 24;
 
+// 秘密鍵のQR（公式の Symbol ウォレットやペーパーウォレットの「アカウント」QR: type 2）か、16進数の文字列そのものから秘密鍵を取り出す。
+function privateKeyFromScan(decoded: string): string | null {
+  const text = decoded.trim();
+  if (PrivateKeyHelper.isValid(text)) return text;
+  try {
+    const json = JSON.parse(text) as { type?: number; data?: { privateKey?: unknown } };
+    const key = json?.data?.privateKey;
+    if (json?.type === 2 && typeof key === 'string' && PrivateKeyHelper.isValid(key)) return key;
+  } catch {
+    /* JSON ではない */
+  }
+  return null;
+}
+
 export default function WalletLoginImport() {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -33,6 +53,10 @@ export default function WalletLoginImport() {
   const setAppNetwork = useAppStore((s) => s.setNetwork);
   // インポートしたプロファイルで最初に開くチェーンとネットワーク（Symbol / NEM × メインネット / テストネット）。
   const [selected, setSelected] = useState<ChainChoice>({ chain: currentChain, network: appNetwork });
+  // 取り込む方法：ニーモニックフレーズ（インデックスのアカウントを復元）か、秘密鍵（アカウント1つだけのプロファイル）。
+  const [mode, setMode] = useState<'mnemonic' | 'key'>('mnemonic');
+  const [privateKey, setPrivateKey] = useState('');
+  const [showPrivateKey, setShowPrivateKey] = useState(false);
   const [words, setWords] = useState<string[]>(Array(MNEMONIC_LENGTH).fill(''));
   const [showScanner, setShowScanner] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -45,10 +69,13 @@ export default function WalletLoginImport() {
   const [highlight, setHighlight] = useState<number | null>(null);
   const wordRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  // ここで新しいプロファイルにできるのは、ニーモニックフレーズか、キーストアファイル（秘密鍵1本）。
-  // 秘密鍵そのものの入力は、メニューの「アカウント」から現在のプロファイルに追加する。
+  // ここで新しいプロファイルにできるのは、ニーモニックフレーズ、秘密鍵、キーストアファイル（秘密鍵1本）。
+  // 秘密鍵（とキーストア）から作ったプロファイルは、選んだチェーンのアカウント1つだけ。ニーモニックが無いので、あとからアカウントは追加できない。
   const key = words.join(' ').trim();
-  const isValidInput = key.length > 0 && MnemonicHelper.isValid(key);
+  const isValidMnemonic = key.length > 0 && MnemonicHelper.isValid(key);
+  const keyText = privateKey.trim();
+  const isValidKey = PrivateKeyHelper.isValid(keyText);
+  const isValidInput = mode === 'key' ? isValidKey : isValidMnemonic;
 
   // Distributes a run of whitespace-separated words across the 12 boxes, starting at
   // startIndex. Used both for typing a space/enter to move on, and for pasting a full
@@ -139,6 +166,12 @@ export default function WalletLoginImport() {
   // of a paper wallet. A plain list of words is still accepted.
   const onDecodeQr = (decoded: string) => {
     setShowScanner(false);
+    if (mode === 'key') {
+      const scanned = privateKeyFromScan(decoded);
+      if (scanned) setPrivateKey(PrivateKeyHelper.normalize(scanned));
+      else setErrorMessage(t('wallet.invalid_key'));
+      return;
+    }
     const qr = parseMnemonicQr(decoded);
     if (qr?.encrypted) setEncryptedQr({ ciphertext: qr.ciphertext, salt: qr.salt });
     else fillWords(qr ? qr.mnemonic : decoded);
@@ -157,6 +190,29 @@ export default function WalletLoginImport() {
     navigate('/wallet/login/accounts');
   };
 
+  // 秘密鍵: 鍵を次の画面（プロファイル名とパスワード）に渡して、秘密鍵1本だけのプロファイルを作る（キーストアと同じ流れ）。
+  // 選んだチェーンとネットワークのアカウントだけになる（NEM の秘密鍵は Symbol のものとは別の公開鍵・アドレスになる）。
+  // 別のチェーンも使うときは、チェーンを選び直して、別のプロファイルとして取り込む。
+  const createWalletFromKey = () => {
+    try {
+      const account = accountFromPrivateKey(keyText, selected.chain);
+      const networkByte = getNetworkConfig(selected.network).networkByte;
+      const address = selected.chain === 'nem'
+        ? nemAddressFromPublicKey(account.publicKey, networkByte)
+        : addressFromPublicKey(account.publicKey, networkByte);
+      setPendingKeyImport({
+        chain: selected.chain,
+        network: selected.network,
+        address,
+        privateKey: PrivateKeyHelper.normalize(keyText),
+        publicKey: account.publicKey,
+      }, 'privatekey');
+      navigate('/wallet/login/name');
+    } catch {
+      setErrorMessage(t('wallet.invalid_key'));
+    }
+  };
+
   // キーストアファイル: 鍵を次の画面（プロファイル名とパスワード）に渡して、秘密鍵1本だけのプロファイルを作る。
   // mijin v2 のファイルは、mijin のノードの設定（生成ハッシュなど）が要るので、すでに mijin のノードに接続している（ネットワークが mijin になっている）ときだけ受け付ける。
   // mijin はネットワークの選択肢にないので、先にノードを接続するよう案内する。
@@ -170,21 +226,74 @@ export default function WalletLoginImport() {
   };
 
   return (
-    <IromeStage onBack={() => navigate('/wallet/new', { replace: true })} back="/wallet/new" title={t('wallet.import_title')} maxWidth={640} panel>
+    <IromeStage onBack={() => navigate('/wallet/new', { replace: true })} back="/wallet/new" title={t(mode === 'key' ? 'wallet.import_title_key' : 'wallet.import_title')} maxWidth={640} panel>
       <Box>
+        <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
+          {/* ホームの「保有モザイク／履歴」と同じ、下線（グラデーション）のタブ。 */}
+          <Tabs
+            value={mode}
+            onChange={(_, value: 'mnemonic' | 'key') => setMode(value)}
+            aria-label={t('wallet.import_mode_label')}
+            sx={{ borderBottom: 1, borderColor: 'divider', width: '100%', maxWidth: 420 }}
+            variant="fullWidth"
+          >
+            <Tab value="mnemonic" label={t('wallet.import_mode_mnemonic')} />
+            <Tab value="key" label={t('wallet.import_mode_key')} />
+          </Tabs>
+        </Box>
+
         <Typography align="center" sx={{ mx: 2 }}>
           {(
-            t('wallet.import_message', { returnObjects: true }) as string[]
+            t(mode === 'key' ? 'wallet.import_key_message' : 'wallet.import_message', { returnObjects: true }) as string[]
           ).map((line, i) => (
             <span key={i}>{line}<br /></span>
           ))}
         </Typography>
 
         <Box sx={{ mx: 1, mt: 2 }}>
-          <ChainPicker value={selected} onChange={setSelected} />
+          <ChainPicker value={selected} onChange={setSelected} privateKey={mode === 'key'} />
         </Box>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 1, mx: 1, mt: 2 }}>
+        {mode === 'key' && (
+          <Box sx={{ mx: 1, mt: 2 }}>
+            <TextField
+              fullWidth
+              type={showPrivateKey ? 'text' : 'password'}
+              label={t('wallet.import_input_label_privatekey')}
+              value={privateKey}
+              onChange={(e) => setPrivateKey(e.target.value)}
+              error={keyText.length > 0 && !isValidKey}
+              helperText={keyText.length > 0 && !isValidKey ? t('wallet.import_key_invalid') : t('wallet.import_key_hint')}
+              autoComplete="off"
+              slotProps={{
+                input: {
+                  autoCapitalize: 'off',
+                  autoCorrect: 'off',
+                  spellCheck: false,
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        aria-label={showPrivateKey ? t('common.password_hide') : t('common.password_show')}
+                        onClick={() => setShowPrivateKey((v) => !v)}
+                        onMouseDown={(e) => e.preventDefault()}
+                        edge="end"
+                      >
+                        {showPrivateKey ? <VisibilityOffOutlinedIcon /> : <VisibilityOutlinedIcon />}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+            <Typography variant="body2" align="center" color="text.secondary" sx={{ mt: 1 }}>
+              {t('wallet.import_key_note')}
+            </Typography>
+          </Box>
+        )}
+
+        {mode === 'mnemonic' && (
+          <>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 1.5, mx: 1, mt: 2 }}>
             {words.map((word, i) => {
               const invalid = !MnemonicHelper.isValidWord(word);
               return (
@@ -197,11 +306,10 @@ export default function WalletLoginImport() {
                   onFocus={(e) => { setFocusedIndex(i); setHighlight(null); setAnchorEl((e.currentTarget.closest('.MuiInputBase-root') as HTMLElement | null) ?? e.currentTarget); }}
                   onBlur={() => setFocusedIndex((cur) => (cur === i ? null : cur))}
                   onPaste={(e) => onWordPaste(i, e)}
-                  size="small"
                   error={invalid}
                   sx={{
                     '& .MuiOutlinedInput-root': { pl: 1.25, pr: 0.5 },
-                    '& .MuiInputBase-input': { py: 1, pl: 0.5, pr: 0.5, ...(invalid ? { color: 'error.main' } : {}) },
+                    '& .MuiInputBase-input': { pl: 0.5, pr: 0.5, ...(invalid ? { color: 'error.main' } : {}) },
                   }}
                   slotProps={{
                     input: {
@@ -210,7 +318,7 @@ export default function WalletLoginImport() {
                       spellCheck: false,
                       startAdornment: (
                         <InputAdornment position="start" sx={{ mr: 0 }}>
-                          <Typography component="span" sx={{ minWidth: 18, fontSize: 12, color: invalid ? 'error.main' : 'text.secondary', textAlign: 'left' }}>{i + 1}</Typography>
+                          <Typography component="span" sx={{ minWidth: 24, fontSize: '1rem', color: invalid ? 'error.main' : 'text.secondary', textAlign: 'left' }}>{i + 1}</Typography>
                         </InputAdornment>
                       ),
                     },
@@ -240,6 +348,8 @@ export default function WalletLoginImport() {
             </List>
           </Paper>
         </Popper>
+          </>
+        )}
 
         <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', columnGap: 2, mt: 1.5 }}>
           <Button startIcon={<QrCodeScannerIcon />} onClick={() => setShowScanner(true)}>
@@ -252,12 +362,12 @@ export default function WalletLoginImport() {
           <KeystoreImportButton variant="text" onLoaded={onKeystoreLoaded} />
         </Box>
 
-        {key.length > 0 && !isValidInput && (
+        {mode === 'mnemonic' && key.length > 0 && !isValidInput && (
           <Typography align="center" sx={{ color: 'error.main', fontSize: 12 }}>{t('wallet.invalid_mnemonic')}</Typography>
         )}
 
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mt: 2 }}>
-          <Button variant="contained" color="primary" disabled={!isValidInput} onClick={createWallet}>OK</Button>
+          <Button variant="contained" color="primary" disabled={!isValidInput} onClick={mode === 'key' ? createWalletFromKey : createWallet}>OK</Button>
         </Box>
 
       </Box>

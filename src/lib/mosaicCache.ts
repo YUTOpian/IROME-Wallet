@@ -69,3 +69,38 @@ export async function loadKnownNemMosaics(network: string, address: string): Pro
     return [];
   }
 }
+
+// --- balances (for 「全額送る」 on the offline screens) ------------------------------------------------------------
+// The balance seen the last time this account's balance was shown while online, as atomic units in a decimal string,
+// by mosaic id (Symbol: 16-digit upper-case hex; NEM: lower-case "namespace:name"). The network currency is included.
+// It may be out of date: the offline screens show it as "the balance last seen online" and the fee is taken off it.
+
+export type KnownBalances = Record<string, bigint>;
+
+async function saveBalances(key: string, balances: Record<string, bigint>): Promise<void> {
+  try {
+    const plain: Record<string, string> = {};
+    for (const [id, amount] of Object.entries(balances)) plain[id] = amount.toString();
+    await store.setItem(key, plain);
+  } catch (e) {
+    console.warn('Failed to remember the balances', e);
+  }
+}
+
+async function loadBalances(key: string): Promise<KnownBalances> {
+  try {
+    const plain = await store.getItem<Record<string, string>>(key);
+    const out: KnownBalances = {};
+    if (plain === null || typeof plain !== 'object') return out;
+    for (const [id, amount] of Object.entries(plain)) if (typeof amount === 'string' && /^\d+$/.test(amount)) out[id] = BigInt(amount);
+    return out;
+  } catch (e) {
+    console.warn('Failed to read the remembered balances', e);
+    return {};
+  }
+}
+
+export const saveKnownBalances = (network: string, address: string, balances: Record<string, bigint>) => saveBalances(`balances:${keyOf(network, address)}`, balances);
+export const loadKnownBalances = (network: string, address: string) => loadBalances(`balances:${keyOf(network, address)}`);
+export const saveKnownNemBalances = (network: string, address: string, balances: Record<string, bigint>) => saveBalances(`balances:${nemKeyOf(network, address)}`, balances);
+export const loadKnownNemBalances = (network: string, address: string) => loadBalances(`balances:${nemKeyOf(network, address)}`);

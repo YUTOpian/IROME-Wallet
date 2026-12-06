@@ -11,7 +11,8 @@ import QrTextPanel from '../../components/QrTextPanel';
 import { WalletsHelper } from '../../lib/storage';
 import { CHAIN_ORDER } from '../../lib/chain';
 import type { ChainKey } from '../../lib/chain';
-import { loadKnownMosaics } from '../../lib/mosaicCache';
+import { loadKnownBalances, loadKnownMosaics } from '../../lib/mosaicCache';
+import type { KnownBalances } from '../../lib/mosaicCache';
 import { formatAtomic, parseDecimal } from '../../lib/symbol/amount';
 import { CURRENCY_DIVISIBILITY, CURRENCY_SYMBOL } from '../../lib/symbol/constants';
 import { addressFromPublicKey, decodeAddress, normalizeAddress } from '../../lib/symbol/crypto';
@@ -147,6 +148,17 @@ export default function OfflineSignPage() {
   const setRow = (i: number, patch: Partial<MosaicRowState>) => setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const unusedCount = options.filter((o) => !rows.some((r) => r.id === o.id)).length;
 
+  // --- 「全額送る」: the balance last seen while online (lib/mosaicCache.ts), less the fee when it is the currency -----------
+  const [balances, setBalances] = useState<KnownBalances>({});
+  const [sendAllId, setSendAllId] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setBalances({});
+    if (holder === '') return undefined;
+    void loadKnownBalances(getNetwork(), holder).then((b) => { if (!cancelled) setBalances(b); });
+    return () => { cancelled = true; };
+  }, [holder, network]);
+
   // --- checks ---------------------------------------------------------------------------------
   const recipientOk = decodeAddress(normalizeAddress(recipient)) !== null;
   const parsedRows = rows.map((r) => {
@@ -190,6 +202,28 @@ export default function OfflineSignPage() {
   };
   const fee = transferFeeOf(feeSpeed);
   const canSign = signer !== null && address !== '' && recipientOk && allValid && messageOk && !signing && (!asMultisig || (msKeyOk && msAddress !== '' && msItems !== null));
+
+  // The whole remembered balance of a row. In the name of a multisig account the cosigner pays the fee, not the account, so nothing is taken off.
+  const sendAllAmount = (i: number): bigint | null => {
+    const r = rows[i];
+    const total = r ? balances[r.id.toUpperCase()] : undefined;
+    if (total === undefined) return null;
+    return r.id === nativeId && !asMultisig ? total - fee : total;
+  };
+  const sendAllText = (i: number): string => {
+    const all = sendAllAmount(i);
+    const option = options.find((o) => o.id === rows[i]?.id);
+    return all !== null && all > 0n && option ? formatAtomic(all, option.divisibility) : '';
+  };
+  // A row set to 「全額送る」 follows the fee (speed, message, number of mosaics) until its amount is typed over.
+  useEffect(() => {
+    if (sendAllId === null) return;
+    const i = rows.findIndex((r) => r.id === sendAllId);
+    if (i === -1) { setSendAllId(null); return; }
+    const text = sendAllText(i);
+    if (rows[i].amount !== text) setRow(i, { amount: text });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendAllId, rows, balances, feeSpeed, message, asMultisig]);
 
   // --- signing --------------------------------------------------------------------------------
   const onPassed = async (password: string) => {
@@ -262,7 +296,7 @@ export default function OfflineSignPage() {
     }
   };
 
-  const reset = () => { setResult(null); setRecipient(''); setMessage(''); setRows([{ id: nativeId, amount: '' }]); };
+  const reset = () => { setResult(null); setRecipient(''); setMessage(''); setSendAllId(null); setRows([{ id: nativeId, amount: '' }]); };
 
   return (
     <OfflineShell tab="transfer" steps={[t('offline_ui.step_prepare'), t('offline_ui.step_download')]} step={(target === 'nem' ? nemDone : result !== null) ? 1 : 0}>
@@ -288,7 +322,7 @@ export default function OfflineSignPage() {
                   onChange={(_, v: string | null) => {
                     if (v === null) return;
                     setAsMultisig(v === 'multisig');
-                    setRows([{ id: nativeId, amount: '' }]);
+                    setSendAllId(null); setRows([{ id: nativeId, amount: '' }]);
                   }}
                   aria-label={t('offline_cosign.nem_ms_mode')}
                   sx={{ width: { xs: '100%', sm: 420 }, maxWidth: '100%' }}
@@ -303,7 +337,7 @@ export default function OfflineSignPage() {
                     <TextField
                       fullWidth
                       value={multisigKey}
-                      onChange={(e) => { setMultisigKey(e.target.value); setRows([{ id: nativeId, amount: '' }]); }}
+                      onChange={(e) => { setMultisigKey(e.target.value); setSendAllId(null); setRows([{ id: nativeId, amount: '' }]); }}
                       error={multisigKey.trim() !== '' && !msKeyOk}
                       helperText={multisigKey.trim() !== '' && !msKeyFormatOk ? t('offline_cosign.nem_ms_key_invalid') : msIsSigner ? t('offline_cosign.nem_ms_key_self') : t('offline_cosign.nem_ms_key_hint')}
                       slotProps={{ formHelperText: { sx: { wordBreak: 'break-all' } }, htmlInput: { 'aria-label': t('offline_cosign.nem_ms_key'), autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false, style: { fontFamily: 'monospace' } } }}
@@ -316,7 +350,7 @@ export default function OfflineSignPage() {
                 <OfflineTransferFields
                   accounts={accounts}
                   signerId={signer ? signer.id : ''}
-                  onSignerChange={(id) => { setSignerId(id); setRows([{ id: nativeId, amount: '' }]); }}
+                  onSignerChange={(id) => { setSignerId(id); setSendAllId(null); setRows([{ id: nativeId, amount: '' }]); }}
                   senderNone={t('offline.sender_none')}
                   senderLabel={asMultisig ? t('offline_cosign.nem_ms_sender') : undefined}
                   address={address}
@@ -326,7 +360,7 @@ export default function OfflineSignPage() {
                   options={options}
                   rows={rows}
                   parsedRows={parsedRows}
-                  onRow={setRow}
+                  onRow={(i, patch) => { if (sendAllId !== null && rows[i]?.id === sendAllId) setSendAllId(null); setRow(i, patch); }}
                   onRemoveRow={(i) => setRows((prev) => prev.filter((_, j) => j !== i))}
                   onAddRow={() => setRows((prev) => [...prev, { id: options.find((o) => !prev.some((r) => r.id === o.id))?.id ?? '', amount: '' }])}
                   canAddRow={rows.length < MAX_MOSAICS && unusedCount > 0}
@@ -340,6 +374,17 @@ export default function OfflineSignPage() {
                   maxMessageBytes={MAX_MESSAGE_BYTES}
                   messageOk={messageOk}
                   messageHint={t('offline.message_hint')}
+                  sendAll={{
+                    enabled: (i) => { const all = sendAllAmount(i); return all !== null && all > 0n; },
+                    onClick: (i) => { setRow(i, { amount: sendAllText(i) }); setSendAllId(rows[i].id); },
+                    note: (i) => {
+                      const total = balances[(rows[i]?.id ?? '').toUpperCase()];
+                      const option = options.find((o) => o.id === rows[i]?.id);
+                      return total !== undefined && option
+                        ? t('offline.send_all_balance', { amount: `${formatAtomic(total, option.divisibility)} ${option.symbol}` })
+                        : t('offline.send_all_no_balance');
+                    },
+                  }}
                 />
 
                 {/* Fee and validity: chosen from fixed lists, as the network cannot be asked. */}

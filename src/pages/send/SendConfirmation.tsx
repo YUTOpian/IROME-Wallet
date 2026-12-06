@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Box, Typography, Button, Checkbox, Divider, FormControlLabel } from '@mui/material';
+import { Alert, Box, Typography, Button, Checkbox, FormControlLabel } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import AppToolBar from '../../components/AppToolBar';
@@ -35,7 +35,9 @@ import { nemSendFee } from '../../lib/nem/tx';
 import { useAppStore } from '../../store/appStore';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import QrCode2OutlinedIcon from '@mui/icons-material/QrCode2Outlined';
-import { cardRadius } from '../../theme/cardRadius';
+import ConfirmLayout from '../../components/ConfirmLayout';
+import RecipientInfoPanel from '../../components/RecipientInfoPanel';
+import type { ConfirmRow } from '../../components/ConfirmLayout';
 
 // Maps the node's transaction-status codes (and local failures) to a message key + params.
 function classifySendError(error: unknown): { kind: string; detail: string } {
@@ -382,16 +384,14 @@ export default function SendConfirmation() {
     `${sendAmount} ${currencyLabel}`,
     ...extras.map((l) => `${l.amount} ${extraInfos[l.id.toUpperCase()]?.symbol ?? l.id}`),
   ];
-  const rows: { label: string; value: string; big?: boolean; breakAll?: boolean; multiline?: boolean }[] = [
-    { label: noMosaics ? t('send.no_mosaics_label') : t('common.amount'), value: amountLines.join('\n'), big: extras.length === 0 && !noMosaics, breakAll: true, multiline: extras.length > 0 },
+  const rows: ConfirmRow[] = [
+    { label: noMosaics ? t('send.no_mosaics_label') : t('common.amount'), value: amountLines.join('\n'), big: extras.length === 0 && !noMosaics },
     { label: t('send.network'), value: `${chainMeta(chain).name} ${activeNetworkLabel()}` },
     {
       label: t('common.destination'),
       value: destContact ? `${displayName(destContact)}\n${prettyChainAddress(receiverAddress)}` : prettyChainAddress(receiverAddress),
-      breakAll: true,
-      multiline: destContact !== null,
     },
-    ...(sendMessage ? [{ label: encrypt ? `${t('common.message')}（${t('send.encrypted_tag')}）` : t('common.message'), value: sendMessage, breakAll: true }] : []),
+    ...(sendMessage ? [{ label: encrypt ? `${t('common.message')}（${t('send.encrypted_tag')}）` : t('common.message'), value: sendMessage }] : []),
     {
       label: isNem ? t('send.fee_label') : `${t('send.fee_label')}（${t(`send.fee_speed_${feeSpeed}`)}）`,
       value: estimatedFee === 'loading'
@@ -399,7 +399,7 @@ export default function SendConfirmation() {
         : estimatedFee != null
           ? `${estimatedFee} ${CURRENCY_SYMBOL}`
           : t('send.fee_estimate_unavailable'),
-      breakAll: true,
+      cost: true,
     },
   ];
 
@@ -408,51 +408,80 @@ export default function SendConfirmation() {
       <AppToolBar back="/top" title={t('send.confirmation_title')} />
       {/* Summary: one roomy card (generous padding, a divider between rows) centred in a
           comfortable reading width instead of bare text hugging the screen edge. */}
-      <Box sx={{ flexGrow: 1, width: '100%', maxWidth: 560, mx: 'auto', px: 3, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-        {destTrust === 'black' && (
-          <Alert severity="error" sx={{ mb: 2 }}>{t('addressbook.recipient_blacklisted', { name: destContact ? displayName(destContact) : '' })}</Alert>
+      <ConfirmLayout
+        rows={rows}
+        costTitle={t('common.fee')}
+        below={<RecipientInfoPanel address={receiverAddress} />}
+        top={(
+          <>
+            {destTrust === 'black' && (
+              <Alert severity="error" sx={{ mb: 2 }}>{t('addressbook.recipient_blacklisted', { name: destContact ? displayName(destContact) : '' })}</Alert>
+            )}
+            {guardBlock === 'multi_mosaic' && <Alert severity="error" sx={{ mb: 2 }}>{t('ledger.guard_multi_blocked')}</Alert>}
+            {guardBlock === 'strict_unknown' && (
+              <Alert
+                severity="error"
+                sx={{ mb: 2 }}
+                action={<Button color="inherit" size="small" onClick={() => navigate('/account?tab=addressbook')}>{t('ledger.guard_open_addressbook')}</Button>}
+              >
+                {t('ledger.guard_strict_blocked')}
+              </Alert>
+            )}
+            {guardBlock === null && reviewReasons.includes('first_recipient') && (
+              <Alert severity="warning" sx={{ mb: 2 }}>
+                <Typography sx={{ fontWeight: 'bold' }}>{t('ledger.guard_first_title')}</Typography>
+                <Typography variant="body2" sx={{ mt: 0.5 }}>{t('ledger.guard_first_text')}</Typography>
+                <Typography sx={{ mt: 1, fontFamily: 'monospace', fontSize: '1.05rem', fontWeight: 'bold', wordBreak: 'break-all' }}>{prettyChainAddress(receiverAddress)}</Typography>
+              </Alert>
+            )}
+            {guardBlock === null && reviewReasons.includes('picked_node') && (
+              <Alert severity="warning" sx={{ mb: 2 }}>{t('ledger.guard_picked_node', { url: pickedNode.replace(/^https?:\/\//, '') })}</Alert>
+            )}
+            {guardBlock === null && reviewReasons.length > 0 && (
+              <FormControlLabel
+                control={<Checkbox checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />}
+                label={<Typography sx={{ fontSize: 14 }}>{t('ledger.guard_review_check')}</Typography>}
+                sx={{ mb: 1.5, alignItems: 'flex-start', '& .MuiCheckbox-root': { pt: 0.5 } }}
+              />
+            )}
+          </>
         )}
-        {guardBlock === 'multi_mosaic' && <Alert severity="error" sx={{ mb: 2 }}>{t('ledger.guard_multi_blocked')}</Alert>}
-        {guardBlock === 'strict_unknown' && (
-          <Alert
-            severity="error"
-            sx={{ mb: 2 }}
-            action={<Button color="inherit" size="small" onClick={() => navigate('/account?tab=addressbook')}>{t('ledger.guard_open_addressbook')}</Button>}
-          >
-            {t('ledger.guard_strict_blocked')}
-          </Alert>
+        footer={(
+          <>
+            {isLedger && guardBlock === null && (
+              <Alert severity="info" sx={{ width: '100%' }}>{t('ledger.guard_compare', { head: ends.head, tail: ends.tail || ends.head })}</Alert>
+            )}
+            {encryptBlocked && <Alert severity="warning" sx={{ width: '100%' }}>{t(sssEncryptBlocked ? 'sss.no_encrypt' : 'ledger.no_encrypt')}</Alert>}
+            <Typography>{sending ? (ledgerWallet ? t('ledger.confirm_on_device') : sssWallet ? t('sss.confirm_in_extension') : t('send.sending')) : t('send.confirmation_ready')}</Typography>
+            <Button
+              variant="contained"
+              color="primary"
+              size="large"
+              fullWidth
+              disabled={sending || encryptBlocked || guardBlock !== null || reviewPending}
+              onClick={() => { if (ledgerWallet) { void startLedger(false); } else if (sssWallet) { setExportMode(false); void onPassed('', false); } else { setExportMode(false); setShowPinDialog(true); } }}
+              startIcon={ledgerWallet ? <UsbOutlinedIcon /> : sssWallet ? <ExtensionOutlinedIcon /> : <LockOutlinedIcon />}
+              sx={{ py: 1.5 }}
+            >
+              {ledgerWallet ? t('ledger.sign_button') : sssWallet ? t('sss.sign_button') : t('send.confirmation_password')}
+            </Button>
+            {/* Symbol only: sign now, let someone else (another device) announce it. */}
+            {!isNem && (
+              <Button
+                variant="outlined"
+                color="primary"
+                fullWidth
+                disabled={sending || encryptBlocked || guardBlock !== null || reviewPending}
+                onClick={() => { if (ledgerWallet) { void startLedger(true); } else if (sssWallet) { setExportMode(true); void onPassed('', true); } else { setExportMode(true); setShowPinDialog(true); } }}
+                startIcon={<QrCode2OutlinedIcon />}
+              >
+                {t('signqr.export_button')}
+              </Button>
+            )}
+
+          </>
         )}
-        {guardBlock === null && reviewReasons.includes('first_recipient') && (
-          <Alert severity="warning" sx={{ mb: 2 }}>
-            <Typography sx={{ fontWeight: 'bold' }}>{t('ledger.guard_first_title')}</Typography>
-            <Typography variant="body2" sx={{ mt: 0.5 }}>{t('ledger.guard_first_text')}</Typography>
-            <Typography sx={{ mt: 1, fontFamily: 'monospace', fontSize: '1.05rem', fontWeight: 'bold', wordBreak: 'break-all' }}>{prettyChainAddress(receiverAddress)}</Typography>
-          </Alert>
-        )}
-        {guardBlock === null && reviewReasons.includes('picked_node') && (
-          <Alert severity="warning" sx={{ mb: 2 }}>{t('ledger.guard_picked_node', { url: pickedNode.replace(/^https?:\/\//, '') })}</Alert>
-        )}
-        {guardBlock === null && reviewReasons.length > 0 && (
-          <FormControlLabel
-            control={<Checkbox checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />}
-            label={<Typography sx={{ fontSize: 14 }}>{t('ledger.guard_review_check')}</Typography>}
-            sx={{ mb: 1.5, alignItems: 'flex-start', '& .MuiCheckbox-root': { pt: 0.5 } }}
-          />
-        )}
-        <Box sx={{ bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 3, py: 1 }}>
-          {rows.map((row, i) => (
-            <Box key={row.label}>
-              {i > 0 && <Divider />}
-              <Box sx={{ py: 2.5 }}>
-                <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.75 }}>{row.label}</Typography>
-                <Typography sx={{ fontSize: row.big ? '1.6rem' : '1rem', fontWeight: row.big ? 'bold' : 'normal', lineHeight: 1.5, wordBreak: row.breakAll ? 'break-all' : 'normal', whiteSpace: row.multiline ? 'pre-line' : 'normal' }}>
-                  {row.value}
-                </Typography>
-              </Box>
-            </Box>
-          ))}
-        </Box>
-      </Box>
+      />
 
       <MessageDialog
         open={showSendCaution}
@@ -462,40 +491,6 @@ export default function SendConfirmation() {
       />
 
       {/* Action area: full width, with the call to action as a proper large button. */}
-      <Box sx={{ px: 3, py: 2.5 }}>
-        <Box sx={{ maxWidth: 560, mx: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-          {isLedger && guardBlock === null && (
-            <Alert severity="info" sx={{ width: '100%' }}>{t('ledger.guard_compare', { head: ends.head, tail: ends.tail || ends.head })}</Alert>
-          )}
-          {encryptBlocked && <Alert severity="warning" sx={{ width: '100%' }}>{t(sssEncryptBlocked ? 'sss.no_encrypt' : 'ledger.no_encrypt')}</Alert>}
-          <Typography>{sending ? (ledgerWallet ? t('ledger.confirm_on_device') : sssWallet ? t('sss.confirm_in_extension') : t('send.sending')) : t('send.confirmation_ready')}</Typography>
-          <Button
-            variant="contained"
-            color="primary"
-            size="large"
-            fullWidth
-            disabled={sending || encryptBlocked || guardBlock !== null || reviewPending}
-            onClick={() => { if (ledgerWallet) { void startLedger(false); } else if (sssWallet) { setExportMode(false); void onPassed('', false); } else { setExportMode(false); setShowPinDialog(true); } }}
-            startIcon={ledgerWallet ? <UsbOutlinedIcon /> : sssWallet ? <ExtensionOutlinedIcon /> : <LockOutlinedIcon />}
-            sx={{ py: 1.5 }}
-          >
-            {ledgerWallet ? t('ledger.sign_button') : sssWallet ? t('sss.sign_button') : t('send.confirmation_password')}
-          </Button>
-          {/* Symbol only: sign now, let someone else (another device) announce it. */}
-          {!isNem && (
-            <Button
-              variant="outlined"
-              color="primary"
-              fullWidth
-              disabled={sending || encryptBlocked || guardBlock !== null || reviewPending}
-              onClick={() => { if (ledgerWallet) { void startLedger(true); } else if (sssWallet) { setExportMode(true); void onPassed('', true); } else { setExportMode(true); setShowPinDialog(true); } }}
-              startIcon={<QrCode2OutlinedIcon />}
-            >
-              {t('signqr.export_button')}
-            </Button>
-          )}
-        </Box>
-      </Box>
 
       <PasswordDialog open={showPinDialog} mode="check" popup onClose={() => setShowPinDialog(false)} onPass={onPassed} />
       <QrTextDialog

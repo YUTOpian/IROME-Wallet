@@ -19,7 +19,7 @@ import {
 } from './tx';
 import type { CosignatureBody, HashLockParams, MosaicAmount, MultisigAggregateParams, MultisigChange, MultisigInner, SignedMultisigAggregate, SignedTransaction } from './tx';
 import { cosignWithSss } from '../sss';
-import { rebuildPartialPayload } from './partialPayload';
+import { PartialRebuildError, rebuildPartialPayload } from './partialPayload';
 import type { RestPartialAggregate } from './partialPayload';
 import { signWithAny } from './sssSign';
 import type { KeylessSigner } from './sssSign';
@@ -496,12 +496,33 @@ export async function cosignPartial(privateKey: string, aggregateHash: string): 
 }
 
 /**
+ * 連署する前の検算（秘密鍵で署名するとき）。ノードの JSON から組み立て直したアグリゲートのハッシュが、連署するハッシュと同じか。
+ * 一致しない・読めないときは PartialRebuildError で止める（署名しない）。対応していない種類を含むものは、組み立てられず検算できないので通す
+ * （そのときは、画面でも中身が「その他」としか出ない）。
+ */
+async function assertPartialMatchesHash(aggregateHash: string): Promise<void> {
+  const hash = aggregateHash.toUpperCase();
+  const raw = await nodeRequest<RestPartialAggregate>(`/transactions/partial/${hash}`);
+  try {
+    rebuildPartialPayload(raw, getNetworkConfig().networkByte, hash);
+  } catch (e) {
+    if (e instanceof PartialRebuildError && e.kind === 'unsupported_type') return;
+    throw e;
+  }
+}
+
+/**
  * 署名待ちに連署する。秘密鍵があればそれで、空文字か `keyless`（SSS Extension）なら拡張に頼む。
  * 拡張には、アグリゲートのバイト列が要る。ノードは中身を JSON でしか返さないので、組み立て直す（`partialPayload.ts`）。
  * 組み立てたものがノードのハッシュと一致しないとき・対応していない種類を含むときは、PartialRebuildError で止まる（署名しない）。
  */
 export async function cosignPartialWith(privateKey: string, keyless: KeylessSigner | undefined, publicKey: string, aggregateHash: string): Promise<void> {
-  if (privateKey !== '' && keyless === undefined) return cosignPartial(privateKey, aggregateHash);
+  if (privateKey !== '' && keyless === undefined) {
+    // 秘密鍵で署名するときも、ノードが言うハッシュと、ノードが見せた中身が合っているかを確かめてから署名する。
+    // 確かめないと、悪意のあるノードが「無害な送金」の中身を見せたまま、別のトランザクションのハッシュに連署させられる。
+    await assertPartialMatchesHash(aggregateHash);
+    return cosignPartial(privateKey, aggregateHash);
+  }
   if (keyless !== undefined && keyless.kind !== 'sss') throw new Error('cosign_unsupported_signer');
   const cfg = getNetworkConfig();
   const hash = aggregateHash.toUpperCase();

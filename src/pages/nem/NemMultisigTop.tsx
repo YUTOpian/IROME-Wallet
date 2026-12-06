@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Card, Chip, CircularProgress, Typography } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { LabelWithHint } from '../../components/HintIcon';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import PasswordDialog from '../../components/PasswordDialog';
 import SignerTrustNotice from '../../components/SignerTrustNotice';
@@ -70,6 +71,8 @@ export default function NemMultisigTop() {
   const [params] = useSearchParams();
   const [treeAccount, setTreeAccount] = useState(params.get('account') ?? '');
   const treeRef = useRef<HTMLDivElement | null>(null);
+  // 階層が多くて右の列に収まらないときは、マルチシグ管理の下に全幅で出す。
+  const [treeWide, setTreeWide] = useState(false);
   const showTree = (account: string) => { setTreeAccount(account); setTimeout(() => treeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
 
   const [loading, setLoading] = useState(true);
@@ -148,14 +151,13 @@ export default function NemMultisigTop() {
           </Alert>
         )}
 
-        <Alert severity="info" sx={{ mb: 2 }}>{t('multisig.intro')}</Alert>
-
         {/* このウォレットのアカウント・連署しているアカウント・署名待ちは、同じ項目（1枚の白いカード）。マルチシグツリーは別の項目（Symbolと同じ） */}
         {/* 左: マルチシグの管理（連署・署名待ちを含む）／右: マルチシグツリー。狭い画面では上下に並ぶ */}
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) minmax(0, 1fr)' }, gap: 2, alignItems: 'start' }}>
-        <Box sx={{ minWidth: 0 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) minmax(0, 1fr)' }, columnGap: 2, rowGap: treeWide ? { xs: 2, lg: 0 } : 2, alignItems: 'start' }}>
+        {/* ツリーを全幅で下に出すときは、見出しのカードとつなげるので、行の間を詰め、代わりにこの列の下に余白を取る */}
+        <Box sx={{ minWidth: 0, mb: treeWide ? { lg: 2 } : 0 }}>
         <SectionCard>
-        <SectionCard compact title={t('multisig.manage_title')}>
+        <SectionCard compact title={<LabelWithHint label={t('multisig.manage_title')} hint={t('multisig.intro')} />}>
           {loading && !mine ? (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={24} /></Box>
           ) : mine && (
@@ -232,15 +234,12 @@ export default function NemMultisigTop() {
           </Box>
         </SectionCard>
         </SectionCard>
+        {/* 再読み込みは左の列（マルチシグの管理）の下。ツリーが縦に長くなっても、一緒に下へ行かない */}
+        {!loading && <Button onClick={load}>{t('multisig.reload')}</Button>}
         </Box>
         {/* マルチシグツリー（右側。別の項目） */}
-        <Box ref={treeRef} sx={{ scrollMarginTop: 16, minWidth: 0 }}>
-          <SectionCard sx={{ mb: 0 }}>
-            <MultisigTreeView account={treeAccount} onAccountChange={setTreeAccount} />
-          </SectionCard>
+        <MultisigTreeView account={treeAccount} onAccountChange={setTreeAccount} wide={treeWide} onWideChange={setTreeWide} rootRef={treeRef} />
         </Box>
-        </Box>
-        {!loading && <Button onClick={load}>{t('multisig.reload')}</Button>}
       </Box>
       <PasswordDialog open={cosign !== null} mode="check" popup onClose={() => setCosign(null)} onPass={onPass} />
       <BlockedSignerDialog

@@ -72,7 +72,7 @@ export default function OfflineCosignImport({ intro, error, onError, onLoad }: P
             value={text}
             onChange={(e) => { setText(e.target.value); onError(''); }}
             error={error !== ''}
-            slotProps={{ htmlInput: { 'aria-label': t('offline_ui.payload_placeholder'), autoComplete: 'off', autoCapitalize: 'none', spellCheck: false, style: { fontFamily: 'monospace', fontSize: 12 } } }}
+            slotProps={{ htmlInput: { 'aria-label': t('offline_ui.payload_placeholder'), autoComplete: 'off', autoCapitalize: 'none', spellCheck: false, style: { fontFamily: 'monospace', fontSize: '1rem' } } }}
           />
           <Button variant="contained" color="primary" disabled={text.trim() === ''} onClick={() => load(text)} sx={{ minWidth: { sm: 180 }, whiteSpace: 'nowrap' }}>{t('offline_ui.import_payload')}</Button>
         </Box>

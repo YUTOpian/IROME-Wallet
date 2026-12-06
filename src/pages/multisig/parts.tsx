@@ -1,7 +1,7 @@
 import { SssError, sssErrorKey } from '../../lib/sss';
 import { createContext, useContext, useState } from 'react';
 import type { ChangeEvent, InputHTMLAttributes, ReactNode } from 'react';
-import { Alert, Box, Button, Chip, Divider, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Typography } from '@mui/material';
 import TextField from '../../components/TextField';
 import type { SxProps, Theme } from '@mui/material/styles';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -25,6 +25,7 @@ import type { RestrictionKind } from '../../lib/symbol/restrictions';
 import { fieldBoxSx } from '../../components/fieldBox';
 import { cardRadius } from '../../theme/cardRadius';
 import { fieldRadius } from '../../theme/fieldRadius';
+import ConfirmLayout from '../../components/ConfirmLayout';
 
 export const xymText = (amount: bigint) => `${formatAtomic(amount, CURRENCY_DIVISIBILITY)} ${CURRENCY_SYMBOL}`;
 
@@ -56,18 +57,23 @@ export function CostBox({ cost, hasBalanceShort, action }: { cost: MultisigCost 
   if (cost?.bonded) {
     rows.push([t('multisig.lock_fee'), cost.lockFee], [t('multisig.lock_amount'), cost.lockAmount]);
   }
-  rows.push([t('multisig.total_needed'), cost?.totalNeeded]);
+  const line = { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, py: 0.5 } as const;
   return (
     <>
-      <Box sx={{ mt: 2, ...fieldBoxSx }}>
-        <Typography sx={{ fontWeight: 'bold', mb: 1 }}>{t('multisig.cost_title')}</Typography>
-        {rows.map(([label, v], i) => (
-          <Typography key={label} variant="body2" sx={{ fontWeight: i === rows.length - 1 ? 'bold' : 'normal', wordBreak: 'break-all' }}>
-            {label}: {val(v)}
-          </Typography>
+      <Box sx={{ mt: 2, ...fieldBoxSx, px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 } }}>
+        <Typography sx={{ fontWeight: 'bold', fontSize: '1.05rem', color: 'primary.main', mb: 1 }}>{t('multisig.cost_title')}</Typography>
+        {rows.map(([label, v]) => (
+          <Box key={label} sx={line}>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>{label}</Typography>
+            <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', whiteSpace: 'nowrap' }}>{val(v)}</Typography>
+          </Box>
         ))}
+        <Box sx={{ ...line, mt: 0.75, pt: 1.25, borderTop: 1, borderColor: 'divider' }}>
+          <Typography sx={{ fontWeight: 'bold' }}>{t('multisig.total_needed')}</Typography>
+          <Typography sx={{ fontWeight: 'bold', fontSize: '1.1rem', fontVariantNumeric: 'tabular-nums', textAlign: 'right', whiteSpace: 'nowrap' }}>{val(cost?.totalNeeded)}</Typography>
+        </Box>
         {cost && (
-          <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 1 }}>
+          <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 1.25, lineHeight: 1.6 }}>
             {cost.bonded ? t('multisig.bonded_hint', { amount: xymText(cost.lockAmount) }) : t('multisig.complete_hint')}
           </Typography>
         )}
@@ -78,7 +84,7 @@ export function CostBox({ cost, hasBalanceShort, action }: { cost: MultisigCost 
   );
 }
 
-export interface ConfirmRow { label: string; value: string; big?: boolean }
+export interface ConfirmRow { label: string; value: string; big?: boolean; cost?: boolean; total?: boolean }
 
 /** The confirm step shared by the multisig forms: a summary, then password -> send. */
 export function ConfirmScreen({ rows, onBack, onPassword }: {
@@ -110,30 +116,21 @@ export function ConfirmScreen({ rows, onBack, onPassword }: {
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <BackButton onBack={onBack} />
-      <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-        <Box sx={{ bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 3, py: 1 }}>
-          {rows.map((row, i) => (
-            <Box key={`${row.label}-${i}`}>
-              {i > 0 && <Divider />}
-              <Box sx={{ py: 2 }}>
-                <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
-                <Typography sx={{ fontSize: row.big ? '1.1rem' : '1rem', fontWeight: row.big ? 'bold' : 'normal', lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
-                  {row.value}
-                </Typography>
-              </Box>
-            </Box>
-          ))}
-        </Box>
-      </Box>
+      <ConfirmLayout
+        rows={rows}
+        costTitle={t('common.fee')}
+        footer={(
+          <>
+            <Typography variant="body2" align="center">{sending ? t('multisig.sending') : t('multisig.confirm_ready')}</Typography>
+            <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPassword(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
+              {t('multisig.confirm_password')}
+            </Button>
+
+          </>
+        )}
+      />
       <MessageDialog open={showCaution} title={t('multisig.confirm_title')} texts={t('multisig.confirm_dialog_message', { returnObjects: true }) as string[]} onClose={() => setShowCaution(false)} />
-      <Box sx={{ px: 3, py: 2.5 }}>
-        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-          <Typography variant="body2" align="center">{sending ? t('multisig.sending') : t('multisig.confirm_ready')}</Typography>
-          <Button variant="contained" color="primary" size="large" fullWidth disabled={sending} onClick={() => setShowPassword(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}>
-            {t('multisig.confirm_password')}
-          </Button>
-        </Box>
-      </Box>
+
       <PasswordDialog open={showPassword} mode="check" popup onClose={() => setShowPassword(false)} onPass={onPass} />
       <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
       <MessageDialog
@@ -220,7 +217,7 @@ export const FlatSectionsContext = createContext(false);
 /** true inside the service screens: every SectionCard is its own white card on the pattern (the form rows keep the flat style). */
 export const SeparateCardsContext = createContext(false);
 
-export function SectionCard({ title, children, sx, compact: compactProp, action }: { title?: string; children: ReactNode; sx?: SxProps<Theme>; compact?: boolean; action?: ReactNode }) {
+export function SectionCard({ title, children, sx, compact: compactProp, action }: { title?: ReactNode; children: ReactNode; sx?: SxProps<Theme>; compact?: boolean; action?: ReactNode }) {
   const flat = useContext(FlatSectionsContext);
   const separate = useContext(SeparateCardsContext);
   const compact = compactProp ?? (flat && !separate);
@@ -244,7 +241,7 @@ export function SectionCard({ title, children, sx, compact: compactProp, action 
 }
 
 /** One row of a form: the label on the left, the field next to it and an optional hint on the right (stacked on a phone). */
-export function FormRow({ label, hint, children, top = false }: { label: ReactNode; hint?: ReactNode; children?: ReactNode; top?: boolean }) {
+export function FormRow({ label, hint, children, top = false, labelWidth = 140 }: { label: ReactNode; hint?: ReactNode; children?: ReactNode; top?: boolean; labelWidth?: number }) {
   const flat = useContext(FlatSectionsContext);
   if (flat) {
     // the label above the field and the note under it (the metadata screen's way)
@@ -260,13 +257,13 @@ export function FormRow({ label, hint, children, top = false }: { label: ReactNo
     <Box sx={{
       display: 'grid',
       // the hint column only exists when there is a hint, so a row without one gives its whole width to the field
-      gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: hint ? '140px minmax(0, 1fr) minmax(0, 240px)' : '140px minmax(0, 1fr)' },
+      gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: hint ? `${labelWidth}px minmax(0, 1fr) minmax(0, 240px)` : `${labelWidth}px minmax(0, 1fr)` },
       columnGap: 2,
       rowGap: 0.5,
       alignItems: top ? 'start' : 'center',
       py: 0.75,
     }}>
-      <Typography sx={{ fontWeight: 'bold', fontSize: '0.95rem', pt: top ? { md: 1 } : 0 }}>{label}</Typography>
+      <Typography sx={{ fontWeight: 'bold', pt: top ? { md: 1 } : 0, textWrap: 'balance' }}>{label}</Typography>
       <Box sx={{ minWidth: 0 }}>{children}</Box>
       {hint && <Typography variant="caption" sx={{ color: 'text.secondary', fontStyle: 'italic', lineHeight: 1.5 }}>{hint}</Typography>}
     </Box>
@@ -280,11 +277,11 @@ export interface PairSide { label: ReactNode; hint?: ReactNode; children?: React
  * Two inputs in one row: [label][field] [label][field] on a wide screen (the first label column is as wide as FormRow's, so
  * the first fields line up with the rows above and below); stacked on a phone. In the flat style each field has its label above it.
  */
-export function FormPair({ left, right }: { left: PairSide; right: PairSide }) {
+export function FormPair({ left, right, labelWidth = 140 }: { left: PairSide; right: PairSide; labelWidth?: number }) {
   const flat = useContext(FlatSectionsContext);
   const cell = (side: PairSide, withLabel: boolean) => (
     <>
-      {withLabel && <Typography sx={{ fontWeight: 'bold', fontSize: '0.95rem', pt: { md: 1 } }}>{side.label}</Typography>}
+      {withLabel && <Typography sx={{ fontWeight: 'bold', pt: { md: 1 }, textWrap: 'balance' }}>{side.label}</Typography>}
       <Box sx={{ minWidth: 0 }}>
         {!withLabel && <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{side.label}</Typography>}
         {side.children}
@@ -294,14 +291,14 @@ export function FormPair({ left, right }: { left: PairSide; right: PairSide }) {
   );
   if (flat) {
     return (
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 3, rowGap: 1, alignItems: 'start', py: 1 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 3, rowGap: 1, alignItems: 'start', py: 1, maxWidth: 508 }}>
         {cell(left, false)}
         {cell(right, false)}
       </Box>
     );
   }
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '140px minmax(0, 1fr) auto minmax(0, 1fr)' }, columnGap: 2, rowGap: 0.5, alignItems: 'start', py: 0.75 }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: `${labelWidth}px minmax(0, 1fr) auto minmax(0, 1fr)` }, columnGap: 2, rowGap: 0.5, alignItems: 'start', py: 0.75 }}>
       {cell(left, true)}
       {cell(right, true)}
     </Box>
@@ -324,19 +321,17 @@ interface FieldProps {
   endAdornment?: ReactNode;
   /** select only: what the closed dropdown shows for the chosen value (default: the chosen item's own text). */
   renderValue?: (value: string) => ReactNode;
+  sx?: SxProps<Theme>;
   children?: ReactNode;
 }
 
-/** A grey, borderless input (the label is the FormRow's, so the field itself carries only an aria-label). */
+/** A grey, borderless input (same look and size as the Home send form) (the label is the FormRow's, so the field itself carries only an aria-label). */
 export function Field({ ariaLabel, htmlInput, endAdornment, renderValue, children, ...rest }: FieldProps) {
   return (
     <TextField
       {...rest}
-      variant="filled"
-      hiddenLabel
-      size="small"
       fullWidth
-      slotProps={{ input: { disableUnderline: true, sx: { borderRadius: fieldRadius }, endAdornment }, htmlInput: { 'aria-label': ariaLabel, ...htmlInput }, ...(renderValue ? { select: { renderValue: (v: unknown) => renderValue(String(v)) } } : {}) }}
+      slotProps={{ input: { endAdornment }, htmlInput: { 'aria-label': ariaLabel, ...htmlInput }, ...(renderValue ? { select: { renderValue: (v: unknown) => renderValue(String(v)) } } : {}) }}
     >
       {children}
     </TextField>
@@ -345,7 +340,7 @@ export function Field({ ariaLabel, htmlInput, endAdornment, renderValue, childre
 
 /** A read-only value in a grey box (an address). */
 export function ValueBox({ children }: { children: ReactNode }) {
-  return <Box sx={{ bgcolor: 'action.hover', borderRadius: fieldRadius, px: 1.5, py: 1, fontSize: 13, ...mono }}>{children}</Box>;
+  return <Box sx={{ bgcolor: (t) => t.irome.field.bg, borderRadius: fieldRadius, px: 1.75, py: 2.5, minHeight: 64, boxSizing: 'border-box', fontSize: '1rem', maxWidth: 508, ...mono }}>{children}</Box>;
 }
 
 /**

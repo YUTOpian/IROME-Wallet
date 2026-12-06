@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { Wallet } from '../../lib/storage';
 import { ValueBox } from '../multisig/parts';
 import { accountLabel } from './signingAccounts';
+import { clampToBytes } from '../../lib/textBytes';
 
 // The input part of the offline transfer screens (Symbol: OfflineSignPage, NEM: OfflineNemTransfer), laid out like the
 // 「送る」 form on Home (pages/top/SendForm.tsx): a bold heading over each field, white fields, the mosaic on the left and its
@@ -15,7 +16,7 @@ import { accountLabel } from './signingAccounts';
 
 const BOX_HEIGHT = 64;
 const PAPER_SX = {} as const;
-const PAIR_SX = { display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 1, alignItems: 'start' } as const;
+const PAIR_SX = { display: 'grid', maxWidth: 508, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 1, alignItems: 'start' } as const;
 
 export function Heading({ children, mt }: { children: ReactNode; mt?: number }) {
   return <Typography sx={{ fontWeight: 'bold', mt, mb: 1 }}>{children}</Typography>;
@@ -67,6 +68,14 @@ interface Props {
   maxMessageBytes: number;
   messageOk: boolean;
   messageHint: string;
+  /** 「全額送る」 under each amount: the balance last seen while online (the screens cannot ask a node). */
+  sendAll?: {
+    /** Pressable for this row (a remembered balance exists, and something is left after the fee). */
+    enabled: (i: number) => boolean;
+    onClick: (i: number) => void;
+    /** One short line under the button (the remembered balance, or why the button is off). */
+    note: (i: number) => string;
+  };
 }
 
 export default function OfflineTransferFields(p: Props) {
@@ -163,6 +172,14 @@ export default function OfflineTransferFields(p: Props) {
                     input: { endAdornment: <InputAdornment position="end"><Typography sx={{ fontWeight: 'bold' }}>{symbol}</Typography></InputAdornment> },
                   }}
                 />
+                {p.sendAll && (
+                  <>
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.5 }}>
+                      <Button size="small" disabled={!p.sendAll.enabled(i)} onClick={() => p.sendAll?.onClick(i)}>{t('send.send_all')}</Button>
+                    </Box>
+                    <Typography sx={{ color: 'text.secondary', fontSize: 12, textAlign: 'right' }}>{p.sendAll.note(i)}</Typography>
+                  </>
+                )}
               </Box>
             </Box>
           </Box>
@@ -181,7 +198,7 @@ export default function OfflineTransferFields(p: Props) {
       <Heading mt={3}>{t('send.message_optional')}</Heading>
       <TextField
         value={p.message}
-        onChange={(e) => p.onMessageChange(e.target.value)}
+        onChange={(e) => p.onMessageChange(clampToBytes(e.target.value, p.maxMessageBytes))}
         placeholder={t('common.message_input')}
         fullWidth
         multiline

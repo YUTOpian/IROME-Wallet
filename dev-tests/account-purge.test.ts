@@ -36,7 +36,8 @@ function check(name: string, ok: boolean, detail = '') {
 
 Storage.setup();
 setChain('nem');
-const base = await Wallet.createWithKeys('main', 'AA'.repeat(32), 'BB'.repeat(32), 'pw', 'nem');
+// アカウントを足せるのはニーモニックのあるプロファイルだけ（秘密鍵だけのプロファイルには足せない: key-profile.test.ts）。
+const base = await Wallet.createWithMnemonic('main', 'AA'.repeat(32), 'BB'.repeat(32), 'word '.repeat(24).trim(), 'pw', 0, 'nem');
 await WalletsHelper.addProfile([base], base.id, 'pw');
 const other = await Wallet.createWithKeys('other', 'CC'.repeat(32), 'DD'.repeat(32), 'pw2', 'nem');
 await WalletsHelper.addProfile([other], base.id, 'pw2');

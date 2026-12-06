@@ -22,6 +22,8 @@ import { Field, FormRow, SectionCard } from '../multisig/parts';
 import { withFormReset, type SentProps } from '../../lib/withFormReset';
 import { showTxNotice } from '../../store/txNoticeStore';
 import { nemExplorerTxUrl } from '../../lib/nem/api';
+import { UnitAdornment, amountBoxSx, amountInputStyle } from '../../components/mosaicBox';
+import { clampToBytes } from '../../lib/textBytes';
 
 type Step = 'form' | 'confirm';
 
@@ -97,8 +99,8 @@ function NemMultisigSend({ onSent }: SentProps) {
     { label: t('multisig.amount_row'), value: `${amountText} XEM`, big: true },
     ...(message ? [{ label: t('multisig.message_row'), value: message }] : []),
     { label: t('multisig.approval_row'), value: `${required} / ${info?.cosignatories.length ?? ''}` },
-    { label: t('nemmultisig.inner_fee_row'), value: nemXem(innerFee) },
-    { label: t('nemmultisig.wrapper_fee_row'), value: nemXem(NEM_MULTISIG_WRAPPER_FEE) },
+    { label: t('nemmultisig.inner_fee_row'), value: nemXem(innerFee), cost: true },
+    { label: t('nemmultisig.wrapper_fee_row'), value: nemXem(NEM_MULTISIG_WRAPPER_FEE), cost: true },
   ], [t, account, recipient, netCfg.label, amountText, message, required, info, innerFee]);
 
   const onSend = async (password: string) => {
@@ -122,20 +124,20 @@ function NemMultisigSend({ onSent }: SentProps) {
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <BackButton onBack={() => navigate('/multisig')} />
       <CardFrame>
-      <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
+      <Box sx={{ flexGrow: 1, width: '100%', maxWidth: { md: 704 }, px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
         <Alert severity="info" sx={{ mb: 2 }}>{t('nemmultisig.send_note')}</Alert>
         {loading && <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={24} /></Box>}
         {!loading && accounts.length === 0 && <Alert severity="warning" sx={{ mb: 2 }}>{t('multisig.no_account')}</Alert>}
         {accounts.length > 0 && (
           <>
             <SectionCard title={t('multisig.send_title')}>
-              <FormRow label={t('multisig.from_account')}>
+              <FormRow labelWidth={252} label={t('multisig.from_account')}>
                 <Field select ariaLabel={t('multisig.from_account')} value={account} onChange={(e) => setAccount(e.target.value)}>
                   {accounts.map((a) => <MenuItem key={a} value={a} sx={{ fontFamily: 'monospace', wordBreak: 'break-all', whiteSpace: 'normal' }}>{a}</MenuItem>)}
                 </Field>
                 {info && !info.publicKey && <Alert severity="warning" sx={{ mt: 1 }}>{t('multisig.err_no_public_key')}</Alert>}
               </FormRow>
-              <FormRow label={t('multisig.recipient_label')}>
+              <FormRow labelWidth={252} label={t('multisig.recipient_label')}>
                 <Field
                   ariaLabel={t('multisig.recipient_label')}
                   value={recipient}
@@ -145,21 +147,24 @@ function NemMultisigSend({ onSent }: SentProps) {
                   htmlInput={{ autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false }}
                 />
               </FormRow>
-              <FormRow label={t('nemmultisig.amount_label')}>
+              <FormRow labelWidth={252} label={t('nemmultisig.amount_label')}>
                 <Field
                   ariaLabel={t('nemmultisig.amount_label')}
                   value={amountText}
                   onChange={(e) => setAmountText(e.target.value)}
                   error={amountError !== ''}
                   helperText={amountError ? t(`multisig.${amountError}`) : accountBalance !== null ? t('multisig.available', { amount: `${formatAtomic(accountBalance, NEM_CURRENCY_DIVISIBILITY)} XEM` }) : ''}
-                  htmlInput={{ inputMode: 'decimal' }}
+                  sx={amountBoxSx}
+                  endAdornment={<UnitAdornment symbol="XEM" />}
+                  placeholder={t('send.amount_placeholder')}
+                  htmlInput={{ inputMode: 'decimal', style: amountInputStyle }}
                 />
               </FormRow>
-              <FormRow label={t('multisig.message_label')} top>
+              <FormRow labelWidth={252} label={t('multisig.message_label')} top>
                 <Field
                   ariaLabel={t('multisig.message_label')}
                   value={message}
-                  onChange={(e) => setMessage(e.target.value)}
+                  onChange={(e) => setMessage(clampToBytes(e.target.value, NEM_MAX_MESSAGE_BYTES))}
                   error={messageTooLong}
                   helperText={messageTooLong ? t('multisig.err_message_long') : `${nemMessageByteLength(message)} / ${NEM_MAX_MESSAGE_BYTES}`}
                   multiline

@@ -7,6 +7,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CardFrame } from '../../components/TabCard';
 import BackButton from '../../components/BackButton';
+import { Panel, cosignerRowSx } from '../multisig/MultisigConvert';
 import type { ConvertEmbed } from '../multisig/MultisigConvert';
 import MessageDialog from '../../components/MessageDialog';
 import { WalletsHelper } from '../../lib/storage';
@@ -20,11 +21,12 @@ import { useAppStore } from '../../store/appStore';
 import { NemConfirmScreen, nemAddressPrefix } from './multisigParts';
 import type { NemConfirmRow } from './multisigParts';
 import { nemXem } from './parts';
-import { Field, FormRow, SectionCard, ValueBox, mono } from '../multisig/parts';
+import { Field, ValueBox, mono } from '../multisig/parts';
 import { withFormReset, type SentProps } from '../../lib/withFormReset';
 import { showTxNotice } from '../../store/txNoticeStore';
 import { nemExplorerTxUrl } from '../../lib/nem/api';
 import { fieldBoxSx } from '../../components/fieldBox';
+import { fieldRadius } from '../../theme/fieldRadius';
 
 type Step = 'form' | 'confirm';
 
@@ -167,7 +169,7 @@ function NemMultisigConvert({ onSent, account, embedded, onDone }: SentProps & C
       ...list(t('multisig.item_remove'), removed),
       { label: t('multisig.min_approval_label'), value: editing ? `${currentMin} → ${approval}` : `${approval}` },
       { label: t('multisig.total_after', { count: total }), value: [...remaining.map((c) => c.address), ...resolved.map((c) => c.address)].join('\n') },
-      { label: t('nemmultisig.fee_row'), value: nemXem(fee) },
+      { label: t('nemmultisig.fee_row'), value: nemXem(fee), cost: true },
     ];
     return <NemConfirmScreen rows={confirmRows} onBack={() => setStep('form')} onPassword={onSend} />;
   }
@@ -176,30 +178,30 @@ function NemMultisigConvert({ onSent, account, embedded, onDone }: SentProps & C
     <Box sx={{ minHeight: embedded ? undefined : '100vh', display: 'flex', flexDirection: 'column' }}>
       {!embedded && <BackButton onBack={() => navigate('/multisig')} />}
       <CardFrame plain={embedded}>
-      <Box sx={{ flexGrow: 1, width: '100%', px: embedded ? 0 : { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
+      <Box sx={{ flexGrow: 1, width: '100%', maxWidth: embedded ? 640 : { md: 704 }, mx: embedded ? 0 : 'auto', px: embedded ? 0 : { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
         {loading && <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={24} /></Box>}
         {blocked && <Alert severity="warning" sx={{ mb: 2 }}>{t(`multisig.${blocked}`)}</Alert>}
-        <Alert severity={editing ? 'info' : 'warning'} sx={{ mb: 2 }}>
+        <Alert severity={editing ? 'info' : 'warning'} sx={{ mb: 2.5 }}>
           {editing ? t('nemmultisig.edit_note') : (t('nemmultisig.convert_warning', { returnObjects: true }) as string[]).map((l, i) => <span key={i}>{l}<br /></span>)}
         </Alert>
 
-        <SectionCard title={t('multisig.manage_title')}>
-          <FormRow label={t('multisig.op_type_label')}>
-            <Typography>{editing ? t('multisig.op_edit') : t('multisig.op_convert')}</Typography>
-          </FormRow>
-          <FormRow label={editing ? t('multisig.account_label') : t('multisig.convert_account_label')}>
-            <ValueBox>{target}</ValueBox>
-          </FormRow>
+        <Panel title={editing ? t('multisig.account_label') : t('multisig.convert_account_label')} aside={<Chip size="small" variant="outlined" color="primary" label={editing ? t('multisig.op_edit') : t('multisig.op_convert')} />}>
+          <ValueBox>{target}</ValueBox>
+        </Panel>
 
-          <FormRow label={t('multisig.cosigners_label')} top>
-            {editing && existing.length > 0 && (
-              <Box sx={{ mb: 1.5 }}>
-                <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 0.5 }}>{t('multisig.current_cosigners')}</Typography>
+        <Panel
+          title={t('multisig.cosigners_label')}
+          aside={<Chip size="small" color={tooMany ? 'error' : 'default'} label={t('multisig.total_after', { count: total })} />}
+        >
+          {editing && existing.length > 0 && (
+            <Box sx={{ mb: 2 }}>
+              <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 0.75 }}>{t('multisig.current_cosigners')}</Typography>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                 {existing.map((c) => {
                   const gone = removed.includes(c.address);
                   return (
-                    <Box key={c.address} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}>
-                      <Typography variant="body2" sx={{ flexGrow: 1, minWidth: 0, textDecoration: gone ? 'line-through' : 'none', color: gone ? 'text.disabled' : 'text.primary', ...mono }}>
+                    <Box key={c.address} sx={{ ...cosignerRowSx, flexWrap: 'wrap' }}>
+                      <Typography variant="body2" sx={{ flex: '1 1 260px', minWidth: 0, fontSize: '1rem', textDecoration: gone ? 'line-through' : 'none', color: gone ? 'text.disabled' : 'text.primary', ...mono }}>
                         {c.address}
                       </Typography>
                       {gone && <Chip size="small" color="error" label={t('multisig.will_remove')} />}
@@ -213,61 +215,79 @@ function NemMultisigConvert({ onSent, account, embedded, onDone }: SentProps & C
                     </Box>
                   );
                 })}
-                {removalProblem && <Alert severity="error" sx={{ mt: 1 }}>{t('nemmultisig.err_removal_rule')}</Alert>}
               </Box>
-            )}
-
-            {remaining.length === 0 && rows.length === 0 && !loading && (
-              <Typography variant="body2" sx={{ textAlign: 'center', color: 'text.secondary', py: 1.5 }}>{t('multisig.no_cosigners')}</Typography>
-            )}
-
-            {rows.map((text, i) => (
-              <Box key={i} sx={{ display: 'flex', gap: 1, mb: 1.5, alignItems: 'flex-start' }}>
-                <Field
-                  ariaLabel={t('multisig.cosigner_n', { n: i + 1 })}
-                  placeholder={t('multisig.cosigner_n', { n: i + 1 })}
-                  value={text}
-                  onChange={(e) => { setRows((r) => r.map((x, j) => (j === i ? e.target.value : x))); setRowErrors([]); }}
-                  error={!!rowErrors[i]}
-                  helperText={rowErrors[i] ? t(`nemmultisig.${rowErrors[i]}`) : t('nemmultisig.cosigner_hint', { prefix: nemAddressPrefix() })}
-                  htmlInput={{ autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false }}
-                />
-                <IconButton aria-label={t('multisig.remove_row')} onClick={() => { setRows((r) => r.filter((_, j) => j !== i)); setRowErrors([]); }}>
-                  <DeleteOutlinedIcon />
-                </IconButton>
-              </Box>
-            ))}
-
-            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 0.5 }}>
-              <Button startIcon={<AddCircleIcon />} onClick={() => setRows((r) => [...r, ''])} disabled={total >= NEM_MAX_MULTISIG_COSIGNERS}>
-                {t('multisig.add_cosigner')}
-              </Button>
+              {removalProblem && <Alert severity="error" sx={{ mt: 1 }}>{t('nemmultisig.err_removal_rule')}</Alert>}
             </Box>
-            {tooMany && <Alert severity="error" sx={{ mt: 1.5 }}>{t('multisig.err_too_many', { max: NEM_MAX_MULTISIG_COSIGNERS })}</Alert>}
-            <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', color: 'text.secondary', mt: 0.5 }}>{t('multisig.total_after', { count: total })}</Typography>
-          </FormRow>
+          )}
 
-          <FormRow label={t('multisig.f_min_approval')} hint={t('multisig.hint_min_approval')}>
+          {remaining.length === 0 && rows.length === 0 && !loading && (
+            <Typography variant="body2" sx={{ textAlign: 'center', color: 'text.secondary', py: 1.5 }}>{t('multisig.no_cosigners')}</Typography>
+          )}
+
+          {rows.length > 0 && (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mb: 1.5 }}>
+              {rows.map((text, i) => (
+                <Box key={i} sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
+                  <Field
+                    ariaLabel={t('multisig.cosigner_n', { n: i + 1 })}
+                    placeholder={t('multisig.cosigner_n', { n: i + 1 })}
+                    value={text}
+                    onChange={(e) => { setRows((r) => r.map((x, j) => (j === i ? e.target.value : x))); setRowErrors([]); }}
+                    error={!!rowErrors[i]}
+                    helperText={rowErrors[i] ? t(`nemmultisig.${rowErrors[i]}`) : t('nemmultisig.cosigner_hint', { prefix: nemAddressPrefix() })}
+                    htmlInput={{ autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false }}
+                  />
+                  <IconButton aria-label={t('multisig.remove_row')} onClick={() => { setRows((r) => r.filter((_, j) => j !== i)); setRowErrors([]); }} sx={{ mt: 0.25 }}>
+                    <DeleteOutlinedIcon />
+                  </IconButton>
+                </Box>
+              ))}
+            </Box>
+          )}
+
+          <Button
+            fullWidth
+            variant="outlined"
+            startIcon={<AddCircleIcon />}
+            onClick={() => setRows((r) => [...r, ''])}
+            disabled={total >= NEM_MAX_MULTISIG_COSIGNERS}
+            sx={{ borderStyle: 'dashed', borderRadius: fieldRadius, py: 1, maxWidth: 508 }}
+          >
+            {t('multisig.add_cosigner')}
+          </Button>
+          {tooMany && <Alert severity="error" sx={{ mt: 1.5 }}>{t('multisig.err_too_many', { max: NEM_MAX_MULTISIG_COSIGNERS })}</Alert>}
+        </Panel>
+
+        <Panel title={t('multisig.thresholds_title')}>
+          <Box sx={{ maxWidth: 508 }}>
+            <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('multisig.f_min_approval')}</Typography>
             <Field select ariaLabel={t('multisig.f_min_approval')} value={approval} onChange={(e) => setApprovalInput(Number(e.target.value))}>
               {Array.from({ length: maxMin }, (_, k) => k + 1).map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
             </Field>
-          </FormRow>
-          {editing && !changed && <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 0.5 }}>{t('multisig.err_no_change')}</Typography>}
+            <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 0.5, lineHeight: 1.5 }}>{t('multisig.hint_min_approval')}</Typography>
+          </Box>
+          {editing && !changed && <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 1 }}>{t('multisig.err_no_change')}</Typography>}
+        </Panel>
 
-          <FormRow label={t('multisig.f_fee')}>
-            <Typography>{nemXem(fee)}</Typography>
-          </FormRow>
-        </SectionCard>
-
-        <Box sx={{ mt: 2, ...fieldBoxSx }}>
-          <Typography sx={{ fontWeight: 'bold', mb: 1 }}>{t('multisig.cost_title')}</Typography>
-          <Typography variant="body2">{t('nemmultisig.fee_row')}: {nemXem(fee)}</Typography>
-          {balanceShort && <Alert severity="warning" sx={{ mt: 1.5 }}>{t('nemmultisig.xem_short_warning')}</Alert>}
-        </Box>
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
-          <Button variant="contained" color="primary" size="large" disabled={!canContinue} onClick={onGoConfirm} sx={{ py: 1.5, minWidth: 220 }}>
-        {resolving ? t('nemmultisig.checking') : t('multisig.go_confirm')}
-      </Button>
+        {/* 枠の中の入力欄と左端を揃える（枠の内側の余白ぶん） */}
+        <Box sx={{ px: { xs: 2, sm: 3 } }}>
+          <Box sx={{ mt: 2, ...fieldBoxSx, px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 } }}>
+            <Typography sx={{ fontWeight: 'bold', fontSize: '1.05rem', color: 'primary.main', mb: 1 }}>{t('multisig.cost_title')}</Typography>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, py: 0.5 }}>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('nemmultisig.fee_row')}</Typography>
+              <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', whiteSpace: 'nowrap' }}>{nemXem(fee)}</Typography>
+            </Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, py: 0.5, mt: 0.75, pt: 1.25, borderTop: 1, borderColor: 'divider' }}>
+              <Typography sx={{ fontWeight: 'bold' }}>{t('multisig.total_needed')}</Typography>
+              <Typography sx={{ fontWeight: 'bold', fontSize: '1.1rem', fontVariantNumeric: 'tabular-nums', textAlign: 'right', whiteSpace: 'nowrap' }}>{nemXem(fee)}</Typography>
+            </Box>
+            {balanceShort && <Alert severity="warning" sx={{ mt: 1.5 }}>{t('nemmultisig.xem_short_warning')}</Alert>}
+          </Box>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
+            <Button variant="contained" color="primary" size="large" disabled={!canContinue} onClick={onGoConfirm} sx={{ py: 1.5, minWidth: { sm: 220 }, width: { xs: '100%', sm: 'auto' } }}>
+              {resolving ? t('nemmultisig.checking') : t('multisig.go_confirm')}
+            </Button>
+          </Box>
         </Box>
       </Box>
       </CardFrame>

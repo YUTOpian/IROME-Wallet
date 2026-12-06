@@ -161,7 +161,6 @@ export default function NemNamespaceList({ initialTab = 'held' }: { initialTab?:
         <NemNamespaceRegister key={tab} embedded fixedKind={tab === 'create_child' ? 'child' : 'root'} onShowList={showHeld} />
       ) : shownTab === 'dns_search' ? (
         <Box sx={dnsPanelSx}>
-          <Alert severity="info" sx={{ mb: 2 }}>{t('nemdns.search_about')}</Alert>
           <SearchPanel initialName={dnsName} />
         </Box>
       ) : shownTab === 'dns_config' ? (

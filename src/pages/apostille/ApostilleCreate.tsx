@@ -308,8 +308,6 @@ export default function ApostilleCreate({ update, onCancelUpdate, onCreated }: P
 
   return (
     <Box sx={{ textAlign: 'left' }}>
-      <Alert severity="info" sx={{ mb: 2 }}>{t('apostille.create_intro', { chain: driver.name })}</Alert>
-
       {update && (
         <Alert severity="info" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={onCancelUpdate}>{t('apostille.cancel_update')}</Button>}>
           {t('apostille.update_banner', { name: update.filename })}

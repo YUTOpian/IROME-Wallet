@@ -35,7 +35,7 @@ interface OptionSelectProps {
 }
 
 export default function OptionSelect({
-  value, onChange, fullWidth, size = 'medium', color, disabled, sx, children, 'aria-label': ariaLabel,
+  value, onChange, fullWidth, color, disabled, sx, children, 'aria-label': ariaLabel,
 }: OptionSelectProps) {
   const items = Children.toArray(children).filter((c): c is ReactElement<OptionItemProps> => isValidElement(c) && c.type === OptionItem);
   const selectColor = color && color !== 'standard' ? color : undefined;
@@ -44,7 +44,7 @@ export default function OptionSelect({
       value={value !== null && items.some((i) => i.props.value === value) ? value : ''}
       onChange={(e) => (onChange as ((event: SyntheticEvent, value: string) => void) | undefined)?.(e as unknown as SyntheticEvent, e.target.value)}
       fullWidth={fullWidth}
-      size={size}
+      size="medium"
       color={selectColor}
       disabled={disabled}
       displayEmpty

@@ -107,11 +107,11 @@ export function DaoAction({ children, label, disabled, prepare, onSent }: {
       const rows: ConfirmRow[] = [
         ...prepared.rows,
         ...(batches > 1 ? [{ label: t('dao.row_batches_label'), value: `${t('dao.row_batches', { count: batches })}${wallet.sss ? `\n${t('dao.row_batches_sss', { count: batches })}` : ''}` }] : []),
-        ...(spend > 0n ? [{ label: t('dao.cost_deposit'), value: xymText(spend) }] : []),
-        { label: t('dao.cost_fee'), value: xymText(fee) },
-        ...(lock > 0n ? [{ label: t('dao.cost_lock'), value: `${xymText(lock)}\n${t('dao.cost_lock_note')}` }] : []),
+        ...(spend > 0n ? [{ label: t('dao.cost_deposit'), value: xymText(spend), cost: true }] : []),
+        { label: t('dao.cost_fee'), value: xymText(fee), cost: true },
+        ...(lock > 0n ? [{ label: t('dao.cost_lock'), value: `${xymText(lock)}\n${t('dao.cost_lock_note')}`, cost: true }] : []),
         ...(bonded ? [{ label: t('dao.cost_cosign'), value: `${t('dao.cost_cosign_value', { count: Math.max(...quotes.map((q) => q.cosignatures)) })}${bondedCount > 1 ? `\n${t('dao.cost_cosign_batches', { count: bondedCount })}` : ''}` }] : []),
-        { label: t('dao.cost_total'), value: xymText(need), big: true },
+        { label: t('dao.cost_total'), value: xymText(need), cost: true, total: true },
       ];
       setConfirm({ prepared, rows });
     } catch (e) {

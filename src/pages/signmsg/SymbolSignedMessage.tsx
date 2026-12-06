@@ -15,6 +15,7 @@ import {
 import DesktopPage, { EmptyPanel, FormStack, TwoColumns } from '../../components/DesktopPage';
 import { Field, SectionCard, ValueBox } from '../multisig/parts';
 import { accountLabel, useSigningAccounts } from '../offline/signingAccounts';
+import { clampToBytes } from '../../lib/textBytes';
 
 // 「署名付きメッセージ」(Symbol): a text is signed with an account's key, and anyone with the text, the public key and the
 // signature can check it. Nothing is sent to the network: it is not a transaction. The text is signed as typed, byte for
@@ -104,7 +105,7 @@ function SignPanel() {
               multiline
               minRows={6}
               value={message}
-              onChange={(e) => { setMessage(e.target.value); setResult(null); }}
+              onChange={(e) => { setMessage(clampToBytes(e.target.value, SYMBOL_SIGNED_MESSAGE_MAX_BYTES)); setResult(null); }}
               error={tooLong}
               helperText={tooLong ? t('signmsg.message_too_long', { max: SYMBOL_SIGNED_MESSAGE_MAX_BYTES }) : ''}
             />

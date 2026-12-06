@@ -1,3 +1,4 @@
+import { LabelWithHint } from '../../components/HintIcon';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -207,8 +208,7 @@ export default function NemMonster() {
 
   return (
     <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
-      <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>{isSymbol ? `${t('nemonster.title')} for Symbol` : t('nemonster.title')}</Typography>
-      <Alert severity="info" sx={{ mb: 1 }}>{t('nemonster.about', { context })}</Alert>
+      <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}><LabelWithHint label={isSymbol ? `${t('nemonster.title')} for Symbol` : t('nemonster.title')} hint={t('nemonster.about', { context })} /></Typography>
 
       {failed && (
         <Alert severity="warning" sx={{ mb: 1 }} action={<Button color="inherit" size="small" onClick={() => void load()}>{t('nemonster.retry')}</Button>}>

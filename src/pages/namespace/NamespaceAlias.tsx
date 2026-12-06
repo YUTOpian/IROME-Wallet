@@ -1,6 +1,6 @@
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, Divider, MenuItem, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, MenuItem, Typography } from '@mui/material';
 import TextField from '../../components/TextField';
 import OptionSelect, { OptionItem } from '../../components/OptionSelect';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -28,7 +28,9 @@ import { getNetworkConfig } from '../../lib/symbol/network';
 import type { AliasTarget } from '../../lib/symbol/tx';
 import { useAppStore } from '../../store/appStore';
 import { fieldBoxSx } from '../../components/fieldBox';
-import { cardRadius } from '../../theme/cardRadius';
+import ConfirmLayout from '../../components/ConfirmLayout';
+import RecipientInfoPanel from '../../components/RecipientInfoPanel';
+import type { ConfirmRow } from '../../components/ConfirmLayout';
 
 // Maps the node's status codes (and local failures) to a message key + detail.
 function classifyError(error: unknown): { kind: string; detail: string } {
@@ -193,45 +195,35 @@ function NamespaceAlias({ initialNamespaceId, initialAccountAddr, embedded, onDo
 
   // ============================ confirm ============================
   if (step === 'confirm' && selected && action !== null && target !== null) {
-    const rows: { label: string; value: string; big?: boolean }[] = [
+    const rows: ConfirmRow[] = [
       { label: t('namespace.alias_namespace'), value: `${selected.name}\n${selected.id}`, big: true },
       { label: t('namespace.alias_operation'), value: t(action === 'link' ? 'namespace.alias_link' : 'namespace.alias_unlink') },
       { label: t('namespace.table_alias_type'), value: typeText(target.type) },
       { label: t('namespace.table_alias'), value: targetText(target) },
       { label: t('send.network'), value: `Symbol ${netCfg.label}` },
       ...(signer ? [{ label: t('cosign_account.label'), value: signer.address }] : []),
-      { label: t('mosaic.tx_fee'), value: feeText },
+      { label: t('mosaic.tx_fee'), value: feeText, cost: true },
     ];
     return (
       <Box sx={rootSx}>
         <BackButton onBack={() => setStep('form')} back="/namespace" />
-        <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 3, md: 5 }, py: 3, boxSizing: 'border-box', textAlign: 'left' }}>
-          <Box sx={{ bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 3, py: 1 }}>
-            {rows.map((row, i) => (
-              <Box key={row.label}>
-                {i > 0 && <Divider />}
-                <Box sx={{ py: 2 }}>
-                  <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
-                  <Typography sx={{ fontSize: row.big ? '1.3rem' : '1rem', fontWeight: row.big ? 'bold' : 'normal', lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
-                    {row.value}
-                  </Typography>
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        </Box>
+        <ConfirmLayout
+          rows={rows}
+          costTitle={t('common.fee')}
+          below={target.type === 'address' ? <RecipientInfoPanel address={target.address} title={t('common.address_info_title')} /> : undefined}
+          footer={(
+            <>
+              <Typography>{sending ? t('namespace.alias_sending') : t(`namespace.alias_confirm_ready_${action}`)}</Typography>
+              <Button
+                variant="contained" color="primary" size="large" fullWidth disabled={sending}
+                onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}
+              >
+                {t('namespace.alias_confirm_password')}
+              </Button>
 
-        <Box sx={{ px: 3, py: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-            <Typography>{sending ? t('namespace.alias_sending') : t(`namespace.alias_confirm_ready_${action}`)}</Typography>
-            <Button
-              variant="contained" color="primary" size="large" fullWidth disabled={sending}
-              onClick={() => setShowPasswordDialog(true)} startIcon={<LockOutlinedIcon />} sx={{ py: 1.5 }}
-            >
-              {t('namespace.alias_confirm_password')}
-            </Button>
-          </Box>
-        </Box>
+            </>
+          )}
+        />
 
         <PasswordDialog open={showPasswordDialog} mode="check" popup onClose={() => setShowPasswordDialog(false)} onPass={onPassed} />
         <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />

@@ -166,10 +166,23 @@ ok(kind === 'account_mismatch' && asked === askedBefore, 'wrong account in the e
   ok(await attempt() === 'sss:account_mismatch' && cosignAsked === 0 && puts.length === 0, 'cosign via SSS: wrong account in the extension');
   win.SSS.activePublicKey = pub;
 
-  // 秘密鍵があるときは、拡張を使わず、従来どおり。
+  // 秘密鍵があるときは、拡張は使わない。ただし署名の前に、ノードの中身がハッシュと合っているか検算する（合っていれば、そのまま連署）。
   reset();
   await cosignPartialWith(priv, undefined, pub, aggHash);
-  ok(cosignAsked === 0 && gets.length === 0 && puts.length === 1 && JSON.stringify(puts[0]) === JSON.stringify(cosignAggregateHash(priv, aggHash)), 'cosign with a private key: unchanged, no extension, no rebuild');
+  ok(cosignAsked === 0 && gets.length === 1 && puts.length === 1 && JSON.stringify(puts[0]) === JSON.stringify(cosignAggregateHash(priv, aggHash)), 'cosign with a private key: no extension, content checked against the hash, then signed');
+  // 合っていないときは、署名しない（ノードが見せた中身とハッシュのすり替え）。
+  reset();
+  nodeJson = JSON.parse(JSON.stringify(goodJson));
+  (nodeJson as RestPartialAggregate).transaction.transactions![0].transaction.mosaics![0].amount = '2000001';
+  let privResult = 'signed';
+  try { await cosignPartialWith(priv, undefined, pub, aggHash); } catch (e) { privResult = e instanceof PartialRebuildError ? `rebuild:${e.kind}` : 'other'; }
+  ok(privResult === 'rebuild:hash_mismatch' && puts.length === 0, 'cosign with a private key: content that does not match the hash is never signed');
+  // 組み立てに対応していない種類は、検算できないので従来どおり署名できる。
+  reset();
+  nodeJson = JSON.parse(JSON.stringify(goodJson));
+  (nodeJson as RestPartialAggregate).transaction.transactions![0].transaction.type = 0x4143;
+  await cosignPartialWith(priv, undefined, pub, aggHash);
+  ok(puts.length === 1, 'cosign with a private key: an unsupported inner type cannot be checked, so it is signed as before');
 }
 
 console.log(fails === 0 ? `ALL OK (${checks} checks)` : `${fails} FAILED of ${checks}`);

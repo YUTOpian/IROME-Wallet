@@ -5,9 +5,9 @@ import { useAppStore } from '../store/appStore';
 
 // 直近に確かめた結果。画面を移るたびに「署名が要る機能のボタンが一瞬だけ出る」のを避けるため、
 // 次のフックはまずこの値から始める（読み込みが終わればすぐ正しい値に直る）。
-let lastKnown = { watchOnly: false, ledger: false, sss: false };
+let lastKnown = { watchOnly: false, ledger: false, sss: false, privateKey: false };
 
-function useActiveKind(): { watchOnly: boolean; ledger: boolean; sss: boolean } {
+function useActiveKind(): { watchOnly: boolean; ledger: boolean; sss: boolean; privateKey: boolean } {
   const chain = useAppStore((s) => s.chain);
   const network = useAppStore((s) => s.network);
   const { pathname } = useLocation();
@@ -15,9 +15,9 @@ function useActiveKind(): { watchOnly: boolean; ledger: boolean; sss: boolean } 
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([WalletsHelper.isActiveWatchOnly(), WalletsHelper.isActiveLedger(), WalletsHelper.isActiveSss()])
-      .then(([watchOnly, ledger, sss]) => {
-        lastKnown = { watchOnly, ledger, sss };
+    Promise.all([WalletsHelper.isActiveWatchOnly(), WalletsHelper.isActiveLedger(), WalletsHelper.isActiveSss(), WalletsHelper.isActivePrivateKey()])
+      .then(([watchOnly, ledger, sss, privateKey]) => {
+        lastKnown = { watchOnly, ledger, sss, privateKey };
         if (!cancelled) setKind(lastKnown);
       })
       .catch((e) => console.error('Failed to check the profile kind', e));
@@ -44,6 +44,11 @@ export function useLedgerProfile(): boolean {
 /** いま使っているプロファイルが SSS Extension か。署名は拡張で行い、秘密鍵・パスワード・バックアップは無い。 */
 export function useSssProfile(): boolean {
   return useActiveKind().sss;
+}
+
+/** いま使っているプロファイルが、秘密鍵だけでインポートしたものか（ニーモニックが無い）。チェーンの切り替えはできない。 */
+export function usePrivateKeyProfile(): boolean {
+  return useActiveKind().privateKey;
 }
 
 /**

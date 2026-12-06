@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, AppBar, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, InputAdornment, MenuItem, Select, Switch, Toolbar, Typography } from '@mui/material';
+import { Alert, AppBar, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, InputAdornment, MenuItem, Select, Switch, Toolbar, Typography, useMediaQuery } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
 import TextField from '../../components/TextField';
 import { fieldBoxSx } from '../../components/fieldBox';
 import CameraAltOutlinedIcon from '@mui/icons-material/CameraAltOutlined';
@@ -19,6 +20,7 @@ import { useLedgerProfile } from '../../hooks/useWatchOnly';
 import QrImageButton from '../../components/QrImageButton';
 import Scan from './Scan';
 import RecipientInfoCard from './RecipientInfoCard';
+import { ContactQuickPick } from './SendSidePanel';
 import { applyScannedText, networkOfAddress, scanFailureMessage } from '../../lib/applyScanned';
 import NetworkMismatchDialog from '../../components/NetworkMismatchDialog';
 import type { SymbolNetwork } from '../../lib/symbol/constants';
@@ -40,6 +42,7 @@ import { NEM_MAX_ENCRYPTED_MESSAGE_BYTES } from '../../lib/nem/message';
 import { activeNetworkByte, activeNetworkLabel, currencyDivisibility, currencySymbol, isValidChainAddress, nativeAssetId, normalizeChainAddress, prettyChainAddress } from '../../lib/chainApi';
 import { isDeviceOffline, isNetworkFailure } from '../../lib/offline/detect';
 import { useAppStore } from '../../store/appStore';
+import { clampToBytes } from '../../lib/textBytes';
 
 // Keep only what a decimal amount can contain: digits and a single '.', limited to `decimals`
 // places. A comma (some keyboards) is accepted as the decimal point.
@@ -67,7 +70,7 @@ interface AssetSelectProps {
 // The mosaic picker: the chosen mosaic with its balance, and the list of mosaics to choose from.
 // The mosaic select and the amount field share this height, so they sit level side by side.
 const AMOUNT_BOX_HEIGHT = 64;
-const PAIR_SX = { display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 1, alignItems: 'start' } as const;
+const PAIR_SX = { display: 'grid', maxWidth: 508, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 1, alignItems: 'start' } as const;
 
 function AssetSelect({ selected, fallbackSymbol, options, loading, disabled, onChange }: AssetSelectProps) {
   const { t } = useTranslation();
@@ -114,6 +117,8 @@ function AssetSelect({ selected, fallbackSymbol, options, loading, disabled, onC
 export default function SendForm() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  // 広い画面（PC）だけ、フォームの右側に「送信先の情報／連絡先」と「送信内容のまとめ」を並べる。狭い画面は今までどおり1列。
+  const wide = useMediaQuery((th: Theme) => th.breakpoints.up('lg'));
   const network = useAppStore((s) => s.network);
   const chain = useAppStore((s) => s.chain);
   const isNem = chain === 'nem';
@@ -142,6 +147,8 @@ export default function SendForm() {
   // scanned QR shows what was entered before.
   const [address, setAddress] = useState(receiverAddress);
   const [amountText, setAmountText] = useState(sendAmount);
+  // 「全額送る」を押した欄（メインか、追加モザイクのID）。手数料などが変わると、その欄の金額を全額に合わせ直す。手で金額を書き換えると解除。
+  const [sendAllTarget, setSendAllTarget] = useState<{ kind: 'main' } | { kind: 'extra'; id: string } | null>(null);
   const [assets, setAssets] = useState<AssetOption[]>([]);
   const [loadingAssets, setLoadingAssets] = useState(true);
   // 残高を読めなかった（オフライン、ノードに届かない）。残高が分からないので、「残高不足」の判定はしない（0 とみなさない）。
@@ -439,6 +446,7 @@ export default function SendForm() {
 
   const onChangeMosaic = (id: string) => {
     setSendMosaicId(id);
+    if (sendAllTarget?.kind === 'main') setSendAllTarget(null);
     // Another mosaic can have another divisibility, so a new mosaic starts with an empty amount.
     setAmountText('');
     setSendAmount('');
@@ -446,9 +454,89 @@ export default function SendForm() {
 
   const onChangeAmount = (raw: string) => {
     const next = sanitizeAmount(raw, decimals);
+    if (sendAllTarget?.kind === 'main') setSendAllTarget(null);
     setAmountText(next);
     setSendAmount(next);
   };
+
+  // 「全額送る」: the whole balance of a mosaic (the main one or an extra line). XYM / XEM pay the fee out of the
+  // same balance, so the fee is taken off first; any other mosaic is sent in full (its fee is paid from the XYM balance).
+  const feeKnown = fee !== 'loading' && fee !== null;
+  const sendAllReady = !loadingAssets && !balanceUnknown;
+  const sendAllEnabled = (asset: AssetOption | null) => sendAllReady && asset !== null && asset.amount > 0n && (asset.id.toUpperCase() !== nativeUpper || feeKnown);
+  const allAmountFor = (asset: AssetOption, lineIndex: number): bigint => {
+    const total = asset.amount;
+    if (asset.id.toUpperCase() !== nativeUpper) return total;
+    if (!isNem) return total - feeAtomic;
+    // The NEM fee depends on the amounts, so settle on an amount whose own fee still fits in the balance.
+    const infos: Record<string, NemMosaicFeeInfo> = {};
+    for (const o of assets) if (o.supply !== undefined) infos[o.id.toLowerCase()] = { supply: o.supply, divisibility: o.divisibility };
+    const feeFor = (a: bigint): bigint => {
+      const q = a > 0n ? a : 1n;
+      try {
+        const lines: NemMosaicAmount[] = [
+          { id: mainId.toLowerCase(), quantity: lineIndex === -1 ? q : (amountAtomic !== null && amountAtomic > 0n ? amountAtomic : 1n) },
+          ...extraLines.map((l, i) => ({ id: l.line.id.toLowerCase(), quantity: i === lineIndex ? q : (l.atomic !== null && l.atomic > 0n ? l.atomic : 1n) })),
+        ];
+        return nemSendFee(activeNetworkByte(), lines, infos, messageTooLong || !sendMessage ? undefined : sendMessage, encryptActive);
+      } catch {
+        return feeAtomic;
+      }
+    };
+    let amount = total;
+    for (let i = 0; i < 8; i += 1) {
+      const next = total - feeFor(amount);
+      if (next === amount) break;
+      amount = next;
+    }
+    while (amount > 0n && amount + feeFor(amount) > total) amount -= 1n;
+    return amount;
+  };
+  const canSendAll = sendAllEnabled(selected);
+  const onSendAll = () => {
+    if (!selected) return;
+    const amount = allAmountFor(selected, -1);
+    if (amount <= 0n) {
+      setErrorMessage(t('send.send_all_unavailable'));
+      return;
+    }
+    const text = formatAtomic(amount, decimals);
+    setAmountText(text);
+    setSendAmount(text);
+    setSendAllTarget({ kind: 'main' });
+  };
+  const onSendAllExtra = (index: number) => {
+    const asset = extraLines[index]?.asset;
+    if (!asset) return;
+    const amount = allAmountFor(asset, index);
+    if (amount <= 0n) {
+      setErrorMessage(t('send.send_all_unavailable'));
+      return;
+    }
+    updateExtra(index, { amount: formatAtomic(amount, asset.divisibility) });
+    setSendAllTarget({ kind: 'extra', id: extraLines[index].line.id });
+  };
+
+  // 全額送るにしてある欄は、手数料（速さ・メッセージ・暗号化など）が変わるたびに、手数料を引いた全額へ合わせ直す。
+  useEffect(() => {
+    if (!sendAllTarget || !sendAllReady) return;
+    if (sendAllTarget.kind === 'main') {
+      if (!selected) return;
+      if (selected.id.toUpperCase() === nativeUpper && !feeKnown) return;
+      const amount = allAmountFor(selected, -1);
+      const text = amount > 0n ? formatAtomic(amount, decimals) : '';
+      if (text !== amountText) { setAmountText(text); setSendAmount(text); }
+      return;
+    }
+    const index = extraLines.findIndex((l) => l.line.id === sendAllTarget.id);
+    const asset = index === -1 ? null : extraLines[index].asset;
+    if (!asset) { setSendAllTarget(null); return; }
+    if (asset.id.toUpperCase() === nativeUpper && !feeKnown) return;
+    const amount = allAmountFor(asset, index);
+    const text = amount > 0n ? formatAtomic(amount, asset.divisibility) : '';
+    if (text !== extraLines[index].line.amount) updateExtra(index, { amount: text });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendAllTarget, feeAtomic, feeKnown, sendAllReady, assets, sendMessage, encryptActive, extras.length]);
 
   // Called by the scanner after it has put the scanned recipient / amount / mosaic in the store.
   const onScanned = () => {
@@ -519,11 +607,23 @@ export default function SendForm() {
       ? `${fees[speed]} ${CURRENCY_SYMBOL}`
       : t('send.fee_estimate_unavailable');
 
+  const onPickContact = (picked: string) => { setAddress(picked); setReceiverAddress(picked); };
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
         {/* Recipient. */}
-        <Typography sx={{ fontWeight: 'bold', mb: 1 }}>{t('send.destination')}</Typography>
+        {/* 「送信先」の行の、画面の右端に「トランザクションURIをインポート」。 */}
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1 }}>
+          <Typography sx={{ fontWeight: 'bold' }}>{t('send.destination')}</Typography>
+          {!isNem && (
+            <Button variant="outlined" size="small" startIcon={<LinkIcon />} onClick={() => setUriOpen(true)}>{t('home.import_uri_ribbon')}</Button>
+          )}
+        </Box>
+        {/* 「送信先」の見出しの行より下は、広い画面でも入力部分を横に伸ばしすぎない（640pxまで。ボタンの行もこの幅の右端）。
+            広い画面（lg 以上）では、その右に空いた場所へ「送信先の情報／連絡先」と「送信内容のまとめ」を置く。 */}
+        <Box sx={{ display: 'grid', gridTemplateColumns: wide ? 'minmax(0, 640px) minmax(280px, 1fr)' : 'minmax(0, 1fr)', columnGap: 6, alignItems: 'start' }}>
+        <Box sx={{ minWidth: 0, maxWidth: 640 }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
           <TextField
             id="address"
@@ -545,10 +645,6 @@ export default function SendForm() {
           <QrImageButton iconOnly onDecoded={(text) => { void onImageDecoded(text); }} onNotFound={() => setErrorMessage(t('signqr.image_not_found'))} sx={{ mt: 0.75 }} />
         </Box>
 
-        {!isNem && (
-          <Button variant="outlined" size="small" startIcon={<LinkIcon />} sx={{ mt: 1 }} onClick={() => setUriOpen(true)}>{t('home.import_uri_ribbon')}</Button>
-        )}
-
         {addressValid && recipientContact && recipientTrust !== 'black' && (
           <Typography variant="body2" sx={{ mt: 0.5, color: 'success.main' }}>
             {t(recipientTrust === 'white' ? 'addressbook.recipient_whitelisted' : 'addressbook.recipient_contact', { name: displayName(recipientContact) })}
@@ -559,7 +655,7 @@ export default function SendForm() {
         )}
 
         {/* What the chain knows about the recipient (shown once the address is valid). */}
-        {addressValid && <RecipientInfoCard address={normalizedAddress} recipient={recipient} history={history} ownMatch={ownMatch} />}
+        {!wide && addressValid && <RecipientInfoCard address={normalizedAddress} recipient={recipient} history={history} ownMatch={ownMatch} />}
 
         {/* Loaded from a transaction URI with no mosaic: it is sent exactly so, with no mosaic and no amount. */}
         {noMosaics && (
@@ -575,7 +671,7 @@ export default function SendForm() {
 
         {!noMosaics && (<>
         {/* The mosaic to send (chosen right here) on the left, the amount to send on the right (one column on a phone). */}
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mt: 3 }}>
+        <Box sx={{ display: 'grid', maxWidth: 508, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 2, rowGap: 2, alignItems: 'start', mt: 3 }}>
           <Box sx={{ minWidth: 0 }}>
             <Typography sx={{ fontWeight: 'bold', mb: 1 }}>{t('send.select_mosaic_title')}</Typography>
             <AssetSelect
@@ -604,6 +700,9 @@ export default function SendForm() {
             {overBalance && (
               <Typography sx={{ color: 'error.main', fontSize: 12, mt: 0.75 }}>{t('chain.insufficient_balance_error')}</Typography>
             )}
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.5 }}>
+              <Button size="small" disabled={!canSendAll} onClick={onSendAll}>{t('send.send_all')}</Button>
+            </Box>
           </Box>
         </Box>
 
@@ -627,13 +726,13 @@ export default function SendForm() {
                   })}
                   loading={loadingAssets}
                   disabled={loadingAssets && assets.length === 0}
-                  onChange={(id) => updateExtra(i, { id: isNem ? id : id.toUpperCase(), amount: '' })}
+                  onChange={(id) => { if (sendAllTarget?.kind === 'extra' && sendAllTarget.id === l.line.id) setSendAllTarget(null); updateExtra(i, { id: isNem ? id : id.toUpperCase(), amount: '' }); }}
                 />
               </Box>
               <Box sx={{ minWidth: 0 }}>
                 <TextField
                   value={l.line.amount}
-                  onChange={(e) => updateExtra(i, { amount: sanitizeAmount(e.target.value, l.decimals) })}
+                  onChange={(e) => { if (sendAllTarget?.kind === 'extra' && sendAllTarget.id === l.line.id) setSendAllTarget(null); updateExtra(i, { amount: sanitizeAmount(e.target.value, l.decimals) }); }}
                   placeholder={t('send.amount_placeholder')}
                   fullWidth
                   error={l.over}
@@ -646,6 +745,9 @@ export default function SendForm() {
                 {l.over && (
                   <Typography sx={{ color: 'error.main', fontSize: 12, mt: 0.75 }}>{t('chain.insufficient_balance_error')}</Typography>
                 )}
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.5 }}>
+                  <Button size="small" disabled={!sendAllEnabled(l.asset)} onClick={() => onSendAllExtra(i)}>{t('send.send_all')}</Button>
+                </Box>
               </Box>
             </Box>
           </Box>
@@ -669,7 +771,7 @@ export default function SendForm() {
         <Typography sx={{ fontWeight: 'bold', mt: 3, mb: 1 }}>{t('send.message_optional')}</Typography>
         <TextField
           value={sendMessage}
-          onChange={(e) => setSendMessage(e.target.value)}
+          onChange={(e) => setSendMessage(clampToBytes(e.target.value, maxMessageBytes))}
           placeholder={t('common.message_input')}
           fullWidth
           multiline
@@ -738,6 +840,15 @@ export default function SendForm() {
             {t('send.go_confirm')}
           </Button>
         </Box>
+        </Box>
+        {wide && (
+          <Box sx={{ minWidth: 0, maxWidth: 420, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {addressValid
+              ? <Box sx={{ '& > *': { mt: '0 !important' } }}><RecipientInfoCard address={normalizedAddress} recipient={recipient} history={history} ownMatch={ownMatch} /></Box>
+              : <ContactQuickPick onPick={onPickContact} />}
+          </Box>
+        )}
+        </Box>
       </Box>
 
       {txUriReady && (
@@ -773,7 +884,7 @@ export default function SendForm() {
             placeholder="web+symbol://transaction?data=..."
             error={uriError !== ''}
             helperText={uriError || undefined}
-            slotProps={{ htmlInput: { autoComplete: 'off', autoCapitalize: 'none', spellCheck: false, style: { fontFamily: 'monospace', fontSize: 12 } } }}
+            slotProps={{ htmlInput: { autoComplete: 'off', autoCapitalize: 'none', spellCheck: false, style: { fontFamily: 'monospace', fontSize: '1rem' } } }}
           />
         </DialogContent>
         <DialogActions>

@@ -7,7 +7,7 @@ import type { FeeSpeed } from '../lib/symbol/feeSpeed';
 export default function FeeSpeedSelect({ value, onChange, label }: { value: FeeSpeed; onChange: (speed: FeeSpeed) => void; label: string }) {
   const { t } = useTranslation();
   return (
-    <Select size="small" sx={{ minWidth: 200, mb: 1.5 }} value={value} onChange={(e) => onChange(e.target.value as FeeSpeed)} inputProps={{ 'aria-label': label }}>
+    <Select sx={{ minWidth: 200, mb: 1.5 }} value={value} onChange={(e) => onChange(e.target.value as FeeSpeed)} inputProps={{ 'aria-label': label }}>
       {FEE_SPEEDS.map((s) => <MenuItem key={s} value={s}>{t(`send.fee_speed_${s}`)}</MenuItem>)}
     </Select>
   );

@@ -495,6 +495,13 @@ export class Wallets {
     return true;
   }
 
+  // 秘密鍵だけでインポートしたプロファイルか：ニーモニックを持つアカウントが1つも無く、閲覧用・Ledger・SSS でもないもの。
+  // 導出元のニーモニックが無く、インデックス番号も無いので、インデックスのアカウントは追加できない（秘密鍵のインポートは追加できる）。
+  isKeyProfile(id: string): boolean {
+    const members = this.getProfileWallets(id);
+    return members.length > 0 && members.every((wallet) => !wallet.keyless && !wallet.hasMnemonic());
+  }
+
   // 名前はプロファイル名。同じプロファイルのアカウントすべて（両チェーン）に同じ名前を持たせる。
   setName(id: string, name: string) {
     for (const wallet of this.getProfileWallets(id)) {

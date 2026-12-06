@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
+import HintIcon from '../../components/HintIcon';
 import { Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, Typography } from '@mui/material';
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
@@ -140,16 +141,18 @@ export default function AggregateCsvImport({ ctx, full, onAdd }: Props) {
 
   return (
     <Box>
-      <Typography sx={{ fontWeight: 'bold', fontSize: '1.15rem', color: 'primary.main', mt: 1, mb: 2 }}>{t('aggregate.csv_heading')}</Typography>
-      <Alert severity="info" sx={{ mb: 1 }}>{t('aggregate.csv_intro')}</Alert>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 1, mb: 2 }}>
+        <Typography sx={{ fontWeight: 'bold', fontSize: '1.15rem', color: 'primary.main' }}>{t('aggregate.csv_heading')}</Typography>
+        <HintIcon text={t('aggregate.csv_intro')} />
+      </Box>
 
-      <FormRow label={t('aggregate.csv_step1')} hint={t('aggregate.csv_step1_hint')}>
+      <FormRow labelWidth={176} label={t('aggregate.csv_step1')} hint={t('aggregate.csv_step1_hint')}>
         <Button variant="outlined" startIcon={<FileDownloadOutlinedIcon />} onClick={downloadSample} disabled={ctx.address === ''}>{t('aggregate.csv_download')}</Button>
       </FormRow>
-      <FormRow label={t('aggregate.csv_step2')}>
+      <FormRow labelWidth={176} label={t('aggregate.csv_step2')}>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('aggregate.csv_step2_text')}</Typography>
       </FormRow>
-      <FormRow label={t('aggregate.csv_step3')} hint={t('aggregate.csv_capacity', { count: Math.max(0, MAX_AGGREGATE_INNER - ctx.items.length) })}>
+      <FormRow labelWidth={176} label={t('aggregate.csv_step3')} hint={t('aggregate.csv_capacity', { count: Math.max(0, MAX_AGGREGATE_INNER - ctx.items.length) })}>
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
           <Button variant="contained" startIcon={<UploadFileOutlinedIcon />} onClick={() => fileInput.current?.click()} disabled={full || noBalances || checking}>{t('aggregate.csv_upload')}</Button>
           <input ref={fileInput} type="file" accept=".csv,.txt,text/csv,text/plain,application/vnd.ms-excel" hidden onChange={(e) => { void onFile(e); }} />

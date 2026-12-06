@@ -24,6 +24,8 @@ import type { ConfirmRow } from './parts';
 import { withFormReset, type SentProps } from '../../lib/withFormReset';
 import { showTxNotice } from '../../store/txNoticeStore';
 import { explorerTxUrl } from '../../lib/symbol/api';
+import { MosaicMenuItem, MosaicValue, UnitAdornment, amountBoxSx, amountInputStyle } from '../../components/mosaicBox';
+import { clampToBytes } from '../../lib/textBytes';
 
 type Step = 'form' | 'confirm';
 
@@ -175,7 +177,7 @@ function MultisigSend({ onSent }: SentProps) {
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <BackButton onBack={() => navigate('/multisig')} />
       <CardFrame>
-      <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
+      <Box sx={{ flexGrow: 1, width: '100%', maxWidth: { md: 704 }, px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
         <Alert severity="info" sx={{ mb: 2 }}>{t('multisig.send_note')}</Alert>
         {loading && <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={24} /></Box>}
         {!loading && addresses.length === 0 && <Alert severity="warning" sx={{ mb: 2 }}>{t('multisig.no_account')}</Alert>}
@@ -183,7 +185,7 @@ function MultisigSend({ onSent }: SentProps) {
         {addresses.length > 0 && (
           <>
             <SectionCard title={t('multisig.send_title')}>
-              <FormRow label={t('multisig.from_account')}>
+              <FormRow labelWidth={252} label={t('multisig.from_account')}>
                 <Field select ariaLabel={t('multisig.from_account')} value={account} onChange={(e) => setAccount(e.target.value)}>
                   {addresses.map((a) => <MenuItem key={a} value={a} sx={{ fontFamily: 'monospace', wordBreak: 'break-all', whiteSpace: 'normal' }}>{a}</MenuItem>)}
                 </Field>
@@ -193,7 +195,7 @@ function MultisigSend({ onSent }: SentProps) {
                 {nested && <Alert severity="info" sx={{ mt: 1 }}>{t('multisig.multilevel_note')}</Alert>}
                 {info && accountKey === null && <Alert severity="warning" sx={{ mt: 1 }}>{t('multisig.err_no_public_key')}</Alert>}
               </FormRow>
-              <FormRow label={t('multisig.recipient_label')}>
+              <FormRow labelWidth={252} label={t('multisig.recipient_label')}>
                 <Field
                   ariaLabel={t('multisig.recipient_label')}
                   value={recipient}
@@ -203,26 +205,30 @@ function MultisigSend({ onSent }: SentProps) {
                   htmlInput={{ autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false }}
                 />
               </FormRow>
-              <FormRow label={t('multisig.mosaic_label')}>
-                <Field select ariaLabel={t('multisig.mosaic_label')} value={mosaicId} onChange={(e) => { setMosaicId(e.target.value); setAmountText(''); }}>
-                  {balances.map((m) => <MenuItem key={m.id} value={m.id}>{m.symbol}</MenuItem>)}
+              <FormRow labelWidth={252} label={t('multisig.mosaic_label')}>
+                <Field select ariaLabel={t('multisig.mosaic_label')} value={mosaicId} onChange={(e) => { setMosaicId(e.target.value); setAmountText(''); }} sx={amountBoxSx}
+                  renderValue={(id) => { const m = balances.find((x) => x.id === id); return m ? <MosaicValue symbol={m.symbol} sub={`${t('send.available_balance')}: ${formatAtomic(m.amount, m.divisibility)} ${m.symbol}`} /> : ''; }}>
+                  {balances.map((m) => <MosaicMenuItem key={m.id} value={m.id} symbol={m.symbol} sub={`${t('send.available_balance')}: ${formatAtomic(m.amount, m.divisibility)} ${m.symbol}`} />)}
                 </Field>
               </FormRow>
-              <FormRow label={t('multisig.amount_label')}>
+              <FormRow labelWidth={252} label={t('multisig.amount_label')}>
                 <Field
                   ariaLabel={t('multisig.amount_label')}
                   value={amountText}
                   onChange={(e) => setAmountText(e.target.value)}
                   error={amountError !== ''}
-                  helperText={amountError ? t(`multisig.${amountError}`) : mosaic ? t('multisig.available', { amount: `${formatAtomic(mosaic.amount, mosaic.divisibility)} ${mosaic.symbol}` }) : ''}
-                  htmlInput={{ inputMode: 'decimal' }}
+                  placeholder={t('send.amount_placeholder')}
+                  helperText={amountError ? t(`multisig.${amountError}`) : ''}
+                  sx={amountBoxSx}
+                  endAdornment={mosaic ? <UnitAdornment symbol={mosaic.symbol} /> : undefined}
+                  htmlInput={{ inputMode: 'decimal', style: amountInputStyle }}
                 />
               </FormRow>
-              <FormRow label={t('multisig.message_label')} top>
+              <FormRow labelWidth={252} label={t('multisig.message_label')} top>
                 <Field
                   ariaLabel={t('multisig.message_label')}
                   value={message}
-                  onChange={(e) => setMessage(e.target.value)}
+                  onChange={(e) => setMessage(clampToBytes(e.target.value, MAX_MESSAGE_BYTES))}
                   error={messageTooLong}
                   helperText={messageTooLong ? t('multisig.err_message_long') : `${messageByteLength(message)} / ${MAX_MESSAGE_BYTES}`}
                   multiline

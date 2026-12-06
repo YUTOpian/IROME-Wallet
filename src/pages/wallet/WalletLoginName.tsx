@@ -9,8 +9,9 @@ import IromeStage from '../../components/irome/IromeStage';
 import { MIN_PASSWORD_LENGTH, passwordProblem } from '../../lib/passwordPolicy';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import { WalletsHelper } from '../../lib/storage';
+import { keyHolderMessage } from '../../lib/keyHolderMessage';
 import { profileAccounts } from '../../lib/accounts';
-import { getPendingImport, getPendingKeyImport } from '../../lib/pendingImport';
+import { getPendingImport, getPendingKeyImport, getPendingKeySource } from '../../lib/pendingImport';
 import { setPendingProfile } from '../../lib/pendingProfile';
 import { CHAINS } from '../../lib/chain';
 import { NETWORKS } from '../../lib/symbol/constants';
@@ -71,7 +72,7 @@ export default function WalletLoginName() {
       if (keyPending) {
         const wallet = await WalletsHelper.buildProfileFromKey(name, keyPending, password);
         if (wallet === 'exists') {
-          setErrorMessage(t('wallet.keystore_exists'));
+          setErrorMessage(await keyHolderMessage(t, keyPending.chain, keyPending.publicKey, 'wallet.keystore_exists'));
           setBusy(false);
           return;
         }
@@ -125,7 +126,7 @@ export default function WalletLoginName() {
     <IromeStage back={keyImport ? '/wallet/login/import' : '/wallet/login/accounts'} title={t('wallet.login_name_title')} maxWidth={440} panel>
       <Box component="form" onSubmit={onSubmit} noValidate sx={{ width: '100%', mt: 2 }}>
         <Typography align="center" sx={{ mx: 2 }}>
-          {(t(keyImport ? 'wallet.keystore_name_message' : 'wallet.login_name_message', { returnObjects: true }) as string[]).map((line, i) => (
+          {(t(keyImport ? (getPendingKeySource() === 'privatekey' ? 'wallet.key_name_message' : 'wallet.keystore_name_message') : 'wallet.login_name_message', { returnObjects: true }) as string[]).map((line, i) => (
             <span key={i}>{line}<br /></span>
           ))}
         </Typography>

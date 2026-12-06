@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { LabelWithHint } from '../../components/HintIcon';
 import type { ReactNode } from 'react';
 import { Alert, Box, Button, CircularProgress, MenuItem, Typography } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -26,7 +27,8 @@ import { fetchNemMultisigInfo } from '../../lib/nem/multisigApi';
 import { prettyNemAddress } from '../../lib/nem/crypto';
 import { useAppStore } from '../../store/appStore';
 import { EmptyPanel, FormStack, TwoColumns } from '../../components/DesktopPage';
-import { Field, SectionCard, ValueBox } from '../multisig/parts';
+import { Field, FlatSectionsContext, SectionCard, SeparateCardsContext, ValueBox } from '../multisig/parts';
+import { clampDnsField } from '../../lib/nem/dns';
 
 // NEM の 「DNS」(Domain Name System): ネームスペース（"kasane.nem"）に、ポインタアカウント経由で連絡先などを紐づける。
 // 単独の画面ではなく、「ネームスペース」画面（pages/nem/NemNamespaceList.tsx）の「ネームスペース検索」「DNS設定」タブとして使う（/dns は /namespace/dns へ移した）。
@@ -84,10 +86,11 @@ export function SearchPanel({ initialName }: { initialName: string }) {
   const shownFields = found ? NEM_DNS_FIELDS.filter((f) => found.record[f].trim() !== '') : [];
 
   return (
-    <TwoColumns>
+    <FlatSectionsContext.Provider value><SeparateCardsContext.Provider value>
+    <TwoColumns columns>
       {/* 左: 検索 */}
       <SectionCard>
-        <FormStack label={t('nemdns.search_label')} hint={t('nemdns.search_hint')}>
+        <FormStack label={<LabelWithHint label={t('nemdns.search_label')} hint={t('nemdns.search_about')} />} hint={t('nemdns.search_hint')}>
           <Box onKeyDown={(e) => { if (e.key === 'Enter' && name.trim() !== '' && !loading) void search(name); }}>
             <Field
               ariaLabel={t('nemdns.search_label')}
@@ -158,6 +161,7 @@ export function SearchPanel({ initialName }: { initialName: string }) {
         )}
       </Box>
     </TwoColumns>
+    </SeparateCardsContext.Provider></FlatSectionsContext.Provider>
   );
 }
 
@@ -309,18 +313,18 @@ export function ConfigurePanel() {
     }
   };
 
-  const setField = (field: NemDnsField, value: string) => { setRecord((r) => ({ ...r, [field]: value })); setSent(null); };
+  const setField = (field: NemDnsField, value: string) => { setRecord((r) => ({ ...r, [field]: clampDnsField(r, field, value, NEM_DNS_MAX_MESSAGE_BYTES) })); setSent(null); };
 
   if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={28} /></Box>;
   if (wallet === null) return <Alert severity="warning">{t('nemdns.no_wallet')}</Alert>;
 
   return (
-    <>
-      <Alert severity="info" sx={{ mb: 2 }}>{t('nemdns.configure_about')}</Alert>
+    <FlatSectionsContext.Provider value><SeparateCardsContext.Provider value>
       <Alert severity="warning" sx={{ mb: 2 }}>{t('nemdns.public_warning')}</Alert>
 
-      <TwoColumns>
-        {/* 左: どのネームスペースに書くか（画面を送っても付いてくる） */}
+      <TwoColumns columns>
+        {/* 左: どのネームスペースに書くか（選んだあとも見えるように、画面を送っても付いてくる） */}
+        <Box sx={{ position: { md: 'sticky' }, top: { md: 16 } }}>
         <SectionCard>
             {owners.length > 1 && (
               <FormStack label={t('nemdns.owner_account')} hint={t('nemdns.owner_account_hint')}>
@@ -333,7 +337,7 @@ export function ConfigurePanel() {
                 </Field>
               </FormStack>
             )}
-          <FormStack label={t('nemdns.namespace')}>
+          <FormStack label={<LabelWithHint label={t('nemdns.namespace')} hint={t('nemdns.configure_about')} />}>
             {namespaces === null ? (
               <Box sx={{ py: 1 }}><CircularProgress size={20} /></Box>
             ) : namespaces.length === 0 ? (
@@ -351,6 +355,7 @@ export function ConfigurePanel() {
             </FormStack>
           )}
         </SectionCard>
+        </Box>
 
         {/* 右: 登録内容と送信 */}
         <Box>
@@ -363,9 +368,9 @@ export function ConfigurePanel() {
               <SectionCard title={t('nemdns.record_title')}>
                 {recordLoading && <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}><CircularProgress size={16} /><Typography variant="body2">{t('nemdns.loading_current')}</Typography></Box>}
                 {/* 短い項目は 2 列に並べる（URL・メール・その他は 1 行ぶん使う） */}
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', xl: 'repeat(2, minmax(0, 1fr))' }, columnGap: 3 }}>
                   {NEM_DNS_FIELDS.map((f) => (
-                    <Box key={f} sx={{ gridColumn: { lg: f === 'ip1' || f === 'email' || f === 'other' ? '1 / -1' : 'auto' } }}>
+                    <Box key={f} sx={{ gridColumn: { xl: f === 'ip1' || f === 'email' || f === 'other' ? '1 / -1' : 'auto' } }}>
                       <FormStack label={t(fieldLabelKey(f))} hint={t(`nemdns.hint_${f}`)}>
                         <Field
                           ariaLabel={t(fieldLabelKey(f))}
@@ -422,6 +427,6 @@ export function ConfigurePanel() {
 
       <PasswordDialog open={showPassword} mode="check" popup onClose={() => setShowPassword(false)} onPass={(password) => { setShowPassword(false); void onPassed(password); }} />
       <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
-    </>
+    </SeparateCardsContext.Provider></FlatSectionsContext.Provider>
   );
 }
