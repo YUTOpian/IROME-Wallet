@@ -48,7 +48,6 @@ ok(readSssAccount() === null, '公開鍵が不正なら読まない');
 const PRIV = '11'.repeat(32);
 const pubKey: string = keyPairFromPrivateKey(PRIV).publicKey.toUpperCase();
 win.SSS.activePublicKey = pubKey; win.SSS.activeNetworkType = 152;
-const body = new Uint8Array(40).fill(7);
 const signingPayload = new Uint8Array(72).fill(9);
 const serializedTx = new Uint8Array(200).fill(1);
 const goodSig: Uint8Array = Uint8Array.from(signData(PRIV, signingPayload));

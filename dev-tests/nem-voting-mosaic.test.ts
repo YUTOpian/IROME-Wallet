@@ -36,7 +36,6 @@ const definitions: Record<string, Array<{ id: { namespaceId: string; name: strin
   mytoken: [{ id: { namespaceId: 'mytoken', name: 'vote' }, divisibility: 2 }, { id: { namespaceId: 'mytoken', name: 'other' }, divisibility: 0 }],
 };
 let ownedFailsFor = '';
-let ownedRequests = 0;
 let batchRequests = 0;
 let historicalRequests = 0;
 let definitionStatus = 200;
@@ -92,7 +91,6 @@ const server = http.createServer((req, res) => {
     }
     if (p === '/account/historical/get/batch') { historicalRequests++; return send({ error: 'nope' }, 404); }
     if (p === '/account/mosaic/owned') {
-      ownedRequests++;
       const addr = url.searchParams.get('address')!;
       if (addr === ownedFailsFor) return send({ error: 'boom' }, 400);
       const own = holdings.get(addr) ?? {};

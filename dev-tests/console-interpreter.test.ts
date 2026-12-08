@@ -233,7 +233,7 @@ ok((await err('globalThis')).includes('globalThis is not defined'), 'no globalTh
 ok((await err('eval("1")')).includes('eval is not defined'), 'no eval');
 ok((await err('Function("return 1")')).includes('Function is not defined'), 'no Function');
 {
-  const setup = (i: Interpreter) => { protect(Array); protect(Object); protect(JSON); };
+  const setup = () => { protect(Array); protect(Object); protect(JSON); };
   ok((await err('Array.prototype.map = () => 1', setup)).includes('read-only'), 'Array.prototype is read-only');
   ok((await err('Array.foo = 1', setup)).includes('read-only'), 'Array is read-only');
   ok((await err('JSON.parse = () => 1', setup)).includes('read-only'), 'JSON is read-only');

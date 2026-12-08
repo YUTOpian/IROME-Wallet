@@ -280,7 +280,7 @@ export async function fetchMosaicHoldingsAtEnd(addresses: string[], mosaicId: st
   const native = id === getNetworkConfig().currencyMosaicId.toUpperCase();
   const ids = new Set<string>([id]);
   if (native) ids.add(CURRENCY_ALIAS_ID);
-  const holdings = new Array<number>(addresses.length).fill(0);
+  const holdings = Array.from({ length: addresses.length }, () => 0);
   let approximate = native;
   let next = 0;
   const worker = async () => {

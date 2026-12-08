@@ -4,7 +4,7 @@ import SafeStorageNotice from '../../components/SafeStorageNotice';
 import { clearPendingCreation } from '../../lib/pendingCreation';
 import { getPendingProfile, saveProfile } from '../../lib/pendingProfile';
 import { markBackupDone } from '../../lib/onboarding';
-import { markProfileFresh } from '../../lib/loginLock';
+import { markLoginUnlocked } from '../../lib/loginLock';
 import { useAppStore } from '../../store/appStore';
 
 // After the recovery phrase screen: the safe-storage notice, then Home. The profile is NOT on the device yet:
@@ -32,7 +32,7 @@ export default function WalletCreationEnd() {
         // The phrase was shown and the quiz passed: this profile counts as backed up.
         try { markBackupDone(active.profileKey); } catch { /* reminder stays */ }
         // 作ったばかりで、パスワードはいま入力した。起動設定が「前回のプロファイル」でも、ホームでもう一度は求めない。
-        markProfileFresh(active.profileKey);
+        markLoginUnlocked(active.profileKey);
         clearPendingCreation();
         navigate('/top', { replace: true });
       }}

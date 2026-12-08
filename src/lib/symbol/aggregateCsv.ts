@@ -96,7 +96,7 @@ export function recipientRestrictionProblem(lists: RestrictionList[], senderAddr
 }
 
 async function mapLimit<T, R>(list: T[], limit: number, fn: (x: T) => Promise<R>): Promise<R[]> {
-  const out = new Array<R>(list.length);
+  const out: R[] = Array.from({ length: list.length });
   let next = 0;
   const worker = async () => {
     while (next < list.length) {

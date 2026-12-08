@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { WalletsHelper } from '../lib/storage';
 import { isLoginUnlocked, markLoginUnlocked } from '../lib/loginLock';
-import { getStartupTarget } from '../lib/startupSetting';
 import PasswordDialog from './PasswordDialog';
 
 // パスワードを求めない画面。スタート画面とプロファイル選択画面は、どのプロファイルも開いていない（プロファイルの名前が見えるだけ）。
@@ -13,6 +12,8 @@ import PasswordDialog from './PasswordDialog';
 const UNGATED_PATHS = new Set([
   '/welcome',
   '/wallet/select',
+  // パスワードが無いプロファイルに、パスワードを設定させる画面（PasswordExposureGuard が移す）。ここで求めても確認できない。
+  '/wallet/password-required',
   // プロファイルの設定画面は、プロファイル選択画面からだけ入る（開く対象は、選んだプロファイル。前回のプロファイルではない）。
   // ここで求めると、起動時の画面がホーム画面のとき、選択画面へ逃げたあとに前回のプロファイルのパスワードを求められてしまう。
   // 鍵に触る操作（バックアップ・パスワード変更・公式形式の書き出し）は、それぞれの画面・ダイアログでパスワードを求める。
@@ -45,10 +46,11 @@ const UNGATED_PATHS = new Set([
 ]);
 
 /**
- * 設定「起動時の画面」がホーム画面（'last'）のとき、前回のプロファイルのホーム画面へ直接入るので、プロファイル選択を通らない。
- * そのとき、まだパスワードを入力していなければ、開いたホーム画面の上にポップアップでパスワードを求める。
+ * プロファイルのパスワードを、まだ入力していないのに開かれた画面（プロファイル選択を通らない入り方）の上に、ポップアップで求める。
+ * 通らない入り方の例: 設定「起動時の画面」がホーム画面（'last'）、画面のURLを直接開く・読み込み直す、ログアウトしたあとにブラウザの「戻る」で戻る。
+ * 入力済みかどうかはメモリ上だけで持つ（loginLock）。ログアウトで消え、ページを読み込み直しても消える。
  * ポップアップの外を押す・戻る・「パスワードを忘れた／プロファイル選択へ」・入力ミスの上限のときは、プロファイル選択画面へ移る（パスワードは通らない）。
- * 起動時の画面がスタート画面・プロファイル選択画面のときは、ここでは何も求めない（プロファイルを選ぶときに求める）。
+ * スタート画面・プロファイル選択画面では何も求めない（プロファイルを選ぶときに求める）。
  * 閲覧用・Ledger・SSS のプロファイル（守る鍵が無い）では何もしない。
  */
 export default function LoginPasswordGate({ children }: { children: ReactNode }) {
@@ -60,7 +62,7 @@ export default function LoginPasswordGate({ children }: { children: ReactNode })
   const [askKey, setAskKey] = useState<string | null>(null);
 
   useEffect(() => {
-    if (ungated || getStartupTarget() !== 'last') {
+    if (ungated) {
       setAskKey(null);
       return;
     }

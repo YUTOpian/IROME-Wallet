@@ -632,7 +632,7 @@ export async function fetchNemMosaicHoldings(addresses: string[], mosaicId: stri
   if (addresses.length === 0) return [];
   const list = addresses.map(normalizeNemAddress);
   if (id === NEM_NATIVE_ID) return xemHoldings(list);
-  const out = new Array<number>(list.length).fill(0);
+  const out = Array.from({ length: list.length }, () => 0);
   let next = 0;
   const worker = async () => {
     while (next < list.length) {
@@ -728,7 +728,7 @@ export async function fetchNemMosaicHoldingsAtEnd(
   const current = await fetchNemMosaicHoldings(addresses, id);
   if (endBlock === null || addresses.length === 0) return { holdings: current, approximate: false };
   const list = addresses.map(normalizeNemAddress);
-  const holdings = new Array<number>(list.length).fill(0);
+  const holdings = Array.from({ length: list.length }, () => 0);
   let approximate = id === NEM_NATIVE_ID;
   let next = 0;
   const worker = async () => {

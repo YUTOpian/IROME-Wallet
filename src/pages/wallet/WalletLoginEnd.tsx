@@ -4,7 +4,7 @@ import { WalletsHelper } from '../../lib/storage';
 import { markBackupDone } from '../../lib/onboarding';
 import { clearPendingImport } from '../../lib/pendingImport';
 import { getPendingProfile, saveProfile } from '../../lib/pendingProfile';
-import { markLoginUnlocked, markProfileFresh } from '../../lib/loginLock';
+import { markLoginUnlocked } from '../../lib/loginLock';
 import { useAppStore } from '../../store/appStore';
 import SafeStorageNotice from '../../components/SafeStorageNotice';
 
@@ -41,8 +41,8 @@ export default function WalletLoginEnd() {
       // An imported profile came from its phrase / key, so there is nothing new to back up.
       try { markBackupDone(profileKey); } catch { /* reminder stays */ }
       // 取り込んだばかりで、パスワードはいま入力した。起動設定が「前回のプロファイル」でも、ホームでもう一度は求めない。
-      // 取り込んだばかり（pending のとき）は、プロファイル選択で選んでもパスワードを求めない。保存済みのものを開いただけのときは、これまでどおり。
-      if (profileKey) (pending ? markProfileFresh : markLoginUnlocked)(profileKey);
+      // この「パスワード入力済み」はログアウトで消える。ログアウト後にプロファイル選択で選ぶときは、取り込んだばかりでもパスワードを求める。
+      if (profileKey) markLoginUnlocked(profileKey);
       navigate('/top', { replace: true });
     }}
   />;

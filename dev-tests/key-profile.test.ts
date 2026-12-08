@@ -10,7 +10,7 @@ const mem = new Map<string, string>();
   key: (i: number) => Array.from(mem.keys())[i] ?? null,
   get length() { return mem.size; },
 };
-const { Storage, WalletsHelper, Wallet } = await import('../src/lib/storage');
+const { Storage, WalletsHelper } = await import('../src/lib/storage');
 const { setChain } = await import('../src/lib/chain');
 const { accountFromPrivateKey } = await import('../src/lib/accounts');
 

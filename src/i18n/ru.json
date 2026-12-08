@@ -963,7 +963,7 @@
     "new_import_hint": "Переход из другого кошелька",
     "new_watch_hint": "Приватный ключ не хранится",
     "profile_in_use": "Последний",
-    "kind_normal": "Обычный",
+    "kind_normal": "Мнемоника",
     "kind_privatekey": "Приватный ключ",
     "kind_ledger": "Ledger",
     "kind_sss": "SSS Extension",
@@ -1249,8 +1249,8 @@
     "title": "Ссылки"
   },
   "chain": {
-    "network_mainnet": "Mainnet",
-    "network_testnet": "Testnet",
+    "network_mainnet": "Основная сеть",
+    "network_testnet": "Тестовая сеть",
     "network_mijin": "mijin",
     "tile_title": "{{chain}} ({{network}})",
     "insufficient_balance_error": "Недостаточно средств",
@@ -2895,7 +2895,7 @@
     "step_review": "Проверьте и подпишите",
     "import_title": "Импорт транзакции для совместной подписи",
     "import_qr": "Считать QR-код камерой",
-    "import_file": "Загрузить из файла (QR-изображение・JSON)",
+    "import_file": "Загрузить из файла (QR-изображение, JSON)",
     "import_payload_note": "Можно также ввести полезную нагрузку транзакции, созданной через symbol-cli или подобное.",
     "payload_placeholder": "Вставьте полезную нагрузку транзакции",
     "import_payload": "Импортировать нагрузку",
@@ -3609,7 +3609,7 @@
     "kind_comsa": "COMSA",
     "kind_nftdrive": "NFT-Drive",
     "kind_comsancft": "COMSA NCFT",
-    "kind_ukraine": "Ukraine NFT",
+    "kind_ukraine": "NFT Украина",
     "kind_nemberart": "NEMber ART"
   },
   "service": {
@@ -4462,7 +4462,7 @@
     "field_country": "Страна",
     "field_address": "Адрес",
     "field_phone": "Телефон",
-    "field_email": "E-mail",
+    "field_email": "Эл. почта",
     "field_other": "Прочее",
     "hint_ip1": "напр.: example.com или 172.16.254.1",
     "hint_organization": "напр.: название компании или группы",

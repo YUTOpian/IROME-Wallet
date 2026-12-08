@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Divider, FormControlLabel, MenuItem, Switch, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, Divider, FormControlLabel, MenuItem, Typography } from '@mui/material';
 import TextField from '../../components/TextField';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import type { SxProps, Theme } from '@mui/material/styles';
@@ -409,16 +409,16 @@ function MosaicCreate({ embedded = false, onShowList, onSent }: MosaicCreateProp
         {optionRows.map((o) => (
           <Box key={o.label} sx={{ mb: 1 }}>
             <FormControlLabel
-              control={<Switch checked={o.checked} onChange={(e) => o.set(e.target.checked)} />}
+              control={<Checkbox size="small" checked={o.checked} onChange={(e) => o.set(e.target.checked)} />}
               label={t(o.label)}
             />
-            <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', ml: 6, mt: -0.5 }}>{t(o.desc)}</Typography>
+            <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', ml: '27px', mt: -0.5 }}>{t(o.desc)}</Typography>
           </Box>
         ))}
 
         <Typography sx={{ fontWeight: 'bold', mt: 3, mb: 0.5 }}>{t('mosaic.duration_title')}</Typography>
         <FormControlLabel
-          control={<Switch checked={unlimited} onChange={(e) => setUnlimited(e.target.checked)} />}
+          control={<Checkbox size="small" checked={unlimited} onChange={(e) => setUnlimited(e.target.checked)} />}
           label={t('mosaic.unlimited_label')}
         />
         {!unlimited && (

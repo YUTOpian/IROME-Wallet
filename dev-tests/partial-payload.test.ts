@@ -21,7 +21,6 @@ const account = pk(kp());
 const other = pk(kp());
 const removed = pk(kp());
 const addrHex = (pub: string) => bytesToHex(new Address(addressFromPublicKey(pub, cfg.networkByte)).bytes).toUpperCase();
-const idHex = (n: bigint) => n.toString(16).toUpperCase().padStart(16, '0');
 const base = { signerPublicKey: account };
 const hex = (s: string) => bytesToHex(new TextEncoder().encode(s)).toUpperCase();
 const REST = { version: 1, network: cfg.networkByte };

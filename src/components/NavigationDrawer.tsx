@@ -25,6 +25,7 @@ import { IromeWordmark } from './irome/IromeLogo';
 import { AccountNavIcon, AggregateNavIcon, HarvestNavIcon, MetadataNavIcon, MosaicNavIcon, MultisigNavIcon, NamespaceNavIcon } from './NavIcons';
 import type { ImageKey } from '../theme/customTheme';
 import { WalletsHelper } from '../lib/storage';
+import { lockAllLogins } from '../lib/loginLock';
 import { useNoKey, usePrivateKeyProfile, useSssProfile, useWatchOnly } from '../hooks/useWatchOnly';
 
 // ネットワーク切り替えメニューの大きさ（一定）: 幅と、1行の高さ。
@@ -373,12 +374,10 @@ export default function NavigationDrawer({ expanded, onToggle, mobile = false }:
               background: M.panel, color: TEXT, borderTop: `1px solid ${LINE}`, boxShadow: M.shadow,
             }}
           >
-            {[
-              ...(['home', 'account', 'service', 'settings'] as const).flatMap((id) => {
-                const it = items.find((x) => x !== null && x.id === id);
-                return it ? [it] : [];
-              }),
-            ].map((it) => (
+            {(['home', 'account', 'service', 'settings'] as const).flatMap((id) => {
+              const it = items.find((x) => x !== null && x.id === id);
+              return it ? [it] : [];
+            }).map((it) => (
               <ButtonBase
                 key={it.id}
                 onClick={it.action}
@@ -417,7 +416,7 @@ export default function NavigationDrawer({ expanded, onToggle, mobile = false }:
         title={t('settings.logout_confirm_title')}
         texts={t('settings.logout_confirm_message', { returnObjects: true }) as string[]}
         selectable
-        onClose={() => { setShowLogoutConfirm(false); navigate('/wallet/select'); }}
+        onClose={() => { setShowLogoutConfirm(false); lockAllLogins(); navigate('/wallet/select', { replace: true }); }}
         onCancel={() => setShowLogoutConfirm(false)}
       />
       <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />

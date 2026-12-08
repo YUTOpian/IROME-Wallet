@@ -1,7 +1,7 @@
 // DAO（symbol_book_v3_demo_dao の移植）: ネットワークに触れずに確かめられる部分。Run: npx tsx dev-tests/dao.test.ts
 import { PrivateKey, PublicKey, Signature, utils } from 'symbol-sdk';
 import { Address, KeyPair, SymbolFacade, Verifier, metadataGenerateKey, models } from 'symbol-sdk/symbol';
-import { MOSAIC_META, THEME_META_KEY, DAO_KEY, VOTE_INDEX_FIRST_KEY, MAX_VOTE_OPTIONS, VOTE_BOX_KEYS, VOTE_CLOSED_KEY, buildVoteDoc, isVoteClosed, daoDeposit, parseVoteMessage, voteOptionIndexes, voteTokenHex, GOVERNANCE_SUPPLY } from '../src/lib/dao/daoCore';
+import { MOSAIC_META, THEME_META_KEY, DAO_KEY, VOTE_INDEX_FIRST_KEY, MAX_VOTE_OPTIONS, VOTE_BOX_KEYS, VOTE_CLOSED_KEY, isVoteClosed, daoDeposit, parseVoteMessage, voteOptionIndexes, voteTokenHex, GOVERNANCE_SUPPLY } from '../src/lib/dao/daoCore';
 import { MAX_DAO_ITEMS } from '../src/lib/dao/daoBatch';
 import { CLOSE_VOTE_REVOKES_PER_BATCH, planCastVote, planCloseVote, planCreateDao, planCreateVote, planRequestExchange, planRevoke, planSendMosaic } from '../src/lib/dao/daoActions';
 import type { Actor } from '../src/lib/dao/daoActions';

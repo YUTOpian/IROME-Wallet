@@ -269,7 +269,7 @@ export function createConsoleEnv(opts: ConsoleEnvOptions): ConsoleEnv {
     // Cookie と参照元は、初期設定では送らない（コードが指定しても上書きする）。設定でオフにした項目だけ、コードの指定（なければブラウザの既定）に従う。
     // 制限ありのときは、転送（リダイレクト）の先が内部向けかを確かめられないので追わない。
     return fetch(url, {
-      ...(init ?? {}),
+      ...init,
       ...(prot.omitCookies ? { credentials: 'omit' as const } : {}),
       ...(prot.hideReferrer ? { referrerPolicy: 'no-referrer' as const } : {}),
       ...(limited ? { redirect: 'error' as const } : {}),

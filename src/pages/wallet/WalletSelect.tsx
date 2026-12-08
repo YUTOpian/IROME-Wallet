@@ -18,7 +18,7 @@ import { CHAINS, CHAIN_ORDER, getChain } from '../../lib/chain';
 import { localeOf } from '../../i18n/languages';
 import { LanguageThemeMenus } from '../../components/LanguageThemeControls';
 import PasswordDialog from '../../components/PasswordDialog';
-import { markLoginUnlocked, isProfileFresh } from '../../lib/loginLock';
+import { markLoginUnlocked } from '../../lib/loginLock';
 import { loadThumbnails, pruneThumbnails } from '../../lib/profileThumbnail';
 
 // プロファイル = 1つのニーモニック。画面には1プロファイルにつき1行だけ出す。
@@ -30,8 +30,6 @@ interface ProfileRow {
   representative: Wallet;
   createdAt: number;
   selected: boolean;
-  // 閲覧用（アドレスだけ）のプロファイルか。
-  watchOnly: boolean;
   // プロファイルの種類: 通常（秘密鍵をこの端末に持つ） / Ledger / SSS Extension / 閲覧用。一覧で一目で見分けられるよう、アイコンと文字で出す。
   kind: ProfileKind;
   // 秘密鍵だけでインポートしたプロファイルか（通常のうち、ニーモニックを持つアカウントが無いもの）。
@@ -66,15 +64,15 @@ function groupProfiles(wallets: Wallet[], activeId: string | null): ProfileRow[]
     // chain yet opens its first account, and Home then offers to set the chain up.
     const ofChain = sorted.filter((wallet) => wallet.chain === chain);
     const active = ofChain.find((wallet) => wallet.id === activeId);
+    const kind = kindOf(sorted);
     return {
       key,
       name: sorted[0].name,
       representative: active ?? ofChain.find((wallet) => wallet.isDefault) ?? ofChain.find((wallet) => !wallet.hidden) ?? ofChain[0] ?? sorted[0],
       createdAt: Math.min(...sorted.map((wallet) => wallet.createdAtMs).filter((ms) => ms > 0), Number.MAX_SAFE_INTEGER),
       selected: active !== undefined,
-      watchOnly: sorted.every((wallet) => wallet.watchOnly),
-      kind: kindOf(sorted),
-      privateKey: kindOf(sorted) === 'normal' && !sorted.some((wallet) => wallet.hasMnemonic()),
+      kind,
+      privateKey: kind === 'normal' && !sorted.some((wallet) => wallet.hasMnemonic()),
       chainNames: CHAIN_ORDER.filter((c) => sorted.some((wallet) => wallet.chain === c)).map((c) => CHAINS[c].name).join(' / '),
     };
   });
@@ -93,6 +91,14 @@ export default function WalletSelect() {
     if (ms === Number.MAX_SAFE_INTEGER) return '';
     const date = new Date(ms).toLocaleDateString(localeOf(language), { year: 'numeric', month: '2-digit', day: '2-digit' });
     return t('wallet.profile_created', { date });
+  };
+  // カードの下に出す、プロファイルの種類の表示。
+  const profileHint = (profile: ProfileRow): string => {
+    if (profile.kind === 'watch') return `${t('watch.badge')} · ${profile.chainNames}`;
+    if (!profile.privateKey) return t(`wallet.kind_${profile.kind}`);
+    // 秘密鍵のプロファイル: 種類と、使っているチェーン・ネットワーク（メインネット / テストネット / mijin）を併記する。
+    const networkName = network === 'mijin' ? t('chain.network_mijin') : `${profile.chainNames} ${t(`chain.network_${network}`)}`;
+    return `${t('wallet.kind_privatekey')} · ${networkName}`;
   };
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
   // プロファイルのサムネイル（プロファイルの設定で付けたもの）。プロファイルのキー → 画像。付けていないプロファイルは入らない。
@@ -128,8 +134,7 @@ export default function WalletSelect() {
     try {
       // 閲覧用・Ledger・SSS のプロファイルは、守る鍵がこの端末に無いので、パスワードは求めない。
       // パスワードがまだ保存されていないプロファイルは、開いたあとに PasswordExposureGuard がパスワードの設定を求める。
-      // いま作った・取り込んだばかりのプロファイルは、パスワードを入力したばかりなので、もう一度は求めない。
-      if (!row.representative.keyless && !isProfileFresh(row.key) && (await PinCodeHelper.hasSavedCode(row.key))) {
+      if (!row.representative.keyless && (await PinCodeHelper.hasSavedCode(row.key))) {
         setPending(row);
         return;
       }
@@ -194,12 +199,7 @@ export default function WalletSelect() {
             iconImage={thumbs[profile.key]}
             title={profile.name}
             desc={formatCreated(profile.createdAt)}
-            hint={profile.kind === 'watch'
-              ? `${t('watch.badge')} · ${profile.chainNames}`
-              : profile.privateKey
-                // 秘密鍵のプロファイル: 種類と、使っているチェーン・ネットワーク（メインネット / テストネット / mijin）を併記する。
-                ? `${t('wallet.kind_privatekey')} · ${network === 'mijin' ? t('chain.network_mijin') : `${profile.chainNames} ${t(`chain.network_${network}`)}`}`
-                : t(`wallet.kind_${profile.kind}`)}
+            hint={profileHint(profile)}
             hintFloating
             badge={profile.selected ? t('wallet.profile_in_use') : undefined}
             onClick={() => selectProfile(profile)}
