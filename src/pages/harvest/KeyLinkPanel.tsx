@@ -11,6 +11,7 @@ import { CURRENCY_DIVISIBILITY, CURRENCY_SYMBOL } from '../../lib/symbol/constan
 import { HARVEST_LINK_KINDS, currentKey, isPublicKeyHex, planKeyChange } from '../../lib/symbol/harvestKeys';
 import type { KeyAction, KeyChangePlan } from '../../lib/symbol/harvestKeys';
 import type { HarvestLink, HarvestLinkKind } from '../../lib/symbol/tx';
+import { LabelWithHint } from '../../components/HintIcon';
 import { cardRadius } from '../../theme/cardRadius';
 import { Field, FlatSectionsContext, FormRow, ValueBox } from '../multisig/parts';
 import VotingKeyPanel from './VotingKeyPanel';
@@ -80,7 +81,7 @@ export default function KeyLinkPanel({ status, ownPublicKey, busy, hasStored, ex
 
   return (
     <Box>
-      <Alert severity="info" sx={{ mb: 2 }}>{t('harvest.keys_intro')}</Alert>
+      <Typography component="div" sx={{ fontWeight: 'bold', mb: 2 }}><LabelWithHint label={t('harvest.tab_keylink')} hint={t('harvest.keys_intro')} /></Typography>
       {/* リモート／VRF／ノードの3つは、広い画面では2列に並べる（リモート・VRFが1行目、ノードと手数料が2行目。狭い画面では縦に積む）。各枠の中は、見出しの下に値・入力欄を重ねる。 */}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, gap: 2, mb: 3 }}>
         {HARVEST_LINK_KINDS.map((kind) => {

@@ -252,9 +252,9 @@ export function wrap(s: string, font: PDFFont, size: number, maxWidth: number): 
   return lines;
 }
 
-/** "NAAAAA-BBBBBB-..." - groups of six, the way wallets show addresses. */
+/** Address without hyphens. */
 export function formatAddress(address: string): string {
-  return (address.replace(/-/g, '').match(/.{1,6}/g) ?? []).join('-');
+  return address.replace(/-/g, '');
 }
 
 // The IROME wordmark: the brush-written "IROME" of the on-screen logo (components/irome/BrushLogo.tsx), filled.
@@ -494,7 +494,7 @@ function drawCard(page: PDFPage, f: Fonts, input: PaperWalletInput, img: { mark:
   };
   const addressRow = (title: string, address: string) => {
     heading(title, GRADIENT);
-    const pretty = formatAddress(address);
+    const pretty = address.replace(/-/g, ''); // printed without hyphens
     text(page, pretty, CARD_TEXT_X, y, fitSize(pretty, f.monoBold, 10.5, CARD_TEXT_W), f.monoBold, C.ink);
     y += 21;
   };

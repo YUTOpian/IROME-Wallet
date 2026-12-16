@@ -132,6 +132,5 @@ export function convertNemAddressNetwork(address: string, networkByte: number): 
 
 /** "NABCDE…" -> "NABCDE-FGHIJK-…" (6-char groups, the form NEM wallets display). */
 export function prettyNemAddress(address: string): string {
-  const n = normalizeNemAddress(address);
-  return n.match(/.{1,6}/g)?.join('-') ?? n;
+  return normalizeNemAddress(address);
 }

@@ -115,9 +115,8 @@ export default function Home() {
   // リボンを切り替えたとき、中身はアニメーションなしでそのまま入れ替わる（開閉・フェードなし）。
   const shown = panel;
 
-  // Addresses are shown in the 6-character groups the wallets of the chain use; copying
-  // always copies the plain address.
-  const displayedAddress = address ? prettyChainAddress(address) : '';
+  // The address is shown without hyphens (copying also copies the plain address).
+  const displayedAddress = address ? prettyChainAddress(address).replace(/-/g, '') : '';
 
   const onCopyAddress = useCallback(async () => {
     if (!displayedAddress) return;

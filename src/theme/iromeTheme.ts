@@ -613,7 +613,18 @@ export function createIromeTheme(requestedMode: ThemeMode, chain: DesignKey = 's
       },
       MuiMenu: { styleOverrides: { paper: { border: `1px solid ${line}`, borderRadius: 16 } } },
       MuiTooltip: {
-        styleOverrides: { tooltip: { backgroundColor: dark ? '#4A4150' : '#3A343D', color: '#F1F6CF', borderRadius: 10 } },
+        styleOverrides: {
+          tooltip: {
+            backgroundColor: dark ? '#4A4150' : '#3A343D',
+            color: '#F1F6CF',
+            borderRadius: 10,
+            fontSize: 15, // 「!」マークの説明を読みやすくするため大きめに
+            lineHeight: 1.75,
+            padding: '12px 16px',
+            maxWidth: 'min(420px, calc(100vw - 32px))',
+            fontWeight: 400,
+          },
+        },
       },
       MuiButton: {
         styleOverrides: {

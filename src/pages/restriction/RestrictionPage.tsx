@@ -704,7 +704,7 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
                     onChange={(e) => { setInput(e.target.value); setInputError(null); }}
                     sx={{ mb: 1 }}
                   >
-                    {networkContacts.map((c) => <MenuItem key={c.id} value={c.address}>{c.name} ({prettyAddress(c.address).slice(0, 13)}...)</MenuItem>)}
+                    {networkContacts.map((c) => <MenuItem key={c.id} value={c.address}>{c.name} ({prettyAddress(c.address).slice(0, 12)}...)</MenuItem>)}
                   </TextField>
                 )}
                 {kind === 'mosaic' && held.length > 0 && (

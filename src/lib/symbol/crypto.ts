@@ -140,10 +140,9 @@ export function convertAddressNetwork(address: string, networkByte: number): str
   return addressBytesToString(next);
 }
 
-/** "NABCDE…" -> "NABCDE-FGHIJK-…" (6-char groups, the form Symbol wallets display). */
+/** Display form of an address: the plain address without hyphens. */
 export function prettyAddress(address: string): string {
-  const n = normalizeAddress(address);
-  return n.match(/.{1,6}/g)?.join('-') ?? n;
+  return normalizeAddress(address);
 }
 
 // --- hex helpers re-exported for callers that only need bytes <-> hex ----------------------
