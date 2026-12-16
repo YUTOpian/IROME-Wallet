@@ -37,7 +37,6 @@ export default function WalletNew() {
           title={t('wallet.new_create_title')}
           desc={t('wallet.new_create_desc')}
           hint={t('wallet.new_create_hint')}
-          badge={t('wallet.new_recommended')}
           onClick={() => navigate('/wallet/creation/name')}
         />
         <ChoiceCard

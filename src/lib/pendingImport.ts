@@ -49,7 +49,26 @@ export function getPendingKeyImport(): KeystoreAccount | null {
   return pendingKey;
 }
 
+/** インポートの最初の画面（チェーン・プロファイル名・パスワード）で入力した内容。次のインポート画面に、メモリ上だけで渡す。 */
+export interface ImportDraft {
+  chain: ChainKey;
+  network: SymbolNetwork;
+  name: string;
+  indexZeroName: string;
+  password: string;
+}
+let draft: ImportDraft | null = null;
+
+export function setImportDraft(next: ImportDraft): void {
+  draft = next;
+}
+
+export function getImportDraft(): ImportDraft | null {
+  return draft;
+}
+
 export function clearPendingImport(): void {
+  draft = null;
   pending = null;
   pendingKey = null;
   pendingKeySource = 'keystore';

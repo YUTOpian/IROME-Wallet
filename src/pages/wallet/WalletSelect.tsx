@@ -184,6 +184,7 @@ export default function WalletSelect() {
           ...choiceGridSx,
           display: 'flex',
           flexWrap: 'wrap',
+          alignItems: 'stretch',
           mt: { xs: 2, md: 4 },
           // gap は xs/sm が16px、md以上が24px（choiceGridSx）。スマホ〜タブレットは1〜3枚、デスクトップは3枚。
           '& > *': {
@@ -198,6 +199,7 @@ export default function WalletSelect() {
             icon={KIND_ICONS[profile.kind]}
             iconImage={thumbs[profile.key]}
             title={profile.name}
+            titleLines={2}
             desc={formatCreated(profile.createdAt)}
             hint={profileHint(profile)}
             hintFloating
