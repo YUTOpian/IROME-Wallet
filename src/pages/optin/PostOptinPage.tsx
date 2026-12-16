@@ -14,6 +14,7 @@ import {
   randomClaimAmount, showsDestination,
 } from '../../lib/optin/post';
 import type { NemAccountLookup, PostOptinStatus } from '../../lib/optin/post';
+import { formatOptinAddress } from '../../lib/optin/format';
 import bgWelcome from '../../assets/optin/welcome-background.webp';
 import bgPurpleSmall from '../../assets/optin/background-purple-small.webp';
 import bgWhite from '../../assets/optin/background-white.webp';
@@ -66,7 +67,7 @@ async function isSymbolPublicKey(key: string, networkByte: number): Promise<bool
 
 interface OptinTarget {
   publicKey: string;
-  /** ハイフン区切りの Symbol アドレス（当時の画面と同じ表示）。 */
+  /** Symbol アドレス（ハイフンなし。表示するときに区切る）。 */
   address: string;
 }
 
@@ -298,7 +299,7 @@ export default function PostOptinPage() {
               <div className="col-md-8 col-md-offset-2">
                 <div className="form-group">
                   <p>{tp('your_nis')}</p>
-                  <label className="optin-label-form">{nemWallet.address}</label>
+                  <label className="optin-label-form">{formatOptinAddress(nemWallet.address)}</label>
                 </div>
                 <div className="form-group">
                   {claimable && (
@@ -317,7 +318,7 @@ export default function PostOptinPage() {
                 {showsDestination(status) && (
                   <div className="form-group">
                     <p>{tp('dest_address')}</p>
-                    <label className="text-left optin-label-form">{optinAddress}</label>
+                    <label className="text-left optin-label-form">{formatOptinAddress(optinAddress)}</label>
                   </div>
                 )}
                 {claimable && (
@@ -361,7 +362,7 @@ export default function PostOptinPage() {
                 {optinAccount && (
                   <div className="form-group">
                     <p>{tr('your_address')}</p>
-                    <label className="optin-label-form">{optinAccount.address}</label>
+                    <label className="optin-label-form">{formatOptinAddress(optinAccount.address)}</label>
                   </div>
                 )}
                 <div className="mt-4">
@@ -386,7 +387,7 @@ export default function PostOptinPage() {
                 <div className="col-md-8 col-md-offset-2">
                   <div className="form-group">
                     <p className="purple-dark">{tp('dest_address')}</p>
-                    <label className="text-left optin-label-form-white" style={fieldStyle}>{optinAccount.address}</label>
+                    <label className="text-left optin-label-form-white" style={fieldStyle}>{formatOptinAddress(optinAccount.address)}</label>
                   </div>
                   <div className="form-group">
                     <p className="purple-dark">{tp('quantity')}</p>
@@ -454,7 +455,7 @@ export default function PostOptinPage() {
                 <div className="mt-4">
                   <div className="form-group">
                     <p className="purple-dark">{tp('dest_address')}</p>
-                    <label className="text-left optin-label-form-white" style={fieldStyle}>{optinAccount.address}</label>
+                    <label className="text-left optin-label-form-white" style={fieldStyle}>{formatOptinAddress(optinAccount.address)}</label>
                   </div>
                 </div>
                 <div className="mt-4">

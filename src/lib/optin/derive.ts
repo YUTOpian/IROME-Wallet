@@ -57,7 +57,7 @@ export function createOptinMnemonic(samples: EntropySamples = []): string {
 
 export interface OptinDestination {
   mnemonic: string;
-  /** ハイフン区切りのアドレス（当時の画面と同じ表示）。 */
+  /** ハイフンなしのアドレス（オプトイン画面では formatOptinAddress で区切って表示する）。 */
   address: string;
   publicKey: string;
   privateKey: string;

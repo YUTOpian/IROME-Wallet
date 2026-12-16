@@ -80,8 +80,8 @@ const cases: [string, PaperWalletInput][] = [
   try { await buildPaperWalletPdf({ ...cases[2][1], privateKey: '' }); } catch { threw = true; }
   check('empty private key is refused', threw);
 
-  check('formatAddress groups of six', formatAddress('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFG') === 'ABCDEF-GHIJKL-MNOPQR-STUVWX-YZ2345-67ABCD-EFG');
-  check('formatAddress ignores existing hyphens', formatAddress('ABCDEF-GHIJKL') === 'ABCDEF-GHIJKL');
+  check('formatAddress adds no hyphens', formatAddress('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFG') === 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFG');
+  check('formatAddress removes existing hyphens', formatAddress('ABCDEF-GHIJKL') === 'ABCDEFGHIJKL');
   console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
 })();
