@@ -61,8 +61,9 @@ for (const bad of ['', 'A'.repeat(39), 'not-an-address', validAddress.slice(0, -
 throws(() => serializeUnsignedTransfer({ ...baseParams, recipient: `T${'A'.repeat(38)}` }), 'wrong-network-shaped but invalid-checksum address is rejected');
 
 // --- 不正な signerPublicKey --------------------------------------------------------------------
+// 先頭を非16進文字 'g' に置き換える（鍵はランダムなので、特定の文字 'A' を置換する書き方だと、鍵に 'A' が無いとき何も変わらず不安定になる）
 for (const bad of ['', 'not-hex-at-all-00000000000000000000000000000000000000000000', validPublicKey.slice(0, -1),
-  `${validPublicKey}0`, validPublicKey.replace('A', 'g'), '  ']) {
+  `${validPublicKey}0`, `g${validPublicKey.slice(1)}`, '  ']) {
   throws(() => serializeUnsignedTransfer({ ...baseParams, signerPublicKey: bad }), `invalid signerPublicKey is rejected: ${JSON.stringify(bad.slice(0, 20))}`);
 }
 // 全ゼロ公開鍵（インボイスQRが意図的に使うプレースホルダ）は "形式としては" 正当なので弾かれない
