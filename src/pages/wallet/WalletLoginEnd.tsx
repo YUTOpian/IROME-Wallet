@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { WalletsHelper } from '../../lib/storage';
 import { markBackupDone } from '../../lib/onboarding';
-import { clearPendingImport } from '../../lib/pendingImport';
+import { clearPendingImport, getPendingImport } from '../../lib/pendingImport';
 import { getPendingProfile, saveProfile } from '../../lib/pendingProfile';
 import { markLoginUnlocked } from '../../lib/loginLock';
 import { useAppStore } from '../../store/appStore';
@@ -25,8 +25,8 @@ export default function WalletLoginEnd() {
   return <SafeStorageNotice
     exportWalletId={pending ? null : walletId}
     exportPending={pending ? { wallets: pending.wallets, password: pending.password } : undefined}
-    // まだ保存していないので、名前・パスワードの画面に戻れる。公式ウォレットから取り込み済み（保存済み）のときは戻る先がない。
-    onBack={pending ? () => navigate('/wallet/login/name') : undefined}
+    // まだ保存していないので、直前の画面（アカウントの選択、または秘密鍵・キーストアの入力）に戻れる。公式ウォレットから取り込み済み（保存済み）のときは戻る先がない。
+    onBack={pending ? () => navigate(getPendingImport() ? '/wallet/login/accounts' : '/wallet/login/import') : undefined}
     onDone={async () => {
       let profileKey: string;
       if (pending) {

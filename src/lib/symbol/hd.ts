@@ -78,6 +78,22 @@ export class MnemonicHelper {
   }
 
   /**
+   * 忘れた単語を1つだけ探す。`words` は全体の単語（長さは 12 / 15 / 18 / 21 / 24）で、`position`（0始まり）の単語は無視する。
+   * その位置に各単語を入れて、BIP-39 のチェックサムが合うものだけを返す（24語なら8bit なので平均8個ほど、12語なら4bit なので128個ほど）。
+   * 方式（BIP-39 / SIP-3939）は、ほかの単語から判定する。ほかの単語にリストにないものがあれば空。
+   */
+  static findMissingWord(words: string[], position: number): string[] {
+    if (![12, 15, 18, 21, 24].includes(words.length) || position < 0 || position >= words.length) return [];
+    const others = words.map((w, i) => (i === position ? null : w.trim().toLowerCase()));
+    const rest = others.filter((w): w is string => w !== null);
+    if (rest.some((w) => w.length === 0 || !(wordlist.includes(w) || SIP3939_WORDSET.has(w)))) return [];
+    const kind: MnemonicKind = rest.every((w) => SIP3939_WORDSET.has(w)) ? 'sip3939' : 'bip39';
+    if (kind === 'bip39' && rest.some((w) => !wordlist.includes(w))) return [];
+    const list = wordlistOf(kind);
+    return list.filter((candidate) => validateMnemonic(others.map((w) => w ?? candidate).join(' '), list));
+  }
+
+  /**
    * 入力途中の語の候補（前方一致）。日本語（ひらがな）で始まっていれば SIP-3939、それ以外は BIP-39 のリストから探す。
    * 空の入力・すでに完全一致していて他に候補がない場合は空。
    */

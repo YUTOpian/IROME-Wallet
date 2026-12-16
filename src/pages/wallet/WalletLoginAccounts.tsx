@@ -3,7 +3,9 @@ import { Box, Button, Checkbox, Chip, CircularProgress, Typography, alpha } from
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import IromeStage from '../../components/irome/IromeStage';
-import { getPendingImport, setPendingShownIndexes } from '../../lib/pendingImport';
+import { getImportDraft, getPendingImport, setPendingShownIndexes } from '../../lib/pendingImport';
+import { buildMnemonicProfile } from '../../lib/importProfile';
+import ErrorSnackbar from '../../components/ErrorSnackbar';
 import type { ShownIndexes } from '../../lib/pendingImport';
 import { deriveAddresses, scanAccounts } from '../../lib/importScan';
 import type { ScannedAccount } from '../../lib/importScan';
@@ -20,26 +22,48 @@ type PerChain<T> = Record<ChainKey, T>;
 // Only public data (address / balance) is looked up. Nothing is forced: if no account is ticked, index 0 is used.
 export default function WalletLoginAccounts() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const pending = getPendingImport();
+  const draft = getImportDraft();
+  const [saving, setSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   // The phrase only lives in memory: after a reload (or when opened directly) start over at the import screen.
   useEffect(() => {
-    if (!pending) navigate('/wallet/login/import', { replace: true });
-  }, [pending, navigate]);
+    if (!pending || !draft) navigate(draft ? '/wallet/login/import' : '/wallet/login/name', { replace: true });
+  }, [pending, draft, navigate]);
 
-  if (!pending) return null;
+  if (!pending || !draft) return null;
+
+  // 選んだインデックスで、メモリ上にプロファイルを用意する。端末に保存するのは、次の「安全な保管の知識」画面で「完了」を押したとき。
+  const buildProfile = async (indexes: ShownIndexes) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      setPendingShownIndexes(indexes);
+      // Let the busy state paint before the (heavy) key derivation.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await buildMnemonicProfile(draft, pending.phrase, pending.chain, pending.network, indexes);
+      setSaving(false);
+      navigate('/wallet/login/end');
+    } catch {
+      setErrorMessage(t('wallet.invalid_mnemonic'));
+      setSaving(false);
+    }
+  };
   return (
-    <AccountSelectView
-      phrase={pending.phrase}
-      chain={pending.chain}
-      network={pending.network ?? getNetwork()}
-      initialShown={pending.shownIndexes}
-      back="/wallet/login/import"
-      onNext={(indexes) => {
-        setPendingShownIndexes(indexes);
-        navigate('/wallet/login/name');
-      }}
-    />
+    <>
+      <AccountSelectView
+        phrase={pending.phrase}
+        chain={pending.chain}
+        network={pending.network ?? getNetwork()}
+        initialShown={pending.shownIndexes}
+        back="/wallet/login/import"
+        busy={saving}
+        onNext={(indexes) => { void buildProfile(indexes); }}
+      />
+      <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
+    </>
   );
 }
 
