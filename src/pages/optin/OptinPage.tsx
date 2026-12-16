@@ -18,6 +18,7 @@ import { setChain } from '../../lib/chain';
 import { downloadPaperWallet } from '../../lib/paperWalletExport';
 import { createOptinMnemonic, deriveOptinDestination, optinFee } from '../../lib/optin/derive';
 import type { OptinDestination } from '../../lib/optin/derive';
+import { formatOptinAddress } from '../../lib/optin/format';
 import bgWelcome from '../../assets/optin/welcome-background.webp';
 import bgPurpleSmall from '../../assets/optin/background-purple-small.webp';
 import bgPurpleBig from '../../assets/optin/background-purple-big.webp';
@@ -393,7 +394,7 @@ export default function OptinPage() {
     <MessageDialog
       open={showCreatedNotice}
       title={tr('account_created_title')}
-      texts={t('optin.account_created_message', { returnObjects: true, address: final?.address ?? '' }) as string[]}
+      texts={t('optin.account_created_message', { returnObjects: true, address: formatOptinAddress(final?.address ?? '') }) as string[]}
       onClose={() => { setShowCreatedNotice(false); navigate('/service'); }}
     />
   );
@@ -422,7 +423,7 @@ export default function OptinPage() {
                 <div className="panel-body">
                   <fieldset className="form-group" style={{ border: 0, padding: 0, margin: '0 0 15px' }}>
                     <label>{tr('address')}: </label>
-                    <input type="text" className="form-control" value={nemAddress} readOnly />
+                    <input type="text" className="form-control" value={formatOptinAddress(nemAddress)} readOnly />
                   </fieldset>
                   <fieldset className="form-group" style={{ border: 0, padding: 0, margin: '0 0 15px' }}>
                     <label>{tr('balance')}: </label>
@@ -437,7 +438,7 @@ export default function OptinPage() {
                 <div className="panel-heading margin-form"><h3>{tr('done_review')}</h3></div>
                 <div className="margin-form"><h5 className="title-list">{tr('symbol_address')}</h5></div>
                 <fieldset className="form-group" style={{ border: 0, padding: 0, margin: '0 0 15px' }}>
-                  <input type="text" className="form-control" value={final.address} readOnly />
+                  <input type="text" className="form-control" value={formatOptinAddress(final.address)} readOnly />
                 </fieldset>
                 {symbolAdd && (
                   <div className="margin-form" style={{ marginBottom: 15 }}>
@@ -570,7 +571,7 @@ export default function OptinPage() {
               <div className="col-md-8 col-md-offset-2">
                 <div className="form-group">
                   <p>{tr('your_address')}</p>
-                  <label className="text-center optin-label-form">{dest.address}</label>
+                  <label className="text-center optin-label-form">{formatOptinAddress(dest.address)}</label>
                   <CopyIcon text={dest.address} />
                 </div>
                 <div className="form-group" style={{ marginBottom: '4em' }}>
@@ -640,7 +641,7 @@ export default function OptinPage() {
                   <div className="col-md-8 col-md-offset-2">
                     <div className="mt-4">
                       <p>{tr('vrf_public')}</p>
-                      <label className="text-center optin-label-form">{dest.vrfAddress}</label>
+                      <label className="text-center optin-label-form">{formatOptinAddress(dest.vrfAddress)}</label>
                       <CopyIcon text={dest.vrfAddress} />
                     </div>
                     <div className="mt-4">
@@ -719,7 +720,7 @@ export default function OptinPage() {
                 <div className="col-md-8 col-md-offset-2">
                   <div className="mt-4">
                     <p>{tr('your_address')}</p>
-                    <label className="text-center optin-label-form" style={{ width: '100%' }}>{dest.address}</label>
+                    <label className="text-center optin-label-form" style={{ width: '100%' }}>{formatOptinAddress(dest.address)}</label>
                   </div>
                   <div className="mt-4">
                     <p>{tr('your_mnemonic')}</p>

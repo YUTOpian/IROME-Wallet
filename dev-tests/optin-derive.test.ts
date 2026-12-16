@@ -35,7 +35,7 @@ for (const bad of ['', 'm', "44'/4343'/0'", "m/44/4343'/0'", "m/44'/4343'/0'/-1'
 }
 ok(main.publicKey === MnemonicHelper.accountFromMnemonic(phrase, 0).publicKey, 'same key as Symbol account 0 of the phrase (same path)');
 ok(main.vrfPublicKey !== main.publicKey && main.vrfPrivateKey !== main.privateKey, 'the VRF account is a different account');
-ok(/^N[A-Z2-7]{5}(-[A-Z2-7]{6}){5}-?[A-Z2-7]{0,6}$/.test(main.address) && main.address.startsWith('N'), 'mainnet address starts with N, 6-char groups', main.address);
+ok(/^N[A-Z2-7]{38}$/.test(main.address), 'mainnet address starts with N, 39 chars without hyphens', main.address);
 ok(test.address.startsWith('T'), 'testnet address starts with T', test.address);
 ok(main.publicKey === test.publicKey, 'the network changes the address only, not the key');
 ok(deriveOptinDestination(phrase, NETWORKS.mainnet.networkByte).address === main.address, 'deterministic');
