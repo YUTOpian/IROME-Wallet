@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Alert, Box, Button, Collapse, MenuItem, Tab, Tabs, Typography } from '@mui/material';
+import { Alert, Box, Button, Collapse, Tab, Tabs, Typography } from '@mui/material';
 import OptionSelect, { OptionItem } from '../../components/OptionSelect';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +15,7 @@ import {
 } from '../../lib/nem/signedMessage';
 import DesktopPage, { EmptyPanel, FormStack, TwoColumns } from '../../components/DesktopPage';
 import { Field, SectionCard, ValueBox } from '../multisig/parts';
-import { accountLabel, useSigningAccounts } from '../offline/signingAccounts';
+import { useSigningAccounts } from '../offline/signingAccounts';
 import { clampToBytes } from '../../lib/textBytes';
 
 // 「署名付きメッセージ」(NEM): a text is signed with an account's key, and anyone with the text, the public key and the
@@ -48,7 +48,7 @@ function Result({ label, children, pre = false }: { label: string; children?: Re
 // --- 作成 ----------------------------------------------------------------------------------------------
 function SignPanel() {
   const { t } = useTranslation();
-  const { accounts, setSignerId, signer } = useSigningAccounts('nem');
+  const { signer } = useSigningAccounts('nem', { activeAccountOnly: true });
   const [message, setMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -98,17 +98,9 @@ function SignPanel() {
         <SectionCard>
           <Alert severity="warning" sx={{ mb: 1.5 }}>{t('signmsg.warning')}</Alert>
           <FormStack label={t('signmsg.signer')}>
-            <Field
-              select
-              ariaLabel={t('signmsg.signer')}
-              value={signer ? signer.id : ''}
-              onChange={(e) => { setSignerId(e.target.value); setResult(null); }}
-              error={accounts.length === 0}
-              helperText={accounts.length === 0 ? t('offline.nem_sender_none') : ''}
-            >
-              {accounts.map((w) => <MenuItem key={w.id} value={w.id}>{accountLabel(w, t('wallet.account_imported'))}</MenuItem>)}
-            </Field>
-            {signer && <Box sx={{ mt: 0.75 }}><ValueBox>{signer.address}</ValueBox></Box>}
+            {signer
+              ? <ValueBox>{signer.address}</ValueBox>
+              : <Alert severity="error">{t('offline.nem_sender_none')}</Alert>}
           </FormStack>
           <FormStack label={t('signmsg.message')} hint={t('signmsg.message_hint')}>
             <Field

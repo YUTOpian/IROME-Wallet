@@ -33,7 +33,8 @@ import './optin.css';
 // 当時は、通常のアカウントと、マルチシグアカウント（連署者ごとに署名）の 2 通りがあった。ここでは通常のアカウントだけ。
 type Step = 0 | 15 | 16 | 17;
 
-const MIGRATION_URL = 'https://nemplatform.com/symbol-migration';
+// 「オプトインのプロセスについて、すべての情報を入手する : こちらをクリックしてください。」のリンク先
+const NEM_YOUTUBE_URL = 'https://www.youtube.com/@NEMofficial';
 const TERMS_URL = 'https://symbolplatform.com/terms-conditions/';
 // 元の画面は「データを取得しています…」を、実際のノードへの問い合わせの間だけ出していた。
 const MIN_LOADING_MS = 900;
@@ -282,9 +283,10 @@ export default function PostOptinPage() {
                   <h4 className="text-white">{tp('info_1')}</h4>
                   <h4 className="text-white">{tp('info_2')} <br /> {tp('info_3')}</h4>
                   <h4 style={{ marginTop: 15 }}>
-                    <a href={MIGRATION_URL} target="_blank" rel="noopener noreferrer" className="symbol-link">
-                      <strong>{tr('link_info')}<span style={{ textDecoration: 'underline' }}>{tr('here')}</span></strong>
-                    </a>
+                    <strong>
+                      {tr('link_info')}
+                      <a href={NEM_YOUTUBE_URL} target="_blank" rel="noopener noreferrer" className="symbol-link"><span style={{ textDecoration: 'underline' }}>{tr('here')}</span></a>
+                    </strong>
                   </h4>
                 </div>
                 <button type="button" className="btn symbol-button" onClick={() => setStep(15)}>{tr('ready')}</button>

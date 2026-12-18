@@ -18,6 +18,7 @@ export default function ServiceHub() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const chain = useAppStore((st) => st.chain);
+  const network = useAppStore((st) => st.network);
   // 閲覧用 / Ledger のプロファイルは、ほかのサービス（署名に秘密鍵が要るもの）が使えないので、アポスティーユ（監査・履歴・エクスプローラーだけ。作成は出ない）だけ出す。
   const keyless = useNoKey(true);
   // SSS Extension のプロファイルは、トランザクションの署名で足りるサービス（DNS・NEMonster・投票・DAO）と、コンソールが使える。
@@ -48,7 +49,8 @@ export default function ServiceHub() {
   const optinTile = { icon: SwapHorizOutlinedIcon, title: t('home.nav_optin'), desc: t('service.optin_desc'), to: '/optin' };
   // Symbol 事後オプトイン（NEM Wallet 2.5.1 当時の画面）の体験。実際の送信はしない。パスワードは画面の中で聞く（事前オプトインも、確定のところで聞く）。
   const postOptinTile = { icon: SwapHorizOutlinedIcon, title: t('home.nav_post_optin'), desc: t('service.post_optin_desc'), to: '/post-optin' };
-  const nemTiles = [apostilleTile, signmsgTile, nemonsterTile, votingTile, consoleTile, supernodeTile, optinTile, postOptinTile];
+  // オプトインは NEM メインネットだけ（テストネットでは出さない）。
+  const nemTiles = [apostilleTile, signmsgTile, nemonsterTile, votingTile, consoleTile, supernodeTile, ...(network === 'mainnet' ? [optinTile, postOptinTile] : [])];
   const symbolTiles = [apostilleTile, signmsgTile, nemonsterTile, votingTile, consoleTile, daoTile];
   const tiles = keyless ? [apostilleTile]
     : sss ? (chain === 'symbol' ? [apostilleTile, nemonsterTile, votingTile, consoleTile, daoTile] : [apostilleTile, consoleTile])

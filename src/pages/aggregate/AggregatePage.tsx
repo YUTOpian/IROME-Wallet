@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Box, Button, ButtonBase, Chip, Divider, IconButton, MenuItem, Select, Snackbar, Tooltip, Typography,
+  Alert, Box, Button, ButtonBase, Chip, Divider, IconButton, MenuItem, Select, Snackbar, Typography,
 } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
-import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import BackButton from '../../components/BackButton';
+import HintIcon from '../../components/HintIcon';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import MessageDialog from '../../components/MessageDialog';
 import PasswordDialog from '../../components/PasswordDialog';
@@ -378,10 +378,10 @@ export default function AggregatePage() {
                   </ButtonBase>
                 );
               })}
-              {/* 「!」にカーソルを当てる（タップする）と、まとめて送信する仕組みの説明を出す。 */}
-              <Tooltip title={t('aggregate.intro')} arrow enterTouchDelay={0} leaveTouchDelay={8000}>
-                <IconButton size="small" color="primary" aria-label={t('aggregate.intro')} sx={{ flexShrink: 0, alignSelf: 'center', ml: 0.5 }}><ErrorOutlineOutlinedIcon fontSize="small" /></IconButton>
-              </Tooltip>
+              {/* 「!」をクリック（タップ）すると、まとめて送信する仕組みの説明を出す（他の画面の「!」と同じ HintIcon）。 */}
+              <Box sx={{ display: 'inline-flex', alignSelf: 'center', ml: 0.5 }}>
+                <HintIcon text={t('aggregate.intro')} />
+              </Box>
             </Box>
           </Box>
           {wallet ? (

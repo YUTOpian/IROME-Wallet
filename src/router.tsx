@@ -142,6 +142,13 @@ function NemOnly({ children }: { children: ReactElement }) {
   return chain === 'nem' ? children : <Navigate to="/top" replace />;
 }
 
+// オプトイン（事前・事後）は NEM メインネットだけ: それ以外の直接アクセスは Home へ。
+function NemMainnetOnly({ children }: { children: ReactElement }) {
+  const chain = useAppStore((s) => s.chain);
+  const network = useAppStore((s) => s.network);
+  return chain === 'nem' && network === 'mainnet' ? children : <Navigate to="/top" replace />;
+}
+
 // mijin has no harvesting: a direct visit to the harvest screen goes Home.
 function NotMijin({ children }: { children: ReactElement }) {
   const chain = useAppStore((s) => s.chain);
@@ -369,8 +376,8 @@ const routeDefs: { path: string; name: string; element?: ReactElement }[] = [
   // 「サービス」: NEM has the SuperNode Program, Apostille, DNS, NEMonster, Voting ...; Symbol has Apostille, DNS and NEMonster. 閲覧用・Ledger のプロファイルにはアポスティーユだけを出す（ServiceHub が絞る）。
   { path: '/service', name: 'ServiceHub', element: <NotMijin><ServiceHub /></NotMijin> },
   // Symbol 事前オプトインの体験（デモ）。全画面で自前の「閉じる」を持つので ServiceFrame は付けない。
-  { path: '/optin', name: 'OptinPage', element: <KeyRequired><NemOnly><OptinPage /></NemOnly></KeyRequired> },
-  { path: '/post-optin', name: 'PostOptinPage', element: <KeyRequired><NemOnly><PostOptinPage /></NemOnly></KeyRequired> },
+  { path: '/optin', name: 'OptinPage', element: <KeyRequired><NemMainnetOnly><OptinPage /></NemMainnetOnly></KeyRequired> },
+  { path: '/post-optin', name: 'PostOptinPage', element: <KeyRequired><NemMainnetOnly><PostOptinPage /></NemMainnetOnly></KeyRequired> },
   { path: '/supernode', name: 'SupernodePage', element: <KeyRequired><NemOnly><ServiceFrame><SupernodePage /></ServiceFrame></NemOnly></KeyRequired> },
   // アポスティーユ: 監査・履歴・エクスプローラーは鍵が要らないので、閲覧用・Ledger・SSS のプロファイルでも開ける（作成は鍵のあるプロファイルだけ。画面が絞る）。
   { path: '/apostille', name: 'ApostillePage', element: <ServiceFrame><ApostillePage /></ServiceFrame> },

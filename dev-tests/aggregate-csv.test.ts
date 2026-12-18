@@ -10,7 +10,7 @@ import {
 import { csvMosaicId, recipientRestrictionProblem, resolveCsvRows } from '../src/lib/symbol/aggregateCsv';
 import type { CsvMosaic, CsvResolveDeps } from '../src/lib/symbol/aggregateCsv';
 import type { CsvRow } from '../src/lib/symbol/aggregateCsvText';
-import { aggregateMosaicId } from '../src/lib/symbol/aggregate';
+import { aggregateMosaicId, aggregateNamespaceId } from '../src/lib/symbol/aggregate';
 import type { AggregateItem } from '../src/lib/symbol/aggregate';
 import type { RestrictionList } from '../src/lib/symbol/restrictions';
 import { getNetworkConfig } from '../src/lib/symbol/network';
@@ -91,7 +91,7 @@ const deps = (over: Partial<CsvResolveDeps> = {}): CsvResolveDeps => ({
   newUid: () => `u${uidN++}`,
   ...over,
 });
-const row = (o: Partial<CsvRow> = {}): CsvRow => ({ line: 1, label: '', recipient: a, amount: '1', mosaic: '', message: '', ...o });
+const row = (o: Partial<CsvRow> = {}): CsvRow => ({ line: 1, label: '', recipient: a, amount: '1', mosaic: '', message: '', type: '', name: '', days: '', nonce: '', divisibility: '', flags: '', action: '', ...o });
 const keys = (p: { errors: { key: string }[] }) => p.errors.map((e) => e.key).join(',');
 
 // --- a clean file
@@ -261,6 +261,117 @@ ok(recipientRestrictionProblem([list('mosaic', 'allow', [TOK.id])], me, currency
   const p = await resolveCsvRows(readCsvRows(records), deps());
   ok(p.errorCount === 0 && p.items.length === 3, 'the downloaded sample uploads cleanly', p);
   ok(p.warningCount === 3, 'and each of its rows warns that it sends to the wallet itself', p.warningCount);
+}
+
+// ================= mosaic / supply / namespace rows =================
+{
+  const { csvRowKind, parseCsvFlags } = await import('../src/lib/symbol/aggregateCsv');
+  ok(csvRowKind('') === 'transfer' && csvRowKind('Transfer') === 'transfer' && csvRowKind('送金') === 'transfer', 'type: transfer');
+  ok(csvRowKind('mosaic') === 'mosaic_definition' && csvRowKind('モザイク作成') === 'mosaic_definition', 'type: mosaic');
+  ok(csvRowKind('supply') === 'mosaic_supply' && csvRowKind('供給量変更') === 'mosaic_supply', 'type: supply');
+  ok(csvRowKind('Name-Space') === 'namespace' && csvRowKind('ネームスペース') === 'namespace', 'type: namespace');
+  ok(csvRowKind('bogus') === null, 'type: unknown');
+  ok(parseCsvFlags('') === 2 && parseCsvFlags('supplyMutable|transferable') === 3 && parseCsvFlags('revokable+restrictable') === 12 && parseCsvFlags('7') === 7 && parseCsvFlags('16') === null && parseCsvFlags('x') === null && parseCsvFlags('none') === 0, 'flags');
+  ok(csvMosaicId('nonce:5', currency, me) === aggregateMosaicId(me, 5) && csvMosaicId('nonce:5', currency) === null, 'nonce:N refers to the mosaic of that nonce');
+
+  const mosaicRow = (o: Partial<CsvRow> = {}) => row({ type: 'mosaic', recipient: '', amount: '', ...o });
+  const supplyRow = (o: Partial<CsvRow> = {}) => row({ type: 'supply', recipient: '', ...o });
+  const nsRow = (o: Partial<CsvRow> = {}) => row({ type: 'namespace', recipient: '', amount: '', ...o });
+
+  // a mosaic, its supply and a transfer of it, all in one file
+  const p = await resolveCsvRows([
+    mosaicRow({ line: 1, nonce: '77', divisibility: '2', flags: 'supplyMutable|transferable', days: '30' }),
+    supplyRow({ line: 2, mosaic: 'nonce:77', amount: '1000.5' }),
+    row({ line: 3, recipient: a, amount: '3', mosaic: 'nonce:77' }),
+  ], deps());
+  const id77 = aggregateMosaicId(me, 77);
+  ok(p.errorCount === 0 && p.items.length === 3, 'mosaic + supply + transfer in one file', p);
+  const [d, sp, tr] = p.items;
+  ok(d.kind === 'mosaic_definition' && d.nonce === 77 && d.divisibility === 2 && d.flags === 3 && d.durationBlocks === 30n * 2880n, 'definition item', d);
+  ok(sp.kind === 'mosaic_supply' && sp.mosaicId === id77 && sp.delta === 100050n && sp.action === 'increase', 'supply item', sp);
+  ok(tr.kind === 'transfer' && tr.mosaicId === id77 && tr.amount === 300n, 'transfer of the new mosaic (no balance check)', tr);
+  ok(p.rows[0].summary?.key === 'aggregate.csv_sum_mosaic' && p.rows[1].summary?.key === 'aggregate.csv_sum_supply_increase', 'summaries');
+
+  // defaults: random nonce, unlimited, divisibility 0, transferable
+  const q = await resolveCsvRows([mosaicRow()], deps({ newNonce: () => 4242 }));
+  const qd = q.items[0];
+  ok(qd.kind === 'mosaic_definition' && qd.nonce === 4242 && qd.divisibility === 0 && qd.flags === 2 && qd.durationBlocks === 0n, 'definition defaults', qd);
+
+  // errors of a definition
+  const e1 = await resolveCsvRows([mosaicRow({ nonce: 'x' }), mosaicRow({ line: 2, divisibility: '7' }), mosaicRow({ line: 3, flags: 'nope' }), mosaicRow({ line: 4, days: '99999' })], deps());
+  ok(keys(e1.rows[0]) === 'aggregate.csv_err_nonce' && keys(e1.rows[1]) === 'aggregate.csv_err_divisibility' && keys(e1.rows[2]) === 'aggregate.csv_err_flags' && keys(e1.rows[3]) === 'aggregate.csv_err_mosaic_days', 'definition errors', e1.rows.map(keys));
+  const e2 = await resolveCsvRows([mosaicRow({ nonce: '9' }), mosaicRow({ line: 2, nonce: '9' })], deps());
+  ok(keys(e2.rows[1]) === 'aggregate.csv_err_nonce_used' && e2.items.length === 0, 'the same nonce twice', e2.rows.map(keys));
+
+  // a row that uses a mosaic before it is created
+  const e3 = await resolveCsvRows([supplyRow({ mosaic: 'nonce:5', amount: '1' }), mosaicRow({ line: 2, nonce: '5', flags: 'supplyMutable' })], deps());
+  ok(keys(e3.rows[0]) === 'aggregate.csv_err_defined_later', 'supply before the definition', e3.rows.map(keys));
+  const e3b = await resolveCsvRows([row({ mosaic: 'nonce:5' }), mosaicRow({ line: 2, nonce: '5' })], deps());
+  ok(keys(e3b.rows[0]) === 'aggregate.csv_err_defined_later', 'transfer before the definition', e3b.rows.map(keys));
+
+  // supply of an owned mosaic
+  const OWNED = { id: 'AAAAAAAAAAAAAAAA', symbol: 'mine.token', divisibility: 0, flags: 3 };
+  const FIXED = { id: 'BBBBBBBBBBBBBBBB', symbol: 'fixed.token', divisibility: 0, flags: 2 };
+  const s1 = await resolveCsvRows([
+    supplyRow({ mosaic: OWNED.id, amount: '10' }), supplyRow({ line: 2, mosaic: OWNED.id, amount: '4', action: 'decrease' }),
+    supplyRow({ line: 3, mosaic: FIXED.id, amount: '1' }), supplyRow({ line: 4, mosaic: 'CCCCCCCCCCCCCCCC', amount: '1' }),
+    supplyRow({ line: 5, mosaic: '', amount: '1' }), supplyRow({ line: 6, mosaic: OWNED.id, amount: '' }), supplyRow({ line: 7, mosaic: OWNED.id, amount: '1.5' }),
+    supplyRow({ line: 8, mosaic: OWNED.id, amount: '1', action: 'sideways' }),
+  ], deps({ ownedMosaics: [OWNED, FIXED] }));
+  ok(s1.rows[0].errors.length === 0 && s1.rows[1].errors.length === 0, 'owned supply-mutable mosaic can be increased and decreased', s1.rows.map(keys));
+  const s1b = s1.rows[1].item;
+  ok(s1b?.kind === 'mosaic_supply' && s1b.action === 'decrease' && s1b.delta === 4n && s1b.mosaicSymbol === 'mine.token', 'decrease item', s1b);
+  ok(keys(s1.rows[2]) === 'aggregate.csv_err_supply_not_mutable', 'fixed supply', s1.rows.map(keys));
+  ok(keys(s1.rows[3]) === 'aggregate.csv_err_supply_not_owned', 'not your mosaic', s1.rows.map(keys));
+  ok(keys(s1.rows[4]) === 'aggregate.csv_err_supply_mosaic_empty' && keys(s1.rows[5]) === 'aggregate.item_supply_zero', 'empty mosaic / amount', s1.rows.map(keys));
+  ok(keys(s1.rows[6]) === 'aggregate.csv_err_decimals' && keys(s1.rows[7]) === 'aggregate.csv_err_action', 'decimals / action', s1.rows.map(keys));
+
+  // namespaces
+  const OWNEDNS = [{ id: 'DDDDDDDDDDDDDDDD', name: 'mine', depth: 1, expired: false }, { id: 'EEEEEEEEEEEEEEEE', name: 'old', depth: 1, expired: true }, { id: 'FFFFFFFFFFFFFFF1', name: 'mine.deep', depth: 2, expired: false }];
+  const n1 = await resolveCsvRows([
+    nsRow({ name: 'Newroot', days: '365' }), nsRow({ line: 2, name: 'newroot.team' }), nsRow({ line: 3, name: 'newroot.team.sub' }),
+    nsRow({ line: 4, name: 'mine.kids' }), nsRow({ line: 5, name: 'mine', days: '60' }),
+  ], deps({ ownedNamespaces: OWNEDNS }));
+  ok(n1.rows[0].errors.length === 0 && n1.rows[1].errors.length === 0 && n1.rows[2].errors.length === 0 && n1.rows[3].errors.length === 0, 'root, sub and sub-sub of a file root, sub of an owned one', n1.rows.map(keys));
+  const r0 = n1.rows[0].item, r1 = n1.rows[1].item, r2 = n1.rows[2].item, r3 = n1.rows[3].item;
+  ok(r0?.kind === 'namespace' && r0.name === 'newroot' && r0.parent === undefined && r0.durationBlocks === 365n * 2880n, 'root item (lower-cased)', r0);
+  ok(r1?.kind === 'namespace' && r1.name === 'team' && r1.parent?.name === 'newroot' && r1.parent.id === aggregateNamespaceId('newroot') && r1.durationBlocks === 0n, 'sub item', r1);
+  ok(r2?.kind === 'namespace' && r2.parent?.name === 'newroot.team' && r2.parent.id === aggregateNamespaceId('team', aggregateNamespaceId('newroot')), 'third level item', r2);
+  ok(r3?.kind === 'namespace' && r3.parent?.id === 'DDDDDDDDDDDDDDDD', 'parent owned on the chain', r3);
+  ok(n1.rows[4].errors.length === 0, 'registering an owned root again (renewal) is allowed', n1.rows[4]);
+
+  const n2 = await resolveCsvRows([
+    nsRow({ name: '' }), nsRow({ line: 2, name: 'Bad Name', days: '60' }), nsRow({ line: 3, name: 'a.b.c.d' }), nsRow({ line: 4, name: 'solo' }), nsRow({ line: 5, name: 'solo', days: '10' }),
+    nsRow({ line: 6, name: 'ghost.child' }), nsRow({ line: 7, name: 'old.child' }), nsRow({ line: 8, name: 'mine.deep.x' }), nsRow({ line: 9, name: 'dup', days: '40' }), nsRow({ line: 10, name: 'dup', days: '40' }),
+    nsRow({ line: 11, name: 'mine.deep' }),
+  ], deps({ ownedNamespaces: OWNEDNS }));
+  const k = n2.rows.map(keys);
+  ok(k[0] === 'aggregate.csv_err_namespace_empty' && k[1] === 'namespace.invalid_name' && k[2] === 'aggregate.csv_err_namespace_depth', 'namespace name errors', k);
+  ok(k[3] === 'namespace.invalid_days' && k[4] === 'namespace.invalid_days', 'a root needs 30-1825 days', k);
+  ok(k[5] === 'aggregate.csv_err_namespace_parent' && k[6] === 'aggregate.csv_err_namespace_parent', 'unknown / expired parent', k);
+  ok(k[7] === '', 'a third level under an owned sub-namespace is fine', k);
+  ok(k[8] === '' && k[9] === 'aggregate.csv_err_namespace_dup' && k[10] === 'aggregate.csv_err_namespace_dup', 'duplicates', k);
+
+  // what the draft already holds counts too
+  const existing: AggregateItem[] = [
+    { uid: 'x1', kind: 'namespace', name: 'drafted', durationBlocks: 60n * 2880n },
+    { uid: 'x2', kind: 'mosaic_definition', nonce: 31, divisibility: 0, flags: 3, durationBlocks: 0n },
+  ];
+  const d1 = await resolveCsvRows([nsRow({ name: 'drafted.kid' }), nsRow({ line: 2, name: 'drafted', days: '40' }), supplyRow({ line: 3, mosaic: 'nonce:31', amount: '5' }), mosaicRow({ line: 4, nonce: '31' })], deps({ existingItems: existing }));
+  const dk = d1.rows.map(keys);
+  ok(dk[0] === '' && dk[1] === 'aggregate.csv_err_namespace_dup' && dk[2] === '' && dk[3] === 'aggregate.csv_err_nonce_used', 'draft namespaces / mosaics are known', dk);
+
+  // unknown type, and a mixed file with a transfer error
+  const u = await resolveCsvRows([row({ type: 'bogus' })], deps());
+  ok(keys(u.rows[0]) === 'aggregate.csv_err_type' && u.items.length === 0, 'unknown type', u.rows[0]);
+  const mixed = await resolveCsvRows([nsRow({ name: 'fine', days: '60' }), row({ line: 2, recipient: '' })], deps());
+  ok(mixed.items.length === 0 && mixed.errorCount === 1, 'one bad row keeps everything out', mixed);
+  // a file that is an old 5-column one still works
+  const old = readCsvRows(parseCsv('label,address,amount,mosaic_id,message\nx,' + a + ',1,,hi\n'));
+  ok(old.length === 1 && old[0].type === '' && (await resolveCsvRows(old, deps())).items.length === 1, 'an old 5-column file is still a transfer file');
+  // column positions
+  const wide = readCsvRows(parseCsv(CSV_HEADER.join(',') + '\n,,,,,namespace,mine.new,,,,,\n,,5,AAAAAAAAAAAAAAAA,,supply,,,,,,decrease\n'));
+  ok(wide[0].type === 'namespace' && wide[0].name === 'mine.new' && wide[1].action === 'decrease' && wide[1].amount === '5', 'columns F-L are read', wide);
 }
 
 console.log(fails === 0 ? `OK (${checks} checks)` : `${fails} FAILED of ${checks}`);

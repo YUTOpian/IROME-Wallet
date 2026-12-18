@@ -13,10 +13,18 @@ export interface CsvRow {
   amount: string; // column C: plain decimal, '' = none
   mosaic: string; // column D: 16 hex chars, '' = the network currency
   message: string; // column E: plain message, '' = none
+  // Columns F-L: what a row other than a transfer needs (モザイク作成 / 供給量変更 / ネームスペース). All empty in a plain transfer file.
+  type: string; // column F: '' / transfer = a transfer, mosaic, supply, namespace
+  name: string; // column G: namespace name ("company" or "company.team")
+  days: string; // column H: how long a mosaic / root namespace lasts, in days
+  nonce: string; // column I: nonce of a mosaic definition (what the mosaic id is made from); '' = chosen at random
+  divisibility: string; // column J: divisibility of a mosaic definition
+  flags: string; // column K: flags of a mosaic definition (supplyMutable|transferable|restrictable|revokable, or a number)
+  action: string; // column L: increase / decrease (supply change)
 }
 
 /** Header of the sample file; a first row whose second cell is one of HEADER_WORDS is taken as this header and skipped. */
-export const CSV_HEADER = ['label', 'address', 'amount', 'mosaic_id', 'message'] as const;
+export const CSV_HEADER = ['label', 'address', 'amount', 'mosaic_id', 'message', 'type', 'name', 'days', 'nonce', 'divisibility', 'flags', 'action'] as const;
 const HEADER_WORDS = ['address', 'アドレス', '宛先', '送り先', 'recipient'];
 
 /** The largest file that is read (100 rows with a long message each stay far below this). */
@@ -115,6 +123,13 @@ export function readCsvRows(records: string[][]): CsvRow[] {
       amount: nfkc(cell(2)).trim(),
       mosaic: nfkc(cell(3)).trim(),
       message: cell(4),
+      type: nfkc(cell(5)).trim(),
+      name: nfkc(cell(6)).trim(),
+      days: nfkc(cell(7)).trim(),
+      nonce: nfkc(cell(8)).trim(),
+      divisibility: nfkc(cell(9)).trim(),
+      flags: nfkc(cell(10)).trim(),
+      action: nfkc(cell(11)).trim(),
     });
   });
   return rows;
@@ -126,13 +141,14 @@ export function csvCell(value: string): string {
 }
 
 /**
- * The sample file: a few comment lines (`#`), the header and three example rows that all send to the wallet's own
+ * The sample file: the header and three example rows that all send to the wallet's own
  * address, so a sample that is uploaded without being edited cannot send anything to a stranger.
  * Lines end with CRLF (what spreadsheets expect); the caller puts the UTF-8 BOM in front when it saves the file.
  */
-export function buildSampleCsv(ownAddress: string, currencyMosaicId: string, comments: string[]): string {
+export function buildSampleCsv(ownAddress: string, currencyMosaicId: string, comments: readonly string[] = []): string {
   const lines: string[] = [
-    ...comments.map((c) => csvCell(`# ${c}`)),
+    // Comment lines come first; the parser skips lines whose first cell starts with "#".
+    ...comments.map((c) => csvCell(`# ${c.replace(/[\r\n]+/g, ' ')}`)),
     CSV_HEADER.join(','),
     ['sample 1', ownAddress, '1', '', 'sample message'].map(csvCell).join(','),
     ['sample 2', ownAddress, '0.5', currencyMosaicId, ''].map(csvCell).join(','),

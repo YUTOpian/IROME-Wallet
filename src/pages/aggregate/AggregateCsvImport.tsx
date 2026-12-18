@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import HintIcon from '../../components/HintIcon';
-import { Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, Typography } from '@mui/material';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutlineOutlined';
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
@@ -29,6 +30,56 @@ import { newLocalId } from '../../lib/random';
 const mono = { fontFamily: 'monospace', wordBreak: 'break-all' } as const;
 const uid = newLocalId;
 
+type Column = [no: string, name: string, text: string];
+interface Guide {
+  transferTitle: string; columns: Column[]; notes: string[];
+  otherTitle: string; lead: string; order: string[];
+  types: { type: string; title: string; columns: Column[] }[];
+}
+
+// 列番号・列名・書く内容を1行ずつそろえて表示する。
+function ColumnList({ columns }: { columns: Column[] }) {
+  return (
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: cardRadius, bgcolor: 'background.paper' }}>
+      {columns.map(([no, name, text], i) => (
+        <Box key={no} sx={{ display: 'grid', gridTemplateColumns: { xs: '2rem 1fr', sm: '2rem 8rem 1fr' }, columnGap: 1, px: 1.25, py: 1, borderTop: i > 0 ? 1 : 0, borderColor: 'divider' }}>
+          <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'primary.main', textAlign: 'right' }}>{no}</Typography>
+          <Typography variant="body2" sx={{ ...mono, fontWeight: 'bold' }}>{name}</Typography>
+          <Typography variant="body2" sx={{ gridColumn: { xs: 2, sm: 3 }, overflowWrap: 'anywhere' }}>{text}</Typography>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+function Notes({ lines }: { lines: string[] }) {
+  return (
+    <Box component="ul" sx={{ m: 0, mt: 1, pl: 2.5, color: 'text.secondary' }}>
+      {lines.map((line) => <Typography component="li" variant="body2" key={line}>{line}</Typography>)}
+    </Box>
+  );
+}
+
+function CsvGuide({ guide }: { guide: Guide }) {
+  const heading = { fontWeight: 'bold', fontSize: '0.9rem', mt: 1.5, mb: 0.75 } as const;
+  return (
+    <>
+      <Typography sx={heading}>{guide.transferTitle}</Typography>
+      <ColumnList columns={guide.columns} />
+      <Notes lines={guide.notes} />
+      <Typography sx={{ ...heading, mt: 3 }}>{guide.otherTitle}</Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>{guide.lead}</Typography>
+      {guide.types.map((k) => (
+        <Box key={k.type}>
+          <Typography sx={heading}>{k.title} <Box component="span" sx={{ ...mono, fontWeight: 'normal', color: 'text.secondary' }}>type = {k.type}</Box></Typography>
+          <ColumnList columns={k.columns} />
+        </Box>
+      ))}
+      <Notes lines={guide.order} />
+    </>
+  );
+}
+
 interface Props {
   ctx: AggregateContext;
   /** The draft is full: nothing more can be added. */
@@ -50,6 +101,8 @@ export default function AggregateCsvImport({ ctx, full, onAdd }: Props) {
   const [preview, setPreview] = useState<CsvPreview | null>(null);
   const [notice, setNotice] = useState('');
   const [added, setAdded] = useState(0);
+  const [guideDialog, setGuideDialog] = useState(false); // CSVの書き方を見せるポップアップ(「② 見本を編集」の？から開く)
+  const [errorDialog, setErrorDialog] = useState(false); // 間違いのある行を一覧で見せるポップアップ
   const network = getNetworkConfig();
   const noBalances = ctx.balances.length === 0;
 
@@ -71,9 +124,11 @@ export default function AggregateCsvImport({ ctx, full, onAdd }: Props) {
           return info ? { id: info.id, symbol: info.symbol, divisibility: info.divisibility, transferable: info.transferable } : null;
         },
         getRestrictions: withRestrictions ? fetchAccountRestrictions : undefined,
+        ownedMosaics: ctx.ownedMosaics,
+        ownedNamespaces: ctx.ownedNamespaces,
         newUid: uid,
       });
-      if (run.current === mine) setPreview(result);
+      if (run.current === mine) { setPreview(result); setErrorDialog(result.errorCount > 0); }
     } catch (e) {
       console.error('Failed to check the CSV file', e);
       if (run.current === mine) { setPreview(null); setNotice(t('aggregate.csv_check_failed')); }
@@ -91,6 +146,7 @@ export default function AggregateCsvImport({ ctx, full, onAdd }: Props) {
     setPreview(null);
     setRows(null);
     setNotice('');
+    setErrorDialog(false);
     setAdded(0);
     setChecking(false);
     if (file.size > MAX_CSV_BYTES) { setNotice(t('aggregate.csv_too_large')); return; }
@@ -108,9 +164,8 @@ export default function AggregateCsvImport({ ctx, full, onAdd }: Props) {
   };
 
   const downloadSample = () => {
-    const comments = t('aggregate.csv_sample_comments', { returnObjects: true }) as string[];
     // The BOM makes Excel (and Windows Notepad) read the file as UTF-8.
-    saveTextFile(buildSampleCsv(ctx.address, network.currencyMosaicId, comments), 'irome-aggregate-sample.csv', 'text/csv;charset=utf-8', true);
+    saveTextFile(buildSampleCsv(ctx.address, network.currencyMosaicId), 'irome-aggregate-sample.csv', 'text/csv;charset=utf-8', true);
   };
 
   const problemText = (p: CsvProblem) => t(p.key, p.params);
@@ -149,7 +204,17 @@ export default function AggregateCsvImport({ ctx, full, onAdd }: Props) {
       <FormRow labelWidth={176} label={t('aggregate.csv_step1')} hint={t('aggregate.csv_step1_hint')}>
         <Button variant="outlined" startIcon={<FileDownloadOutlinedIcon />} onClick={downloadSample} disabled={ctx.address === ''}>{t('aggregate.csv_download')}</Button>
       </FormRow>
-      <FormRow labelWidth={176} label={t('aggregate.csv_step2')}>
+      <FormRow
+        labelWidth={176}
+        label={(
+          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+            {t('aggregate.csv_step2')}
+            <IconButton size="small" color="primary" aria-label={t('aggregate.csv_format_title')} sx={{ p: 0.25 }} onClick={() => setGuideDialog(true)}>
+              <HelpOutlineIcon fontSize="small" />
+            </IconButton>
+          </Box>
+        )}
+      >
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('aggregate.csv_step2_text')}</Typography>
       </FormRow>
       <FormRow labelWidth={176} label={t('aggregate.csv_step3')} hint={t('aggregate.csv_capacity', { count: Math.max(0, MAX_AGGREGATE_INNER - ctx.items.length) })}>
@@ -180,21 +245,23 @@ export default function AggregateCsvImport({ ctx, full, onAdd }: Props) {
       {preview && !checking && (
         <Box sx={{ mt: 2 }}>
           {preview.errorCount > 0
-            ? <Alert severity="error">{t('aggregate.csv_loaded_error', { count: preview.errorCount })}</Alert>
+            ? <Alert severity="error" action={<Button color="inherit" size="small" sx={{ whiteSpace: 'nowrap' }} onClick={() => setErrorDialog(true)}>{t('aggregate.csv_error_show')}</Button>}>{t('aggregate.csv_loaded_error', { count: preview.errorCount })}</Alert>
             : <Alert severity={preview.warningCount > 0 ? 'warning' : 'success'}>
               {t('aggregate.csv_loaded_ok', { count: preview.items.length })}
               {preview.warningCount > 0 ? ` ${t('aggregate.csv_loaded_warn', { count: preview.warningCount })}` : ''}
             </Alert>}
-          {preview.errors.map((p, i) => <Alert key={`e${i}`} severity="error" sx={{ mt: 1 }}>{problemText(p)}</Alert>)}
           {preview.warnings.map((p, i) => <Alert key={`w${i}`} severity="warning" sx={{ mt: 1 }}>{problemText(p)}</Alert>)}
 
           {preview.rows.length > 0 && (
             <Box sx={{ mt: 1.5, border: 1, borderColor: 'divider', borderRadius: cardRadius, maxHeight: 440, overflowY: 'auto' }}>
               {preview.rows.map((p, i) => {
-                const recipient = p.toAddress !== '' ? (p.alias ? `${p.alias} (${prettyAddress(p.toAddress)})` : prettyAddress(p.toAddress)) : p.row.recipient;
-                const amount = p.item
+                // A transfer shows its recipient and amount; the other kinds show what they do (the summary), or, with an error, what was typed.
+                const isTransfer = p.kind === 'transfer';
+                const recipient = !isTransfer ? '' : p.toAddress !== '' ? (p.alias ? `${p.alias} (${prettyAddress(p.toAddress)})` : prettyAddress(p.toAddress)) : p.row.recipient;
+                const amount = p.item?.kind === 'transfer'
                   ? (p.item.amount > 0n ? `${formatAtomic(p.item.amount, p.item.divisibility)} ${p.item.mosaicSymbol}` : '')
-                  : [p.row.amount, p.row.mosaic].filter((x) => x !== '').join(' ');
+                  : p.item ? '' : isTransfer ? [p.row.amount, p.row.mosaic].filter((x) => x !== '').join(' ')
+                    : [p.row.type, p.row.name, p.row.mosaic, p.row.amount].filter((x) => x !== '').join(' ');
                 return (
                   <Box key={p.row.line} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, px: 2, py: 1.25, borderTop: i > 0 ? 1 : 0, borderColor: 'divider' }}>
                     {p.errors.length > 0 ? <ErrorOutlineOutlinedIcon color="error" fontSize="small" sx={{ mt: 0.25 }} />
@@ -204,10 +271,10 @@ export default function AggregateCsvImport({ ctx, full, onAdd }: Props) {
                       <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>
                         {t('aggregate.csv_row_title', { line: p.row.line })}{p.row.label !== '' ? ` · ${p.row.label}` : ''}
                       </Typography>
-                      <Typography variant="body2" sx={mono}>{recipient}</Typography>
+                      {recipient !== '' && <Typography variant="body2" sx={mono}>{recipient}</Typography>}
+                      {p.summary && <Typography variant="body2" sx={mono}>{problemText(p.summary)}</Typography>}
                       {amount !== '' && <Typography variant="body2" sx={mono}>{amount}</Typography>}
-                      {p.row.message !== '' && <Typography variant="body2" sx={{ ...mono, whiteSpace: 'pre-wrap', color: 'text.secondary' }}>{t('common.message')}: {p.row.message}</Typography>}
-                      {p.errors.map((e, j) => <Typography key={`e${j}`} variant="body2" sx={{ color: 'error.main', mt: 0.25 }}>{problemText(e)}</Typography>)}
+                      {isTransfer && p.row.message !== '' && <Typography variant="body2" sx={{ ...mono, whiteSpace: 'pre-wrap', color: 'text.secondary' }}>{t('common.message')}: {p.row.message}</Typography>}
                       {p.warnings.map((w, j) => <Typography key={`w${j}`} variant="body2" sx={{ color: 'warning.main', mt: 0.25 }}>{problemText(w)}</Typography>)}
                     </Box>
                   </Box>
@@ -225,12 +292,44 @@ export default function AggregateCsvImport({ ctx, full, onAdd }: Props) {
         </Box>
       )}
 
-      <Box sx={{ mt: 3, bgcolor: 'action.hover', borderRadius: cardRadius, px: 2, py: 1.5 }}>
-        <Typography sx={{ fontWeight: 'bold', fontSize: '0.9rem', mb: 0.5 }}>{t('aggregate.csv_format_title')}</Typography>
-        {(t('aggregate.csv_format', { returnObjects: true }) as string[]).map((line, i) => (
-          <Typography key={i} variant="body2" sx={{ color: 'text.secondary', py: 0.15 }}>{line}</Typography>
-        ))}
-      </Box>
+      <Dialog open={guideDialog} onClose={() => setGuideDialog(false)} fullWidth maxWidth="sm" scroll="paper">
+        <DialogTitle>{t('aggregate.csv_format_title')}</DialogTitle>
+        <DialogContent dividers>
+          <CsvGuide guide={t('aggregate.csv_guide', { returnObjects: true }) as Guide} />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setGuideDialog(false)}>{t('common.close')}</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={errorDialog && preview !== null && preview.errorCount > 0} onClose={() => setErrorDialog(false)} fullWidth maxWidth="sm" scroll="paper">
+        <DialogTitle>{t('aggregate.csv_error_title', { count: preview?.errorCount ?? 0 })}</DialogTitle>
+        <DialogContent dividers>
+          <Typography variant="body2" sx={{ mb: 1.5 }}>{t('aggregate.csv_error_lead')}</Typography>
+          {preview?.errors.map((p, i) => (
+            <Box key={`fe${i}`} sx={{ mb: 1.5 }}>
+              <Alert severity="error">{problemText(p)}</Alert>
+              {preview.rows.filter((r) => p.lines?.includes(r.row.line)).map((r) => (
+                <Typography key={r.row.line} variant="body2" sx={{ mt: 0.75, wordBreak: 'break-all' }}>
+                  <b>{t('aggregate.csv_row_title', { line: r.row.line })}{r.row.label !== '' ? ` · ${r.row.label}` : ''}</b>
+                  {r.item?.kind === 'transfer' ? `　${formatAtomic(r.item.amount, r.item.divisibility)} ${r.item.mosaicSymbol}` : ''}
+                </Typography>
+              ))}
+            </Box>
+          ))}
+          {preview?.rows.filter((p) => p.errors.length > 0).map((p) => (
+            <Box key={p.row.line} sx={{ mb: 1.5 }}>
+              <Typography sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>
+                {t('aggregate.csv_row_title', { line: p.row.line })}{p.row.label !== '' ? ` · ${p.row.label}` : ''}
+              </Typography>
+              {p.errors.map((e, j) => <Typography key={j} variant="body2" sx={{ color: 'error.main' }}>・{problemText(e)}</Typography>)}
+            </Box>
+          ))}
+        </DialogContent>
+        <DialogActions>
+          <Button variant="contained" onClick={() => setErrorDialog(false)}>{t('aggregate.csv_error_close')}</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }
