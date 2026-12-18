@@ -42,6 +42,8 @@ import './optin.css';
 type Step = 0 | 10 | 11 | 2 | 3 | 4 | 5;
 
 const MIGRATION_URL = 'https://nemplatform.com/symbol-migration';
+// 「オプトインのプロセスについて、すべての情報を入手する : こちらをクリックしてください。」のリンク先
+const NEM_YOUTUBE_URL = 'https://www.youtube.com/@NEMofficial';
 const TERMS_URL = 'https://nemplatform.com/wp-content/uploads/2020/09/Symbol-Terms-and-Conditions-for-XYM-9-Sep-2020.pdf';
 // 元の画面は「ステータスを取得しています…」を、実際のノードへの問い合わせの間だけ出していた。
 const MIN_LOADING_MS = 900;
@@ -514,9 +516,10 @@ export default function OptinPage() {
                   <h4 className="text-white">{tr('info_1')}</h4>
                   <h4 className="text-white">{tr('info_2')} <br /> {tr('info_3')}</h4>
                   <h4 style={{ marginTop: 15 }}>
-                    <a href={MIGRATION_URL} target="_blank" rel="noopener noreferrer" className="symbol-link">
-                      <strong>{tr('link_info')}<span style={{ textDecoration: 'underline' }}>{tr('here')}</span></strong>
-                    </a>
+                    <strong>
+                      {tr('link_info')}
+                      <a href={NEM_YOUTUBE_URL} target="_blank" rel="noopener noreferrer" className="symbol-link"><span style={{ textDecoration: 'underline' }}>{tr('here')}</span></a>
+                    </strong>
                   </h4>
                 </div>
                 <button type="button" className="btn symbol-button" onClick={() => { resetEntropy(); setStep(10); }}>{tr('ready')}</button>
@@ -595,7 +598,7 @@ export default function OptinPage() {
               <div className="row text-center">
                 <div className="col-md-8 col-md-offset-2">
                   <h4>{tr('ns_info')}</h4>
-                  <h4><b><a href={`${MIGRATION_URL}#acc-tb_mrzh282-10`} target="_blank" rel="noopener noreferrer" className="symbol-link">{tr('ns_link')}<span style={{ textDecoration: 'underline' }}>{tr('here')}</span></a></b></h4>
+                  <h4><b>{tr('ns_link')}<a href={NEM_YOUTUBE_URL} target="_blank" rel="noopener noreferrer" className="symbol-link"><span style={{ textDecoration: 'underline' }}>{tr('here')}</span></a></b></h4>
                 </div>
               </div>
               <div className="col-md-12 mt-4" style={{ marginTop: '2rem' }}>
@@ -627,7 +630,7 @@ export default function OptinPage() {
               <div className="row text-center">
                 <div className="col-md-8 col-md-offset-2">
                   <h4>{tr('vrf_info')}</h4>
-                  <h4><b><a href={`${MIGRATION_URL}#acc-tb_mrzh282-11`} target="_blank" rel="noopener noreferrer" className="symbol-link">{tr('vrf_link')}<span style={{ textDecoration: 'underline' }}>{tr('here')}</span></a></b></h4>
+                  <h4><b>{tr('vrf_link')}<a href={NEM_YOUTUBE_URL} target="_blank" rel="noopener noreferrer" className="symbol-link"><span style={{ textDecoration: 'underline' }}>{tr('here')}</span></a></b></h4>
                 </div>
               </div>
               <div className="col-md-12">
