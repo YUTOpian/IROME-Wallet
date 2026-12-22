@@ -22,12 +22,12 @@ export function DisclaimerPoints() {
             aria-hidden
             sx={{
               flex: 'none', width: 22, height: 22, mt: '2px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 12, fontWeight: 700, color: 'primary.main', bgcolor: (th) => alpha(th.palette.primary.main, 0.12),
+              fontSize: 14, fontWeight: 700, color: 'primary.main', bgcolor: (th) => alpha(th.palette.primary.main, 0.12),
             }}
           >
             {i + 1}
           </Box>
-          <Typography component="span" sx={{ fontSize: 14, lineHeight: 1.75, minWidth: 0 }}>{line}</Typography>
+          <Typography component="span" sx={{ fontSize: 16, lineHeight: 1.75, minWidth: 0 }}>{line}</Typography>
         </Box>
       ))}
     </Box>
@@ -43,7 +43,7 @@ export function DisclaimerBox({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   return (
     <Box component="section" sx={cardSx}>
-      <Typography component="h2" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, fontSize: 17, mb: 2 }}>
+      <Typography component="h2" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, fontSize: 19, mb: 2 }}>
         <GavelOutlinedIcon fontSize="small" sx={{ color: 'primary.main' }} />
         {t('wallet.disclaimer_title')}
       </Typography>

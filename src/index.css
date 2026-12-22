@@ -66,6 +66,13 @@
   --accent-border: rgba(111, 187, 217, 0.5);
 }
 
+html {
+  /* 老眼の人でも読みやすいように、文字の基準を 16px → 17.6px に（rem で指定している大きさはすべてこれに従う）。 */
+  font-size: 110%;
+  /* 日本語は、単語の途中ではなく文節の切れ目で折り返す（Chrome / Edge。ほかのブラウザでは、これまでどおり）。 */
+  word-break: auto-phrase;
+}
+
 html,
 body {
   margin: 0;

@@ -133,7 +133,7 @@ export default function SocialMetadataCard({ address, label, loadImage = false }
   return (
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 2, py: 1.5, my: 1.5, bgcolor: (t) => t.irome.cardBg, textAlign: 'left' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1, color: 'primary.main' }}>
-        <VerifiedUserOutlinedIcon sx={{ fontSize: 18 }} />
+        <VerifiedUserOutlinedIcon sx={{ fontSize: 20 }} />
         <Typography sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>{label ?? t('social.card_title')}</Typography>
       </Box>
       <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
@@ -142,7 +142,7 @@ export default function SocialMetadataCard({ address, label, loadImage = false }
           <Typography sx={{ fontWeight: 'bold', overflowWrap: 'anywhere' }}>{meta.name || '-'}</Typography>
           {meta.namespace !== '' && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{t('social.field_namespace')}: {meta.namespace}</Typography>}
           {href !== null && (
-            <Link component="button" type="button" underline="always" onClick={() => setOpen(true)} sx={{ textAlign: 'left', overflowWrap: 'anywhere', fontSize: '0.85rem' }}>
+            <Link component="button" type="button" underline="always" onClick={() => setOpen(true)} sx={{ textAlign: 'left', overflowWrap: 'anywhere', fontSize: '0.92rem' }}>
               {href}
             </Link>
           )}

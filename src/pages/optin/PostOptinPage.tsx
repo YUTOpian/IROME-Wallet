@@ -359,7 +359,7 @@ export default function PostOptinPage() {
                     spellCheck={false}
                     onChange={(e) => onPublicKeyChange(e.target.value)}
                   />
-                  {publicKeyError && <p style={{ color: 'red', fontSize: 14, marginTop: 10 }}>{tp('nis1_key')}</p>}
+                  {publicKeyError && <p style={{ color: 'red', fontSize: 16, marginTop: 10 }}>{tp('nis1_key')}</p>}
                 </div>
                 {optinAccount && (
                   <div className="form-group">

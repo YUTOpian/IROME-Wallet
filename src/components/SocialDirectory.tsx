@@ -148,7 +148,7 @@ export function SocialDirectoryView({ onRegister, hideTitle = false }: { onRegis
               sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, width: 68, borderRadius: cardRadius, p: 0.5, alignItems: 'center', opacity: hiddenSet.has(item.address) ? 0.45 : 1 }}
             >
               <SocialAvatar meta={item.meta} size={60} personFallback />
-              <Typography noWrap sx={{ width: '100%', fontSize: '0.78rem', color: 'primary.main', fontWeight: 600 }}>{item.meta.name || item.meta.namespace}</Typography>
+              <Typography noWrap sx={{ width: '100%', fontSize: '0.85rem', color: 'primary.main', fontWeight: 600 }}>{item.meta.name || item.meta.namespace}</Typography>
             </ButtonBase>
           ))}
         </Box>

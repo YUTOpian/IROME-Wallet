@@ -15,13 +15,13 @@ export default function ProfileSwitch({ value, onChange }: { value: AccountTab; 
       aria-pressed={value === tab}
       sx={{ borderRadius: 1, px: 0.5, py: 0.25 }}
     >
-      <Typography sx={{ fontSize: '1.15rem', fontWeight: value === tab ? 700 : 400, color: value === tab ? 'text.primary' : 'text.disabled' }}>
+      <Typography sx={{ fontSize: { xs: '1rem', sm: '1.15rem' }, whiteSpace: 'nowrap', fontWeight: value === tab ? 700 : 400, color: value === tab ? 'text.primary' : 'text.disabled' }}>
         {label}
       </Typography>
     </ButtonBase>
   );
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5, px: 1 }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.5, sm: 2.5 }, px: 1 }}>
       {item('accounts', t('account.my_accounts'))}
       <Box aria-hidden sx={{ width: '2px', height: 24, bgcolor: 'text.primary' }} />
       {item('addressbook', t('addressbook.my_contacts'))}

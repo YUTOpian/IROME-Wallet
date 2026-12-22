@@ -25,6 +25,7 @@ import { NemDnsError, lookupNemDns, nemDnsFee, nemDnsPointer, publishNemDns } fr
 import type { NemDnsLookup } from '../../lib/nem/dnsApi';
 import { fetchNemMultisigInfo } from '../../lib/nem/multisigApi';
 import { prettyNemAddress } from '../../lib/nem/crypto';
+import { NemFamilyTree } from '../../components/ChainNamespaceTrees';
 import { useAppStore } from '../../store/appStore';
 import { EmptyPanel, FormStack, TwoColumns } from '../../components/DesktopPage';
 import { Field, FlatSectionsContext, SectionCard, SeparateCardsContext, ValueBox } from '../multisig/parts';
@@ -124,6 +125,10 @@ export function SearchPanel({ initialName }: { initialName: string }) {
               <InfoRow label={t('nemdns.pointer_address')}>
                 <Box component="span" sx={{ fontFamily: 'monospace' }}>{prettyNemAddress(result.pointerAddress)}</Box>
               </InfoRow>
+            </SectionCard>
+
+            <SectionCard title={t('namespace.tree_title')}>
+              <NemFamilyTree name={result.namespace} owner={result.owner} />
             </SectionCard>
 
             {found === null ? (

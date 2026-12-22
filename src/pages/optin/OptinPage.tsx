@@ -444,7 +444,7 @@ export default function OptinPage() {
                 </fieldset>
                 {symbolAdd && (
                   <div className="margin-form" style={{ marginBottom: 15 }}>
-                    <p style={{ color: symbolAdd === 'error' || symbolAdd === 'other-profile' ? '#c0392b' : '#198754', fontSize: 14 }}>
+                    <p style={{ color: symbolAdd === 'error' || symbolAdd === 'other-profile' ? '#c0392b' : '#198754', fontSize: 16 }}>
                       {tr(`symbol_add_${symbolAdd === 'other-profile' ? 'other' : symbolAdd}`)}
                     </p>
                     {(symbolAdd === 'added' || symbolAdd === 'shown') && (
@@ -463,7 +463,7 @@ export default function OptinPage() {
                   {final.namespaces.map((n) => (
                     <ul className="list-group" key={n}><li className="list-group-item">{n}</li></ul>
                   ))}
-                  {final.namespaces.length === 0 && <p className="nothing" style={{ color: '#7b8993', fontSize: 14 }}>{tr('none')}</p>}
+                  {final.namespaces.length === 0 && <p className="nothing" style={{ color: '#7b8993', fontSize: 16 }}>{tr('none')}</p>}
                 </fieldset>
                 {final.vrfPublicKey && (
                   <>
@@ -551,7 +551,7 @@ export default function OptinPage() {
                     <div className="progressBar">
                       <div id="pBarOptIn" style={{ width: `${barWidth}%` }}>
                         {entropyDone
-                          ? <span><CheckCircleIcon sx={{ fontSize: 14, verticalAlign: '-2px' }} /> Done!</span>
+                          ? <span><CheckCircleIcon sx={{ fontSize: 16, verticalAlign: '-2px' }} /> Done!</span>
                           : <span>{Math.round(barWidth)}%</span>}
                       </div>
                     </div>
@@ -767,7 +767,7 @@ export default function OptinPage() {
                           onChange={(e) => setPassword(e.target.value)}
                         />
                         <span className="input-group-addon icon-eye" onClick={() => setShowPassword((v) => !v)}>
-                          {showPassword ? <VisibilityOffIcon sx={{ fontSize: 18 }} /> : <VisibilityIcon sx={{ fontSize: 18 }} />}
+                          {showPassword ? <VisibilityOffIcon sx={{ fontSize: 20 }} /> : <VisibilityIcon sx={{ fontSize: 20 }} />}
                         </span>
                       </div>
                     </fieldset>

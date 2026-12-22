@@ -37,7 +37,7 @@ const hexToBytes = (hex: string) => Uint8Array.from((hex.trim().match(/.{2}/g) ?
 function Result({ label, children, pre = false }: { label: string; children?: ReactNode; pre?: boolean }) {
   return (
     <Box sx={{ py: 0.75 }}>
-      <Typography sx={{ fontWeight: 'bold', fontSize: '0.85rem', mb: 0.5 }}>{label}</Typography>
+      <Typography sx={{ fontWeight: 'bold', fontSize: '0.92rem', mb: 0.5 }}>{label}</Typography>
       <ValueBox>
         <Box component="span" sx={{ display: 'block', minHeight: '1.4em', whiteSpace: pre ? 'pre-wrap' : 'normal', wordBreak: 'break-all' }}>{children}</Box>
       </ValueBox>

@@ -142,7 +142,7 @@ export default function OfflineTransferFields(p: Props) {
                   renderValue={() => (
                     <Box sx={{ minWidth: 0 }}>
                       <Typography noWrap sx={{ fontWeight: 'bold' }}>{symbol}</Typography>
-                      {symbol !== r.id && <Typography noWrap sx={{ color: 'text.secondary', fontSize: 13 }}>ID: {r.id}</Typography>}
+                      {symbol !== r.id && <Typography noWrap sx={{ color: 'text.secondary', fontSize: 15 }}>ID: {r.id}</Typography>}
                     </Box>
                   )}
                   sx={{ height: BOX_HEIGHT, '& .MuiSelect-select': { py: 1.25 } }}
@@ -151,12 +151,12 @@ export default function OfflineTransferFields(p: Props) {
                     <MenuItem key={o.id} value={o.id}>
                       <Box sx={{ minWidth: 0 }}>
                         <Typography noWrap sx={{ fontWeight: 'bold' }}>{o.symbol}</Typography>
-                        {o.symbol !== o.id && <Typography noWrap sx={{ color: 'text.disabled', fontSize: 10 }}>ID: {o.id}</Typography>}
+                        {o.symbol !== o.id && <Typography noWrap sx={{ color: 'text.disabled', fontSize: 13 }}>ID: {o.id}</Typography>}
                       </Box>
                     </MenuItem>
                   ))}
                 </Select>
-                {i === 0 && <Typography sx={{ color: 'text.secondary', fontSize: 12, mt: 0.75 }}>{t('offline.mosaic_hint')}</Typography>}
+                {i === 0 && <Typography sx={{ color: 'text.secondary', fontSize: 14, mt: 0.75 }}>{t('offline.mosaic_hint')}</Typography>}
               </Box>
               <Box sx={{ minWidth: 0 }}>
                 <TextField
@@ -177,7 +177,7 @@ export default function OfflineTransferFields(p: Props) {
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.5 }}>
                       <Button size="small" disabled={!p.sendAll.enabled(i)} onClick={() => p.sendAll?.onClick(i)}>{t('send.send_all')}</Button>
                     </Box>
-                    <Typography sx={{ color: 'text.secondary', fontSize: 12, textAlign: 'right' }}>{p.sendAll.note(i)}</Typography>
+                    <Typography sx={{ color: 'text.secondary', fontSize: 14, textAlign: 'right' }}>{p.sendAll.note(i)}</Typography>
                   </>
                 )}
               </Box>
@@ -190,7 +190,7 @@ export default function OfflineTransferFields(p: Props) {
       <Box sx={{ mt: 1.5 }}>
         <Button size="small" startIcon={<AddIcon />} disabled={!p.canAddRow} onClick={p.onAddRow}>{t('send.add_mosaic')}</Button>
         {p.rows.length >= p.maxRows && (
-          <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>{t('send.mosaic_limit', { count: p.maxRows })}</Typography>
+          <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>{t('send.mosaic_limit', { count: p.maxRows })}</Typography>
         )}
       </Box>
 
@@ -207,7 +207,7 @@ export default function OfflineTransferFields(p: Props) {
         helperText={`${p.messageBytes} / ${p.maxMessageBytes} bytes`}
         sx={PAPER_SX}
       />
-      <Typography sx={{ color: 'text.secondary', fontSize: 12, mt: 0.5 }}>{p.messageHint}</Typography>
+      <Typography sx={{ color: 'text.secondary', fontSize: 14, mt: 0.5 }}>{p.messageHint}</Typography>
     </Box>
   );
 }

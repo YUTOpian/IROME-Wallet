@@ -1,15 +1,12 @@
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent, ReactNode, Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Ref } from 'react';
 import { Alert, Box, Button, Card, Chip, CircularProgress, IconButton, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CheckIcon from '@mui/icons-material/Check';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import FitScreenIcon from '@mui/icons-material/FitScreen';
 import RemoveIcon from '@mui/icons-material/Remove';
-import ZoomInIcon from '@mui/icons-material/ZoomIn';
-import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 import { useTranslation } from 'react-i18next';
 import { WalletsHelper } from '../../lib/storage';
 import { normalizeAddress } from '../../lib/symbol/crypto';
@@ -22,6 +19,7 @@ import type { MultisigGraph } from '../../lib/symbol/multisigTree';
 import { useAppStore } from '../../store/appStore';
 import { Field, SectionCard, addressPrefix, addressProblem, mono } from './parts';
 import { cardRadius } from '../../theme/cardRadius';
+import FitWidth, { MIN_FIT_SCALE } from '../../components/FitWidth';
 
 // 「マルチシグツリー」 (Multisig Tree): the whole multi-level multisig hierarchy around an account, drawn like a tournament bracket.
 // The accounts that actually sign (ordinary accounts) are on the LEFT; every multisig account collects the signatures of its
@@ -43,139 +41,8 @@ interface BracketCtx {
 // Bracket geometry: the width of the gap between two columns (the connector lives in it), the line, and the box.
 const GAP = 28;
 const LINE = 2;
-const CARD_W = 184;
+const CARD_W = 212;
 const LINE_COLOR = 'text.disabled';
-
-// 表示幅に合わせて縮小する下限。これより小さくなる場合は読めなくなるので、自動の縮小はやめて横スクロールにする。
-const MIN_FIT_SCALE = 0.4;
-// 手で拡大・縮小するときの範囲と1回の倍率。
-const MIN_ZOOM = 0.2;
-const MAX_ZOOM = 2;
-const ZOOM_STEP = 1.25;
-
-/**
- * Shows its children whole: when they are wider than the available space they are scaled down to fit (never enlarged).
- * Below MIN_FIT_SCALE the text would be unreadable, so it stops shrinking and the box scrolls sideways instead.
- * The +/- buttons zoom by hand (the box scrolls when the zoomed tree is wider than the space); the fit button goes back to automatic.
- */
-function FitWidth({ children, onSize }: { children: ReactNode; onSize?: (natural: number, avail: number) => void }) {
-  const { t } = useTranslation();
-  const outer = useRef<HTMLDivElement>(null);
-  const inner = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ avail: 0, w: 0, h: 0 });
-  /** null = automatic (fit to the width); a number = the zoom the person chose. */
-  const [manual, setManual] = useState<number | null>(null);
-  useEffect(() => {
-    const o = outer.current;
-    const i = inner.current;
-    if (!o || !i) return;
-    const measure = () => setSize((prev) => {
-      const next = { avail: o.clientWidth, w: i.offsetWidth, h: i.offsetHeight };
-      return prev.avail === next.avail && prev.w === next.w && prev.h === next.h ? prev : next;
-    });
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(o);
-    ro.observe(i);
-    return () => ro.disconnect();
-  }, []);
-  useEffect(() => { if (size.w > 0 && size.avail > 0) onSize?.(size.w, size.avail); }, [size, onSize]);
-  const fit = size.w > 0 && size.avail > 0 ? Math.min(1, size.avail / size.w) : 1;
-  const scale = manual ?? Math.max(fit, MIN_FIT_SCALE);
-  const scaleRef = useRef(scale);
-  scaleRef.current = scale;
-
-  // Zoom around a point of the viewport (the centre for the buttons, the pointer for the wheel): the spot under it stays put.
-  const anchor = useRef<{ px: number; py: number; cx: number; cy: number } | null>(null);
-  const zoomTo = useCallback((next: number, at?: { x: number; y: number }) => {
-    const o = outer.current;
-    const target = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
-    if (o) {
-      const cx = at?.x ?? o.clientWidth / 2;
-      const cy = at?.y ?? o.clientHeight / 2;
-      anchor.current = { px: (o.scrollLeft + cx) / scaleRef.current, py: (o.scrollTop + cy) / scaleRef.current, cx, cy };
-    }
-    setManual(target);
-  }, []);
-  useLayoutEffect(() => {
-    const o = outer.current;
-    const a = anchor.current;
-    if (!o || !a) return;
-    anchor.current = null;
-    o.scrollLeft = a.px * scale - a.cx;
-    o.scrollTop = a.py * scale - a.cy;
-  }, [scale]);
-
-  // Ctrl/⌘ + wheel (also a trackpad pinch) zooms at the pointer. It needs a non-passive listener to stop the page itself from zooming.
-  useEffect(() => {
-    const o = outer.current;
-    if (!o) return;
-    const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      const r = o.getBoundingClientRect();
-      zoomTo(scaleRef.current * Math.exp(-e.deltaY * 0.01), { x: e.clientX - r.left, y: e.clientY - r.top });
-    };
-    o.addEventListener('wheel', onWheel, { passive: false });
-    return () => o.removeEventListener('wheel', onWheel);
-  }, [zoomTo]);
-
-  // Drag with the mouse to move the tree around (touch already scrolls by itself). A click on a button is not a drag: it only starts after a few pixels.
-  const drag = useRef<{ x: number; y: number; left: number; top: number; active: boolean } | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'mouse' || e.button !== 0 || !outer.current) return;
-    drag.current = { x: e.clientX, y: e.clientY, left: outer.current.scrollLeft, top: outer.current.scrollTop, active: false };
-  };
-  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    const o = outer.current;
-    if (!d || !o) return;
-    const dx = e.clientX - d.x;
-    const dy = e.clientY - d.y;
-    if (!d.active) {
-      if (Math.hypot(dx, dy) < 4) return;
-      d.active = true;
-      o.setPointerCapture(e.pointerId);
-      setDragging(true);
-    }
-    o.scrollLeft = d.left - dx;
-    o.scrollTop = d.top - dy;
-  };
-  const endDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    drag.current = null;
-    if (d?.active) {
-      outer.current?.releasePointerCapture(e.pointerId);
-      setDragging(false);
-    }
-  };
-  const zoom = (factor: number) => zoomTo(scale * factor);
-  const btn = { border: 1, borderColor: 'divider', p: 0.5 } as const;
-  return (
-    <>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5, mb: 0.5 }}>
-        <IconButton size="small" sx={btn} aria-label={t('multisig.tree_zoom_out')} title={t('multisig.tree_zoom_out')} disabled={scale <= MIN_ZOOM + 0.001} onClick={() => zoom(1 / ZOOM_STEP)}><ZoomOutIcon sx={{ fontSize: 18 }} /></IconButton>
-        <Typography variant="caption" sx={{ minWidth: 40, textAlign: 'center', color: 'text.secondary' }}>{Math.round(scale * 100)}%</Typography>
-        <IconButton size="small" sx={btn} aria-label={t('multisig.tree_zoom_in')} title={t('multisig.tree_zoom_in')} disabled={scale >= MAX_ZOOM - 0.001} onClick={() => zoom(ZOOM_STEP)}><ZoomInIcon sx={{ fontSize: 18 }} /></IconButton>
-        <IconButton size="small" sx={btn} aria-label={t('multisig.tree_zoom_fit')} title={t('multisig.tree_zoom_fit')} disabled={manual === null} onClick={() => setManual(null)}><FitScreenIcon sx={{ fontSize: 18 }} /></IconButton>
-      </Box>
-      <Box
-        ref={outer}
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}
-        sx={{ overflow: 'auto', maxHeight: '75vh', pb: 1.5, cursor: dragging ? 'grabbing' : 'grab', userSelect: dragging ? 'none' : undefined }}
-      >
-        {/* The sizer takes the scaled size, so the page layout (and the scrollbar) follow what is actually drawn. */}
-        <Box sx={{ width: size.w * scale || 'auto', height: size.h * scale || 'auto' }}>
-          <Box ref={inner} sx={{ width: 'max-content', transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-            {children}
-          </Box>
-        </Box>
-      </Box>
-    </>
-  );
-}
 
 /** 親の2列のグリッドの列の間隔（px）。MultisigTop / NemMultisigTop の gap: 2 と同じ（MUIの8px×2）。 */
 const GRID_GAP = 16;
@@ -241,7 +108,7 @@ function AccountBox({ ctx, address, repeated, expandable, open, hidden, onToggle
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minHeight: 28 }}>
         {multisig ? (
           <>
-            <Typography sx={{ fontWeight: 700, fontSize: 18, lineHeight: 1, color: 'primary.main' }}>{node!.minApproval} / {node!.cosignatories.length}</Typography>
+            <Typography sx={{ fontWeight: 700, fontSize: 20, lineHeight: 1, color: 'primary.main' }}>{node!.minApproval} / {node!.cosignatories.length}</Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', lineHeight: 1.2, flex: 1, minWidth: 0 }}>
               {t('multisig.tree_card_rule', { approval: node!.minApproval, count: node!.cosignatories.length })}
             </Typography>
@@ -252,13 +119,13 @@ function AccountBox({ ctx, address, repeated, expandable, open, hidden, onToggle
         {expandable && (
           <IconButton size="small" onClick={onToggle} aria-label={open ? t('multisig.tree_collapse') : t('multisig.tree_expand')}
             sx={{ border: 1, borderColor: 'divider', p: 0.25 }}>
-            {open ? <RemoveIcon sx={{ fontSize: 14 }} /> : <AddIcon sx={{ fontSize: 14 }} />}
+            {open ? <RemoveIcon sx={{ fontSize: 16 }} /> : <AddIcon sx={{ fontSize: 16 }} />}
           </IconButton>
         )}
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
         <Typography variant="body2" title={address} sx={{ ...mono, wordBreak: 'normal', fontSize: '1rem', flex: 1, minWidth: 0 }}>{shortAddress(address)}</Typography>
-        <IconButton size="small" aria-label={t('multisig.tree_copy')} onClick={copy} sx={{ p: 0.25 }}>{copied ? <CheckIcon sx={{ fontSize: 14, color: 'success.main' }} /> : <ContentCopyIcon sx={{ fontSize: 14 }} />}</IconButton>
+        <IconButton size="small" aria-label={t('multisig.tree_copy')} onClick={copy} sx={{ p: 0.25 }}>{copied ? <CheckIcon sx={{ fontSize: 16, color: 'success.main' }} /> : <ContentCopyIcon sx={{ fontSize: 16 }} />}</IconButton>
       </Box>
       {multisig && !repeated && !ctx.nem && (
         <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
@@ -573,7 +440,7 @@ export default function MultisigTreeView({ account, onAccountChange, wide = fals
                   {plan?.eligible && <Chip size="small" color="success" label={plan.selfSufficient ? t('multisig.tree_alone') : t('multisig.tree_others', { count: plan.others })} />}
                 </Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1, color: 'text.secondary' }}>
-                  <ArrowForwardIcon sx={{ fontSize: 16 }} />
+                  <ArrowForwardIcon sx={{ fontSize: 18 }} />
                   <Typography variant="caption">{t(nem ? 'multisig.tree_flow_nem' : 'multisig.tree_flow')}</Typography>
                 </Box>
                 {/* The bracket is scaled down to fit the width so the whole tree is visible (it only scrolls sideways when it would get too small to read). */}

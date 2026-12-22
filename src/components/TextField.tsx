@@ -29,7 +29,7 @@ export default function TextField(props: TextFieldProps) {
     : {
         '& .MuiOutlinedInput-root': { height: AMOUNT_BOX_HEIGHT },
         '& .MuiOutlinedInput-input': { fontSize: textSize },
-        '& .MuiSelect-select': { py: 1.25, fontSize: textSize },
+        '& .MuiSelect-select': { py: 0, display: 'flex', alignItems: 'center', alignSelf: 'stretch', boxSizing: 'border-box', fontSize: textSize },
       };
   return (
     <Box

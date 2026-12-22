@@ -1170,21 +1170,27 @@ export interface OwnedNamespace {
 const BLOCK_TIME_MS = 30_000;
 const ETERNAL_END_HEIGHT = 18446744073709551615n;
 
+type RawOwnedNamespace = {
+  meta?: { active?: boolean };
+  namespace: {
+    depth: number; level0: string; level1?: string; level2?: string; endHeight: string;
+    alias?: { type?: number; mosaicId?: string; address?: string };
+  };
+};
+
 /** Namespaces owned by this address, sorted by full name. */
 export async function fetchOwnedNamespaces(address: string): Promise<OwnedNamespace[]> {
   const addr = normalizeAddress(address);
   const [list, chain] = await Promise.all([
-    nodeRequest<{
-      data: Array<{
-        namespace: {
-          depth: number; level0: string; level1?: string; level2?: string; endHeight: string;
-          alias?: { type?: number; mosaicId?: string; address?: string };
-        };
-      }>;
-    }>(`/namespaces?ownerAddress=${addr}&order=desc&pageSize=100`),
+    nodeRequest<{ data: RawOwnedNamespace[] }>(`/namespaces?ownerAddress=${addr}&order=desc&pageSize=100`),
     nodeRequest<{ height: string }>('/chain/info'),
   ]);
-  const height = BigInt(chain.height);
+  return namespaceRows(list.data, BigInt(chain.height));
+}
+
+/** The node's namespace entries as rows: ids resolved to names, expiry worked out against `height`, sorted by full name. */
+export async function namespaceRows(data: RawOwnedNamespace[], height: bigint): Promise<OwnedNamespace[]> {
+  const list = { data };
   const levelIds = (ns: { depth: number; level0: string; level1?: string; level2?: string }) =>
     [ns.level0, ns.level1, ns.level2].slice(0, ns.depth).map((id) => (id ?? '').toUpperCase());
   const allIds = [...new Set(list.data.flatMap((d) => levelIds(d.namespace)))].filter(Boolean);
@@ -1225,6 +1231,21 @@ export async function fetchOwnedNamespaces(address: string): Promise<OwnedNamesp
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Every namespace under one root (the root and its sub-namespaces), whoever the entries belong to: `rootId` is the root's namespace id (16 hex chars).
+ * An entry the node marks as replaced (a root that expired and was registered again by someone else leaves its old children behind) is left out.
+ */
+export async function fetchNamespaceFamily(rootId: string): Promise<OwnedNamespace[]> {
+  const entries: RawOwnedNamespace[] = [];
+  for (let page = 1; page <= 5; page += 1) {
+    const res = await nodeRequest<{ data: RawOwnedNamespace[] }>(`/namespaces?level0=${rootId}&order=asc&pageSize=100&pageNumber=${page}`);
+    entries.push(...res.data);
+    if (res.data.length < 100) break;
+  }
+  const chain = await nodeRequest<{ height: string }>('/chain/info');
+  return namespaceRows(entries.filter((e) => e.meta?.active !== false), BigInt(chain.height));
 }
 
 export interface NamespaceRentalFees {

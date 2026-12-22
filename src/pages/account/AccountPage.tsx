@@ -72,7 +72,7 @@ function Balance({ value, symbol }: { value: string; symbol: string }) {
     <Typography component="span" sx={{ whiteSpace: 'nowrap', fontSize: '0.95rem' }}>
       <Box component="span" sx={{ fontWeight: 600 }}>{int}</Box>
       {trimmed && <Box component="span" sx={{ opacity: 0.5 }}>.{trimmed}</Box>}
-      <Box component="span" sx={{ opacity: 0.5, ml: 0.5, fontSize: '0.75rem' }}>{symbol}</Box>
+      <Box component="span" sx={{ opacity: 0.5, ml: 0.5, fontSize: '0.82rem' }}>{symbol}</Box>
     </Typography>
   );
 }
@@ -526,7 +526,7 @@ function AccountsView({ switcher }: { switcher: React.ReactNode }) {
         <ListItemText
           primary={displayName(w)}
           secondary={[w.id === activeId ? t('account.in_use') : '', w.id === defaultId ? t('account.default_label') : ''].filter(Boolean).join(' ・ ') || undefined}
-          slotProps={{ primary: { noWrap: true, sx: { fontWeight: isSelected ? 700 : 400 } }, secondary: { sx: { color: 'primary.main', fontSize: '0.72rem' } } }}
+          slotProps={{ primary: { noWrap: true, sx: { fontWeight: isSelected ? 700 : 400 } }, secondary: { sx: { color: 'primary.main', fontSize: '0.79rem' } } }}
         />
         <Balance value={balances[`${network}:${w.id}`] ?? '…'} symbol={currencySymbol()} />
       </ListItemButton>

@@ -88,7 +88,7 @@ export default function OfficialProfileExportButton({ walletId, open: controlled
     <Box sx={controlled ? undefined : { display: 'flex', flexDirection: 'column', alignItems: 'center', ...(compact ? {} : { mt: 3, mx: 2 }) }}>
       {!controlled && (
         <>
-          <Typography align="center" sx={{ color: 'text.secondary', fontSize: 13, mb: 1.5 }}>{t('wallet.official_export_hint')}</Typography>
+          <Typography align="center" sx={{ color: 'text.secondary', fontSize: 15, mb: 1.5 }}>{t('wallet.official_export_hint')}</Typography>
           <Button variant="outlined" color="primary" onClick={() => setOpen(true)} startIcon={<SyncAltOutlinedIcon />} sx={{ minWidth: 260, maxWidth: '100%' }}>
             {t('wallet.official_export_button')}
           </Button>
@@ -100,7 +100,7 @@ export default function OfficialProfileExportButton({ walletId, open: controlled
         <DialogContent>
           {done === null ? (
             <>
-              <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 2 }}>{t('wallet.official_export_ask')}</Typography>
+              <Typography sx={{ color: 'text.secondary', fontSize: 15, mb: 2 }}>{t('wallet.official_export_ask')}</Typography>
               <TextField
                 fullWidth type="password" autoComplete="off" autoFocus
                 label={t('wallet.official_export_password_label')}
@@ -112,7 +112,7 @@ export default function OfficialProfileExportButton({ walletId, open: controlled
           ) : (
             <>
               <Typography sx={{ fontWeight: 700, mb: 1 }}>{t('wallet.official_export_done', { name: done.profileName, count: done.accountCount })}</Typography>
-              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+              <Typography sx={{ fontSize: 15, color: 'text.secondary' }}>
                 {done.withSeed ? t('wallet.official_export_with_seed') : done.network === 'testnet' ? t('wallet.official_export_no_seed_testnet') : t('wallet.official_export_no_seed_none')}
               </Typography>
               {done.skippedCount > 0 && <Alert severity="warning" sx={{ mt: 1.5 }}>{t('wallet.official_export_skipped', { count: done.skippedCount })}</Alert>}
@@ -120,7 +120,7 @@ export default function OfficialProfileExportButton({ walletId, open: controlled
                 <Button variant="contained" onClick={() => { void onSave(); }}>{t('wallet.official_export_save_file')}</Button>
                 <Button variant="outlined" onClick={() => { void onCopy(); }}>{copied ? t('wallet.official_copied') : t('wallet.official_export_copy_script')}</Button>
               </Box>
-              <Typography component="div" sx={{ fontSize: 12, color: 'text.secondary', mt: 2 }}>
+              <Typography component="div" sx={{ fontSize: 14, color: 'text.secondary', mt: 2 }}>
                 {(t('wallet.official_export_howto', { returnObjects: true }) as string[]).map((line, i) => <div key={i} style={{ marginBottom: 6 }}>{line}</div>)}
               </Typography>
               <Alert severity="warning" sx={{ mt: 2 }}>{t('wallet.official_export_warning')}</Alert>

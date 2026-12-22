@@ -68,7 +68,7 @@ export default function WalletCreationMnemonic() {
 
         <Typography align="center" sx={{ mt: 2, mx: 2 }}>{t('wallet.mnemonic_caution_message')}</Typography>
 
-        <Typography align="center" sx={{ mt: 2, mx: 2, color: 'text.secondary', fontSize: 13 }}>
+        <Typography align="center" sx={{ mt: 2, mx: 2, color: 'text.secondary', fontSize: 15 }}>
           {(t(pending.mnemonicKind === 'sip3939' ? 'wallet.mnemonic_interop_notice_sip3939' : getChain() === 'nem' ? 'wallet.mnemonic_interop_notice_nem' : 'wallet.mnemonic_interop_notice', { returnObjects: true }) as string[]).map((line, i) => (
             <span key={i}>{line}<br /></span>
           ))}
@@ -78,7 +78,7 @@ export default function WalletCreationMnemonic() {
           {words.map((word, index) => (
             <Grid key={index} size={{ xs: 4, md: 3 }} sx={{ p: 0.5 }}>
               <Card variant="outlined" sx={{ bgcolor: 'grey.100', borderColor: 'divider', borderRadius: '12px', p: 1, position: 'relative' }}>
-                <Typography component="span" sx={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)', color: 'text.secondary', fontSize: 12 }}>{index + 1}</Typography>
+                <Typography component="span" sx={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)', color: 'text.secondary', fontSize: 14 }}>{index + 1}</Typography>
                 <Typography align="center" sx={{ fontSize: 'inherit' }}>{word}</Typography>
               </Card>
             </Grid>

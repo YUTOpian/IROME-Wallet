@@ -6,6 +6,7 @@ import DisclaimerDialog from '../../components/Disclaimer';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import { useAppStore } from '../../store/appStore';
 import type { AppLanguage } from '../../store/appStore';
+import { FONT_SCALES } from '../../store/appStore';
 import { LANGUAGES } from '../../i18n/languages';
 import { checkNode, diagnoseSymbolNodes, resolveNode } from '../../lib/symbol/api';
 import { FEE_SPEEDS, isBelowAverageFee } from '../../lib/symbol/feeSpeed';
@@ -93,6 +94,9 @@ export default function SettingsTop() {
   const [diagnosis, setDiagnosis] = useState<Array<{ url: string; ok: boolean; detail: string }> | 'loading' | null>(null);
   const [showLanguageDialog, setShowLanguageDialog] = useState(false);
   const [showFeeDialog, setShowFeeDialog] = useState(false);
+  const [showFontDialog, setShowFontDialog] = useState(false);
+  const fontScale = useAppStore((s) => s.fontScale);
+  const setFontScale = useAppStore((s) => s.setFontScale);
   const [showSoundDialog, setShowSoundDialog] = useState(false);
   // 通知音のカスタム: 置く・消すたびに表示を読み直すための印と、置けなかったときの理由。
   const [, setSoundTick] = useState(0);
@@ -230,6 +234,7 @@ export default function SettingsTop() {
     { text: t('settings.language_select'), secondary: currentLanguageLabel, action: () => setShowLanguageDialog(true) },
     // プロファイルごとのテーマ（このプロファイルを開いている間だけ）。共通のテーマの設定項目は無い（スタート画面などで選ぶ）。
     { text: t('settings.theme_profile_title'), secondary: profileThemeLabel, action: activeProfileKey ? () => setShowProfileThemeDialog(true) : undefined },
+    { text: t('settings.font_size'), secondary: t(`settings.font_size_${Math.round(fontScale * 100)}`), action: () => setShowFontDialog(true) },
     { text: t('settings.startup_title'), secondary: startupLabel(startupTarget), action: () => setShowStartupDialog(true) },
     { text: t('wallet.disclaimer_title'), secondary: '', action: () => setShowDisclaimer(true) },
     // Both chains listen for new transactions (Symbol: WebSocket, NEM: polling). One switch for the sounds: the new-transaction sound and the confirmed sound play together or not at all.
@@ -257,8 +262,8 @@ export default function SettingsTop() {
   return (
     <Box>
       <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-        {/* 3列。幅が狭い画面（スマホ）では2列（3列だと1枚が約100pxになり、日本語の項目名が何行にも折れる）。 */}
-        <Box sx={{ ...tileGridSx, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' } }}>
+        {/* 3列。幅が狭い画面（スマホ）では1列（3列だと1枚が約100pxになり、日本語の項目名が何行にも折れる）。 */}
+        <Box sx={{ ...tileGridSx, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' } }}>
           {generalItems.map((item) => (
             <InfoCard key={item.text} title={item.text} caption={item.secondary || undefined} onClick={item.action} />
           ))}
@@ -313,14 +318,14 @@ export default function SettingsTop() {
                     <Box
                       key={d.url}
                       onClick={() => d.ok && setNodeInput(d.url)}
-                      sx={{ display: 'flex', gap: 1, fontSize: 12, py: 0.25, cursor: d.ok ? 'pointer' : 'default', color: d.ok ? 'success.main' : 'text.disabled', wordBreak: 'break-all' }}
+                      sx={{ display: 'flex', gap: 1, fontSize: 14, py: 0.25, cursor: d.ok ? 'pointer' : 'default', color: d.ok ? 'success.main' : 'text.disabled', wordBreak: 'break-all' }}
                     >
                       <span>{d.ok ? '✓' : '✗'}</span>
                       <span style={{ flexGrow: 1, fontWeight: d.url === connectedNode ? 700 : 400 }}>{d.url.replace('https://', '')}{d.url === connectedNode ? ` (${t('settings.node_in_use')})` : ''}</span>
                       <span>{d.detail}</span>
                     </Box>
                   ))}
-                  {diagnosis.some((d) => d.ok) && <Box sx={{ fontSize: 11, color: 'text.secondary', mt: 0.5 }}>{t('settings.nem_node_test_pick')}</Box>}
+                  {diagnosis.some((d) => d.ok) && <Box sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>{t('settings.nem_node_test_pick')}</Box>}
                 </Box>
               )}
             </Box>
@@ -399,7 +404,7 @@ export default function SettingsTop() {
         </List>
         {/* カスタム: 自分の音声ファイルを、取引の開始・承認のそれぞれに選ぶ（この端末の中だけに置く。チェーンごと）。 */}
         <Box sx={{ px: 3, pb: 1, maxWidth: 360 }}>
-          <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t('settings.custom_sound_title')}</Typography>
+          <Typography sx={{ fontSize: 15, fontWeight: 600 }}>{t('settings.custom_sound_title')}</Typography>
           <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
             {t('settings.custom_sound_hint', { sec: CUSTOM_SOUND_MAX_SECONDS })}
           </Typography>
@@ -408,7 +413,7 @@ export default function SettingsTop() {
             return (
               <Box key={kind} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, py: 0.5 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography sx={{ fontSize: 13 }}>{t(`settings.custom_sound_${kind}`)}</Typography>
+                  <Typography sx={{ fontSize: 15 }}>{t(`settings.custom_sound_${kind}`)}</Typography>
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t(has ? 'settings.custom_sound_set' : 'settings.custom_sound_unset')}</Typography>
                 </Box>
                 <Button size="small" variant="outlined" component="label">
@@ -452,6 +457,20 @@ export default function SettingsTop() {
         <Box sx={{ px: 3, pb: 2, maxWidth: 360 }}>
           <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>{t('settings.live_sound_theme_hint')}</Typography>
         </Box>
+      </Dialog>
+      <Dialog open={showFontDialog} onClose={() => setShowFontDialog(false)}>
+        <DialogTitle>{t('settings.font_size')}</DialogTitle>
+        <List sx={{ minWidth: 240, pt: 0 }}>
+          {FONT_SCALES.map((scale) => (
+            <ListItemButton key={scale} selected={scale === fontScale} onClick={() => setFontScale(scale)}>
+              <ListItemText primary={t(`settings.font_size_${Math.round(scale * 100)}`)} secondary={`${Math.round(scale * 100)}%`} />
+            </ListItemButton>
+          ))}
+        </List>
+        <Box sx={{ px: 3, pb: 2, maxWidth: 360 }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>{t('settings.font_size_hint')}</Typography>
+        </Box>
+        <DialogActions><Button onClick={() => setShowFontDialog(false)}>{t('common.close')}</Button></DialogActions>
       </Dialog>
       <Dialog open={showFeeDialog} onClose={() => setShowFeeDialog(false)}>
         <DialogTitle>{t('settings.fee_default')}</DialogTitle>

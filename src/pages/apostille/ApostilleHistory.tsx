@@ -87,7 +87,7 @@ export default function ApostilleHistory({ version, onUpdate, canUpdate = true }
             <Typography variant="body2" sx={{ wordBreak: 'break-all', mt: 0.5 }}>
               {t('apostille.sent_to')}: <a href={driver.accountUrl(r.dedicatedAccount)} target="_blank" rel="noopener noreferrer">{driver.prettyAddress(r.dedicatedAccount)}</a>
             </Typography>
-            <Typography variant="body2" sx={{ wordBreak: 'break-all', fontFamily: 'monospace', fontSize: 12 }}>
+            <Typography variant="body2" sx={{ wordBreak: 'break-all', fontFamily: 'monospace', fontSize: 14 }}>
               <a href={driver.txUrl(r.txMultisigHash || r.txHash)} target="_blank" rel="noopener noreferrer">{r.fileHash}</a>
             </Typography>
             {isSigned && canUpdate && (

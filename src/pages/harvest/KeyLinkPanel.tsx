@@ -91,7 +91,7 @@ export default function KeyLinkPanel({ status, ownPublicKey, busy, hasStored, ex
           const typed = input !== '';
           const error = typed && !plan.ok ? plan.error : null;
           const unlinkLinks: HarvestLink[] = current ? [{ kind, publicKey: current, link: false }] : [];
-          const label = (text: string) => <Typography sx={{ fontWeight: 'bold', fontSize: '0.85rem', mb: 0.5 }}>{text}</Typography>;
+          const label = (text: string) => <Typography sx={{ fontWeight: 'bold', fontSize: '0.92rem', mb: 0.5 }}>{text}</Typography>;
           return (
             <Box key={kind} sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0, border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 2, py: 1.5 }}>
               <Box>
@@ -165,7 +165,7 @@ export default function KeyLinkPanel({ status, ownPublicKey, busy, hasStored, ex
                   {FEE_SPEEDS.map((speed) => (
                     <MenuItem key={speed} value={speed} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.25 }}>
                       <span>{t(`send.fee_speed_${speed}`)}</span>
-                      <Typography component="span" sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>
+                      <Typography component="span" sx={{ fontSize: '0.87rem', color: 'text.secondary' }}>
                         {allFees === null ? t('harvest.cost_loading') : `${xym(allFees[speed].one)}`}
                       </Typography>
                     </MenuItem>

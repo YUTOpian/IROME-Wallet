@@ -277,13 +277,13 @@ function NamespaceRegister({ embedded = false, fixedKind, onShowList, onSent }: 
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 3fr) minmax(0, 2fr)' }, gap: { xs: 2, md: 3 }, alignItems: 'start' }}>
             {/* 左: 登録する内容 */}
             <Box sx={{ ...cardSx, px: { xs: 2.5, md: 4 }, py: { xs: 2.5, md: 3.5 } }}>
-              <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{t('namespace.full_name')}</Typography>
+              <Typography sx={{ color: 'primary.main', fontSize: '0.92rem', mb: 0.5 }}>{t('namespace.full_name')}</Typography>
               <Typography sx={{ fontSize: { xs: '1.6rem', md: '2rem' }, fontWeight: 'bold', lineHeight: 1.3, wordBreak: 'break-all', mb: 2.5 }}>{fullName}</Typography>
               <Divider />
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, columnGap: 4, rowGap: 2.5, mt: 2.5 }}>
                 {detailRows.map((row) => (
                   <Box key={row.label} sx={{ gridColumn: row.wide ? { sm: '1 / -1' } : undefined, minWidth: 0 }}>
-                    <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
+                    <Typography sx={{ color: 'primary.main', fontSize: '0.92rem', mb: 0.5 }}>{row.label}</Typography>
                     <Typography sx={{ lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>{row.value}</Typography>
                   </Box>
                 ))}

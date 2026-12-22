@@ -93,14 +93,14 @@ export default function DiagnosticsPanel({ visible = true }: { visible?: boolean
           <MenuItem value="error">{t('settings.diag_level_error')}</MenuItem>
         </Select>
         <TextField placeholder={t('settings.diag_search')} value={query} onChange={(e) => setQuery(e.target.value)} sx={{ flexGrow: 1, minWidth: 140 }} />
-        <FormControlLabel control={<Switch size="small" checked={follow} onChange={(e) => setFollow(e.target.checked)} />} label={<Typography sx={{ fontSize: 13 }}>{t('settings.diag_follow')}</Typography>} />
+        <FormControlLabel control={<Switch size="small" checked={follow} onChange={(e) => setFollow(e.target.checked)} />} label={<Typography sx={{ fontSize: 15 }}>{t('settings.diag_follow')}</Typography>} />
       </Box>
 
       <Box
         ref={box}
-        sx={{ mt: 1.5, height: '50vh', minHeight: 240, overflow: 'auto', bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, p: 1, fontFamily: 'monospace', fontSize: 12, lineHeight: 1.5 }}
+        sx={{ mt: 1.5, height: '50vh', minHeight: 240, overflow: 'auto', bgcolor: (t) => t.irome.cardBg, border: 1, borderColor: 'divider', borderRadius: cardRadius, p: 1, fontFamily: 'monospace', fontSize: 14, lineHeight: 1.5 }}
       >
-        {shown.length === 0 && <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{t('settings.diag_empty')}</Typography>}
+        {shown.length === 0 && <Typography sx={{ color: 'text.secondary', fontSize: 15 }}>{t('settings.diag_empty')}</Typography>}
         {shown.map((e) => (
           <Box key={e.id} sx={{ display: 'flex', gap: 1, color: LEVEL_COLOR[e.level], wordBreak: 'break-all' }}>
             <span style={{ flexShrink: 0, opacity: 0.7 }}>{formatTime(e.time)}</span>

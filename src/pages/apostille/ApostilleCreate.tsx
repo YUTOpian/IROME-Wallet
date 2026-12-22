@@ -379,7 +379,7 @@ export default function ApostilleCreate({ update, onCancelUpdate, onCreated }: P
                     <IconButton size="small" aria-label={t('common.delete')} onClick={() => setItems((prev) => prev.filter((x) => x.key !== i.key))}><CloseIcon fontSize="small" /></IconButton>
                   </Box>
                 ))}
-                {tooBig && <Typography sx={{ color: 'error.main', fontSize: 12, mt: 1 }}>{t('apostille.file_too_large', { mb: MAX_FILE_BYTES / 1024 / 1024 })}</Typography>}
+                {tooBig && <Typography sx={{ color: 'error.main', fontSize: 14, mt: 1 }}>{t('apostille.file_too_large', { mb: MAX_FILE_BYTES / 1024 / 1024 })}</Typography>}
               </Box>
             ) : (
               <>

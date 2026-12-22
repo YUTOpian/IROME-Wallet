@@ -1,4 +1,6 @@
-import { Box, Typography } from '@mui/material';
+import { useState } from 'react';
+import type { ElementType } from 'react';
+import { Box, ButtonBase, Dialog, DialogContent, DialogTitle, Typography } from '@mui/material';
 import DnsOutlinedIcon from '@mui/icons-material/DnsOutlined';
 import PetsOutlinedIcon from '@mui/icons-material/PetsOutlined';
 import VerifiedOutlinedIcon from '@mui/icons-material/VerifiedOutlined';
@@ -7,11 +9,16 @@ import HowToVoteOutlinedIcon from '@mui/icons-material/HowToVoteOutlined';
 import SwapHorizOutlinedIcon from '@mui/icons-material/SwapHorizOutlined';
 import TerminalOutlinedIcon from '@mui/icons-material/TerminalOutlined';
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined';
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import ChoiceCard, { choiceGridSx } from '../../components/ChoiceCard';
 import { useAppStore } from '../../store/appStore';
+import { taxAvailable } from '../../lib/tax/availability';
 import { useNoKey, useSssProfile } from '../../hooks/useWatchOnly';
+
+// サービスのタイル。onClick があれば、ページを開く代わりにそれを実行する（オプトインは、押すと事前／事後を選ぶポップアップが開く）。
+interface Tile { icon: ElementType; title: string; desc: string; to: string; onClick?: () => void }
 
 // 「サービス」: the NEM extras (SuperNode Program, Apostille, Signed message, NEMonster, Voting) gathered behind one menu entry, as tiles. Symbol has Apostille and NEMonster.
 export default function ServiceHub() {
@@ -19,6 +26,9 @@ export default function ServiceHub() {
   const navigate = useNavigate();
   const chain = useAppStore((st) => st.chain);
   const network = useAppStore((st) => st.network);
+  const language = useAppStore((st) => st.language);
+  // Symbol オプトイン: 事前オプトイン / 事後オプトイン を選ぶポップアップ
+  const [optinChoiceOpen, setOptinChoiceOpen] = useState(false);
   // 閲覧用 / Ledger のプロファイルは、ほかのサービス（署名に秘密鍵が要るもの）が使えないので、アポスティーユ（監査・履歴・エクスプローラーだけ。作成は出ない）だけ出す。
   const keyless = useNoKey(true);
   // SSS Extension のプロファイルは、トランザクションの署名で足りるサービス（DNS・NEMonster・投票・DAO）と、コンソールが使える。
@@ -45,24 +55,50 @@ export default function ServiceHub() {
   const consoleTile = { icon: TerminalOutlinedIcon, title: t('home.nav_console'), desc: t('service.console_desc'), to: '/console' };
   // 並び順は Symbol と NEM でそろえる：アポスティーユ → 署名付きメッセージ → NEMonster → 投票 → コンソール、そのあとにチェーンだけのもの（Symbol: DAO / NEM: SuperNode・オプトイン）。
   const supernodeTile = { icon: DnsOutlinedIcon, title: t('home.nav_supernode'), desc: t('service.supernode_desc'), to: '/supernode' };
-  // Symbol 事前オプトイン（NEM Wallet 2.5.0 当時の画面）の体験。実際の送信はしない。
-  const optinTile = { icon: SwapHorizOutlinedIcon, title: t('home.nav_optin'), desc: t('service.optin_desc'), to: '/optin' };
-  // Symbol 事後オプトイン（NEM Wallet 2.5.1 当時の画面）の体験。実際の送信はしない。パスワードは画面の中で聞く（事前オプトインも、確定のところで聞く）。
-  const postOptinTile = { icon: SwapHorizOutlinedIcon, title: t('home.nav_post_optin'), desc: t('service.post_optin_desc'), to: '/post-optin' };
+  // Symbol オプトイン（事前 = NEM Wallet 2.5.0 当時 / 事後 = 2.5.1 当時の画面）の体験。実際の送信はしない。
+  // 1 枚にまとめてあり、押すとポップアップで事前オプトイン（/optin）か事後オプトイン（/post-optin）かを選ぶ。
+  const optinTile: Tile = { icon: SwapHorizOutlinedIcon, title: t('home.nav_optin'), desc: t('service.optin_desc_all'), to: '/optin', onClick: () => setOptinChoiceOpen(true) };
   // オプトインは NEM メインネットだけ（テストネットでは出さない）。
-  const nemTiles = [apostilleTile, signmsgTile, nemonsterTile, votingTile, consoleTile, supernodeTile, ...(network === 'mainnet' ? [optinTile, postOptinTile] : [])];
-  const symbolTiles = [apostilleTile, signmsgTile, nemonsterTile, votingTile, consoleTile, daoTile];
-  const tiles = keyless ? [apostilleTile]
+  const nemTiles: Tile[] = [apostilleTile, signmsgTile, nemonsterTile, votingTile, consoleTile, supernodeTile, ...(network === 'mainnet' ? [optinTile] : [])];
+  const symbolTiles: Tile[] = [apostilleTile, signmsgTile, nemonsterTile, votingTile, consoleTile, daoTile];
+  // 確定申告（税計算）: 日本国内の確定申告向けなので、日本語のときの NEM / Symbol メインネットだけ。履歴を読むだけなので、閲覧用・SSS などのプロファイルにも出す。
+  const taxTile: Tile[] = taxAvailable(language, network) ? [{ icon: ReceiptLongOutlinedIcon, title: t('home.nav_tax'), desc: t('service.tax_desc'), to: '/tax' }] : [];
+  const baseTiles: Tile[] = keyless ? [apostilleTile]
     : sss ? (chain === 'symbol' ? [apostilleTile, nemonsterTile, votingTile, consoleTile, daoTile] : [apostilleTile, consoleTile])
     : chain === 'symbol' ? symbolTiles : nemTiles;
+  const tiles: Tile[] = [...baseTiles, ...taxTile];
   return (
     <Box sx={{ minHeight: '100vh', pb: 4 }}>
       <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
         <Typography sx={{ fontSize: '1.4rem', fontWeight: 400 }}>{t('home.nav_service')}</Typography>
         <Box sx={{ ...choiceGridSx, justifyContent: 'start', mt: 2, gridAutoRows: '1fr' }}>
-          {tiles.map((s) => <ChoiceCard key={s.to} icon={s.icon} title={s.title} desc={s.desc} onClick={() => navigate(s.to)} />)}
+          {tiles.map((s) => <ChoiceCard key={s.to} icon={s.icon} title={s.title} desc={s.desc} onClick={() => (s.onClick ? s.onClick() : navigate(s.to))} />)}
         </Box>
       </Box>
+      <Dialog open={optinChoiceOpen} onClose={() => setOptinChoiceOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle sx={{ fontWeight: 700, textAlign: 'center' }}>{t('service.optin_choose_title')}</DialogTitle>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pb: 3 }}>
+          {[
+            { key: 'pre', title: t('service.optin_choose_pre'), desc: t('service.optin_desc'), to: '/optin' },
+            { key: 'post', title: t('service.optin_choose_post'), desc: t('service.post_optin_desc'), to: '/post-optin' },
+          ].map((o) => (
+            <ButtonBase
+              key={o.key}
+              onClick={() => { setOptinChoiceOpen(false); navigate(o.to); }}
+              sx={{
+                display: 'block', width: '100%', textAlign: 'left', px: 2, py: 1.5, borderRadius: '16px', border: 2, borderStyle: 'solid',
+                borderColor: (th) => th.irome.line, bgcolor: (th) => th.irome.cardBg,
+                transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+                '&:hover': { borderColor: (th) => th.irome.accent, boxShadow: (th) => th.irome.cardShadowHover },
+                '&:focus-visible': { boxShadow: (th) => `0 0 0 3px ${th.irome.accent}` },
+              }}
+            >
+              <Typography sx={{ fontWeight: 700, fontSize: '1.05rem', mb: 0.5 }}>{o.title}</Typography>
+              <Typography sx={{ fontSize: '0.85rem', color: 'text.secondary' }}>{o.desc}</Typography>
+            </ButtonBase>
+          ))}
+        </DialogContent>
+      </Dialog>
     </Box>
   );
 }

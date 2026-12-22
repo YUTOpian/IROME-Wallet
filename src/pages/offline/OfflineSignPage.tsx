@@ -72,7 +72,7 @@ interface Result {
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Box sx={{ py: 1 }}>
-      <Typography sx={{ color: 'primary.main', fontSize: '0.8rem' }}>{label}</Typography>
+      <Typography sx={{ color: 'primary.main', fontSize: '0.87rem' }}>{label}</Typography>
       <Typography component="div" sx={{ fontSize: '0.95rem', wordBreak: 'break-all', fontFamily: 'monospace' }}>{children}</Typography>
     </Box>
   );
@@ -401,11 +401,11 @@ export default function OfflineSignPage() {
                   {FEE_SPEEDS.map((speed) => (
                     <MenuItem key={speed} value={speed} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.25 }}>
                       <span>{t(`send.fee_speed_${speed}`)}</span>
-                      <Typography component="span" sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>{feeText(speed)}</Typography>
+                      <Typography component="span" sx={{ fontSize: '0.87rem', color: 'text.secondary' }}>{feeText(speed)}</Typography>
                     </MenuItem>
                   ))}
                 </Select>
-                <Typography sx={{ color: 'text.secondary', fontSize: 12, mt: 0.5 }}>{t('offline.fee_speed_hint')}</Typography>
+                <Typography sx={{ color: 'text.secondary', fontSize: 14, mt: 0.5 }}>{t('offline.fee_speed_hint')}</Typography>
                 {asMultisig && (
                   <>
                     <FeeBox label={t('offline_cosign.sym_ms_agg_fee')}><Typography sx={{ fontWeight: 'bold', wordBreak: 'break-all' }}>{xym(aggFeeOf(feeSpeed))}</Typography></FeeBox>
@@ -426,9 +426,9 @@ export default function OfflineSignPage() {
                   {HOURS.map((h) => <MenuItem key={h} value={h}>{t('offline.hours', { count: h })}</MenuItem>)}
                 </TextField>
                 <Box sx={{ mt: 2 }}>
-                  <Typography sx={{ color: 'primary.main', fontSize: '0.85rem' }}>{t('offline.now')}</Typography>
+                  <Typography sx={{ color: 'primary.main', fontSize: '0.92rem' }}>{t('offline.now')}</Typography>
                   <Typography sx={{ fontVariantNumeric: 'tabular-nums' }}>{timeText(now)}</Typography>
-                  <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mt: 1 }}>{t('offline.deadline')}</Typography>
+                  <Typography sx={{ color: 'primary.main', fontSize: '0.92rem', mt: 1 }}>{t('offline.deadline')}</Typography>
                   <Typography sx={{ fontVariantNumeric: 'tabular-nums' }}>{timeText(now + hours * 3600 * 1000)}</Typography>
                 </Box>
                 <Alert severity="warning" sx={{ mt: 2, mb: 3 }}>{t('offline.clock_warning')}</Alert>

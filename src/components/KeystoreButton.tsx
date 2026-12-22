@@ -83,7 +83,7 @@ export default function KeystoreButton({ source, picker, hintKey = 'wallet.keyst
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mt: 3, mx: 2 }}>
-      <Typography align="center" sx={{ color: 'text.secondary', fontSize: 13, mb: 1.5 }}>{t(hintKey)}</Typography>
+      <Typography align="center" sx={{ color: 'text.secondary', fontSize: 15, mb: 1.5 }}>{t(hintKey)}</Typography>
       <Button variant="outlined" color="primary" onClick={() => setOpen(true)} startIcon={<KeyOutlinedIcon />} sx={{ minWidth: 260 }}>
         {t('wallet.keystore_download')}
       </Button>
@@ -107,7 +107,7 @@ export default function KeystoreButton({ source, picker, hintKey = 'wallet.keyst
             </TextField>
           )}
           {picker && (
-            <Typography sx={{ fontSize: 12, mb: 2, wordBreak: 'break-all', fontFamily: 'monospace', color: 'text.secondary' }}>
+            <Typography sx={{ fontSize: 14, mb: 2, wordBreak: 'break-all', fontFamily: 'monospace', color: 'text.secondary' }}>
               {source.chain === 'nem' ? prettyNemAddress(addressOf(source.chain, source.publicKey)) : prettyAddress(addressOf(source.chain, source.publicKey))}
             </Typography>
           )}
@@ -118,10 +118,10 @@ export default function KeystoreButton({ source, picker, hintKey = 'wallet.keyst
           />
           {encrypt ? (
             <>
-              <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 2 }}>{t('wallet.keystore_ask_hint')}</Typography>
+              <Typography sx={{ color: 'text.secondary', fontSize: 15, mb: 2 }}>{t('wallet.keystore_ask_hint')}</Typography>
               <TextField fullWidth type="password" autoComplete="new-password" label={t('wallet.keystore_password_label')} value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} sx={{ mb: 2 }} />
               <TextField fullWidth type="password" autoComplete="new-password" label={t('wallet.keystore_password_confirm_label')} value={confirm} onChange={(e) => { setConfirm(e.target.value); setError(''); }} />
-              <Typography sx={{ color: 'text.secondary', fontSize: 12, mt: 2 }}>{t('wallet.keystore_note')}</Typography>
+              <Typography sx={{ color: 'text.secondary', fontSize: 14, mt: 2 }}>{t('wallet.keystore_note')}</Typography>
             </>
           ) : (
             <Alert severity="warning">{t('wallet.keystore_plain_warning')}</Alert>

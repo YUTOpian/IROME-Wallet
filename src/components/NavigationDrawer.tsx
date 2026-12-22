@@ -162,7 +162,7 @@ export default function NavigationDrawer({ expanded, onToggle, mobile = false }:
       <Avatar sx={{ width: size, height: size, bgcolor: M.avatarBg, flexShrink: 0 }}>
         <Box component="img" src={chainLogo(chain, network)} sx={{ width: '75%' }} />
       </Avatar>
-      {!viewOnly && <UnfoldMoreIcon sx={{ position: 'absolute', right: -6, bottom: -4, fontSize: 16, color: TEXT, bgcolor: M.hover, borderRadius: '50%' }} />}
+      {!viewOnly && <UnfoldMoreIcon sx={{ position: 'absolute', right: -6, bottom: -4, fontSize: 18, color: TEXT, bgcolor: M.hover, borderRadius: '50%' }} />}
     </Box>
   );
 
@@ -394,7 +394,7 @@ export default function NavigationDrawer({ expanded, onToggle, mobile = false }:
                 >
                   {it.icon}
                 </Box>
-                <Typography noWrap sx={{ fontSize: '0.68rem', lineHeight: 1.2, maxWidth: '100%', px: 0.5, fontWeight: it.active ? 700 : 400, color: it.active ? TEXT : ICON }}>{it.title}</Typography>
+                <Typography noWrap sx={{ fontSize: '0.75rem', lineHeight: 1.2, maxWidth: '100%', px: 0.5, fontWeight: it.active ? 700 : 400, color: it.active ? TEXT : ICON }}>{it.title}</Typography>
               </ButtonBase>
             ))}
             <ButtonBase
@@ -406,7 +406,7 @@ export default function NavigationDrawer({ expanded, onToggle, mobile = false }:
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 52, height: 32, borderRadius: 16 }}>
                 <MenuIcon sx={{ fontSize: 28 }} />
               </Box>
-              <Typography noWrap sx={{ fontSize: '0.68rem', lineHeight: 1.2, maxWidth: '100%', px: 0.5, color: ICON }}>{t('home.nav_menu')}</Typography>
+              <Typography noWrap sx={{ fontSize: '0.75rem', lineHeight: 1.2, maxWidth: '100%', px: 0.5, color: ICON }}>{t('home.nav_menu')}</Typography>
             </ButtonBase>
           </Box>
         </>

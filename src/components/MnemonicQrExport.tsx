@@ -41,7 +41,7 @@ export default function MnemonicQrExport({ mnemonic }: { mnemonic: string }) {
       <Dialog open={askOpen} onClose={close} fullWidth maxWidth="xs">
         <DialogTitle>{t('wallet.mnemonic_qr_title')}</DialogTitle>
         <DialogContent>
-          <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 2 }}>{t('wallet.mnemonic_qr_ask_hint')}</Typography>
+          <Typography sx={{ color: 'text.secondary', fontSize: 15, mb: 2 }}>{t('wallet.mnemonic_qr_ask_hint')}</Typography>
           <TextField fullWidth type="password" autoComplete="new-password" label={t('wallet.mnemonic_qr_password_label')} value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} sx={{ mb: 2 }} />
           <TextField fullWidth type="password" autoComplete="new-password" label={t('wallet.mnemonic_qr_password_confirm_label')} value={confirm} onChange={(e) => { setConfirm(e.target.value); setError(''); }} />
           {error !== '' && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}

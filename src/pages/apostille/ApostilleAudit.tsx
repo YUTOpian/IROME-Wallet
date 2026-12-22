@@ -98,7 +98,7 @@ export default function ApostilleAudit() {
                 <Typography sx={{ fontWeight: 'bold', wordBreak: 'break-all' }}>{r.fileName}</Typography>
               </Box>
               {r.owner && <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>{t('apostille.owner')}: {driver.prettyAddress(r.owner)}</Typography>}
-              {r.message && <Typography variant="body2" sx={{ wordBreak: 'break-all', fontFamily: 'monospace', fontSize: 12 }}>{t('apostille.message_hex')}: {r.message}</Typography>}
+              {r.message && <Typography variant="body2" sx={{ wordBreak: 'break-all', fontFamily: 'monospace', fontSize: 14 }}>{t('apostille.message_hex')}: {r.message}</Typography>}
               {r.txHash && (
                 <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
                   <a href={driver.txUrl(r.txHash)} target="_blank" rel="noopener noreferrer">{r.txHash}</a>

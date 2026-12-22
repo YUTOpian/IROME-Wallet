@@ -306,7 +306,7 @@ export default function SocialMetadataEditor({ embedded = false, account, onClos
         <DialogTitle sx={{ fontWeight: 'bold' }}>{t('social.confirm_title')}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" sx={{ mb: 1.5 }}>{t('social.confirm_message')}</Typography>
-          <Box sx={{ ...fieldBoxSx, fontFamily: 'monospace', fontSize: '0.8rem', wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
+          <Box sx={{ ...fieldBoxSx, fontFamily: 'monospace', fontSize: '0.87rem', wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
             {SOCIAL_METADATA_KEY_TEXT}{'\n'}{valueText}
           </Box>
         </DialogContent>

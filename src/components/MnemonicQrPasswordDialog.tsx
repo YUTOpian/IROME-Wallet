@@ -37,7 +37,7 @@ export default function MnemonicQrPasswordDialog({ qr, onClose, onDecrypted }: P
     <Dialog open={qr !== null} onClose={busy ? undefined : onClose} fullWidth maxWidth="xs">
       <DialogTitle>{t('wallet.import_qr_password_title')}</DialogTitle>
       <DialogContent>
-        <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 2 }}>{t('wallet.import_qr_password_hint')}</Typography>
+        <Typography sx={{ color: 'text.secondary', fontSize: 15, mb: 2 }}>{t('wallet.import_qr_password_hint')}</Typography>
         <TextField
           fullWidth
           autoFocus

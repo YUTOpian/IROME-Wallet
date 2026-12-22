@@ -87,7 +87,7 @@ function AssetSelect({ selected, fallbackSymbol, options, loading, disabled, onC
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <Box sx={{ minWidth: 0 }}>
             <Typography noWrap sx={{ fontWeight: 'bold' }}>{symbol}</Typography>
-            <Typography noWrap sx={{ color: 'text.secondary', fontSize: 13 }}>
+            <Typography noWrap sx={{ color: 'text.secondary', fontSize: 15 }}>
               {t('send.available_balance')}: {loading ? t('common.loading') : `${available} ${symbol}`}
             </Typography>
           </Box>
@@ -99,11 +99,11 @@ function AssetSelect({ selected, fallbackSymbol, options, loading, disabled, onC
         <MenuItem key={option.id} value={option.id} sx={{ gap: 1.5 }}>
           <Box sx={{ minWidth: 0 }}>
             <Typography noWrap sx={{ fontWeight: 'bold' }}>{option.symbol}</Typography>
-            <Typography noWrap sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <Typography noWrap sx={{ color: 'text.secondary', fontSize: 14 }}>
               {Number(option.balance).toLocaleString(undefined, { maximumFractionDigits: option.divisibility })} {option.symbol}
             </Typography>
             {option.symbol !== option.id && (
-              <Typography noWrap sx={{ color: 'text.disabled', fontSize: 10 }}>ID: {option.id}</Typography>
+              <Typography noWrap sx={{ color: 'text.disabled', fontSize: 13 }}>ID: {option.id}</Typography>
             )}
           </Box>
         </MenuItem>
@@ -665,7 +665,7 @@ export default function SendForm() {
             action={<Button color="inherit" size="small" onClick={() => setSendNoMosaics(false)}>{t('send.no_mosaics_add')}</Button>}
           >
             <Typography sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>{t('send.no_mosaics_title')}</Typography>
-            <Typography sx={{ fontSize: '0.85rem' }}>{t('send.no_mosaics_note')}</Typography>
+            <Typography sx={{ fontSize: '0.92rem' }}>{t('send.no_mosaics_note')}</Typography>
           </Alert>
         )}
 
@@ -698,7 +698,7 @@ export default function SendForm() {
               }}
             />
             {overBalance && (
-              <Typography sx={{ color: 'error.main', fontSize: 12, mt: 0.75 }}>{t('chain.insufficient_balance_error')}</Typography>
+              <Typography sx={{ color: 'error.main', fontSize: 14, mt: 0.75 }}>{t('chain.insufficient_balance_error')}</Typography>
             )}
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.5 }}>
               <Button size="small" disabled={!canSendAll} onClick={onSendAll}>{t('send.send_all')}</Button>
@@ -743,7 +743,7 @@ export default function SendForm() {
                   }}
                 />
                 {l.over && (
-                  <Typography sx={{ color: 'error.main', fontSize: 12, mt: 0.75 }}>{t('chain.insufficient_balance_error')}</Typography>
+                  <Typography sx={{ color: 'error.main', fontSize: 14, mt: 0.75 }}>{t('chain.insufficient_balance_error')}</Typography>
                 )}
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.5 }}>
                   <Button size="small" disabled={!sendAllEnabled(l.asset)} onClick={() => onSendAllExtra(i)}>{t('send.send_all')}</Button>
@@ -755,10 +755,10 @@ export default function SendForm() {
         <Box sx={{ mt: 1.5 }}>
           <Button size="small" startIcon={<AddIcon />} disabled={!canAddMosaic} onClick={addExtra}>{t('send.add_mosaic')}</Button>
           {ledger && (
-            <Typography sx={{ color: ledgerMulti ? 'error.main' : 'text.secondary', fontSize: 12 }}>{t(ledgerMulti ? 'ledger.guard_multi_blocked' : 'ledger.guard_single_mosaic')}</Typography>
+            <Typography sx={{ color: ledgerMulti ? 'error.main' : 'text.secondary', fontSize: 14 }}>{t(ledgerMulti ? 'ledger.guard_multi_blocked' : 'ledger.guard_single_mosaic')}</Typography>
           )}
           {extras.length + 1 >= MAX_MOSAICS_PER_SEND && (
-            <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>{t('send.mosaic_limit', { count: MAX_MOSAICS_PER_SEND })}</Typography>
+            <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>{t('send.mosaic_limit', { count: MAX_MOSAICS_PER_SEND })}</Typography>
           )}
         </Box>
         </>)}
@@ -785,7 +785,7 @@ export default function SendForm() {
             control={<Switch checked={encryptActive} disabled={!canEncrypt} onChange={(e) => setSendEncrypt(e.target.checked)} />}
             label={t('send.encrypt_message')}
           />
-          <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>
+          <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>
             {addressValid && recipientSettled && !canEncrypt ? t('send.encrypt_unavailable') : t('send.encrypt_hint')}
           </Typography>
         </Box>
@@ -813,18 +813,18 @@ export default function SendForm() {
                 {FEE_SPEEDS.map((speed) => (
                   <MenuItem key={speed} value={speed} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.25 }}>
                     <span>{t(`send.fee_speed_${speed}`)}</span>
-                    <Typography component="span" sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>{feeText(speed)}</Typography>
+                    <Typography component="span" sx={{ fontSize: '0.87rem', color: 'text.secondary' }}>{feeText(speed)}</Typography>
                   </MenuItem>
                 ))}
               </Select>
             )}
           </Box>
-          {!isNem && <Typography sx={{ color: 'text.secondary', fontSize: 12, mt: 1 }}>{t('send.fee_speed_hint')}</Typography>}
+          {!isNem && <Typography sx={{ color: 'text.secondary', fontSize: 14, mt: 1 }}>{t('send.fee_speed_hint')}</Typography>}
           {balanceUnknown && (
             <Alert severity="info" sx={{ mt: 1.5 }}>{t('send.balance_unknown_offline')}</Alert>
           )}
           {nativeShort && (
-            <Typography sx={{ color: 'warning.main', fontSize: 12, mt: 1 }}>{t(nativeSpend > 0n ? 'send.amount_plus_fee_warning' : 'send.xym_for_fee_warning')}</Typography>
+            <Typography sx={{ color: 'warning.main', fontSize: 14, mt: 1 }}>{t(nativeSpend > 0n ? 'send.amount_plus_fee_warning' : 'send.xym_for_fee_warning')}</Typography>
           )}
         </Box>
 
@@ -872,7 +872,7 @@ export default function SendForm() {
       <Dialog open={uriOpen} onClose={closeUriDialog} fullWidth maxWidth="sm">
         <DialogTitle>{t('home.import_uri_ribbon')}</DialogTitle>
         <DialogContent>
-          <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 1.5 }}>{t('txuri.load_hint')}</Typography>
+          <Typography sx={{ color: 'text.secondary', fontSize: 15, mb: 1.5 }}>{t('txuri.load_hint')}</Typography>
           <TextField
             autoFocus
             fullWidth

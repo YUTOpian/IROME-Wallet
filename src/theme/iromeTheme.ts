@@ -555,6 +555,10 @@ export function createIromeTheme(requestedMode: ThemeMode, chain: DesignKey = 's
       fontFamily,
       h6: blossom ? { fontWeight: 500, letterSpacing: 1 } : { fontWeight: 500, letterSpacing: 1 },
       fontWeightLight: 400,
+      // 老眼の人でも読みやすいように、小さい字の既定を MUI より大きくする（全体の基準は index.css の html の font-size）。
+      body2: { fontSize: '0.92rem' },
+      caption: { fontSize: '0.82rem' },
+      button: { fontSize: '0.92rem' },
     },
     components: {
       // 「コピーしました」「送信しました」などの通知は、すべて画面の右上に出す（右上は他に何も置いていないため）。
@@ -618,7 +622,7 @@ export function createIromeTheme(requestedMode: ThemeMode, chain: DesignKey = 's
             backgroundColor: dark ? '#4A4150' : '#3A343D',
             color: '#F1F6CF',
             borderRadius: 10,
-            fontSize: 15, // 「!」マークの説明を読みやすくするため大きめに
+            fontSize: 17, // 「!」マークの説明を読みやすくするため大きめに
             lineHeight: 1.75,
             padding: '12px 16px',
             maxWidth: 'min(420px, calc(100vw - 32px))',
@@ -689,7 +693,7 @@ export function createIromeTheme(requestedMode: ThemeMode, chain: DesignKey = 's
       },
       MuiTabs: { styleOverrides: { indicator: { height: 3, borderRadius: 3, background: gradient } } },
       // タブの文字は常に太字。選ばれていないタブは灰色（マイアカウント／マイ連絡先の切り替えと同じ text.disabled）にして、選択中のタブと見分ける。
-      MuiTab: { styleOverrides: { root: ({ theme }) => ({ fontWeight: 700, '&:not(.Mui-selected)': { color: theme.palette.text.disabled, opacity: 1 } }) } },
+      MuiTab: { styleOverrides: { root: ({ theme }) => ({ fontWeight: 700, whiteSpace: 'nowrap', minWidth: 0, paddingLeft: 12, paddingRight: 12, '&:not(.Mui-selected)': { color: theme.palette.text.disabled, opacity: 1 } }) } },
       MuiLinearProgress: { styleOverrides: { bar: { background: gradient } } },
       MuiChip: { styleOverrides: { root: { borderRadius: buttonRadius } } },
       MuiCheckbox: { defaultProps: { color: 'primary' } },

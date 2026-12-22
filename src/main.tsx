@@ -62,6 +62,11 @@ function ThemedApp() {
   useEffect(() => {
     applyTabIdentity(commonMode === 'custom' ? sanitizeCustomTheme(commonCustom) : null);
   }, [commonMode, commonCustom]);
+  // 文字サイズ (設定): 画面全体の拡大率。ポップアップも body の中にあるので、body に掛ける。
+  const fontScale = useAppStore((s) => s.fontScale);
+  useEffect(() => {
+    document.body.style.zoom = fontScale === 1 ? '' : String(fontScale);
+  }, [fontScale]);
   // Which profile is open can change on any screen change (choosing a profile, creating or deleting one): read it again from the saved wallets.
   useEffect(() => {
     let alive = true;

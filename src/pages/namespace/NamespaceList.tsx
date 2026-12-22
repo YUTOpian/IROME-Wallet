@@ -14,6 +14,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import DataObjectOutlinedIcon from '@mui/icons-material/DataObjectOutlined';
 import LinkIcon from '@mui/icons-material/Link';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
+import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import AutorenewIcon from '@mui/icons-material/Autorenew';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { useSearchParams } from 'react-router-dom';
@@ -29,6 +30,7 @@ import NamespaceAlias from './NamespaceAlias';
 import NamespaceRegister from './NamespaceRegister';
 import NamespaceRenew from './NamespaceRenew';
 import CosignAccountPicker from '../../components/CosignAccountPicker';
+import { SymbolNamespaceTree } from '../../components/ChainNamespaceTrees';
 import { useCosignAccounts } from '../../hooks/useCosignAccounts';
 import { aliasActionFor } from '../../lib/symbol/namespaceAlias';
 import { isExpiringSoon, isRenewableRoot } from '../../lib/symbol/namespaceRenew';
@@ -79,6 +81,8 @@ export default function NamespaceList({ initialTab = 'held' }: { initialTab?: Na
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [showExpired, setShowExpired] = useState(false);
+  // ツリー表示のポップアップ：開いた行のネームスペース（その名前のルートの下を、ルートから枝分かれする形で見せる）。null = 閉じている。
+  const [treeName, setTreeName] = useState<string | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
 
   const load = useCallback(async (silent?: unknown) => {
@@ -134,14 +138,14 @@ export default function NamespaceList({ initialTab = 'held' }: { initialTab?: Na
     if (r.aliasType === 'none' || r.alias === '') return dash;
     const href = r.aliasType === 'mosaic' ? explorerMosaicUrl(r.alias) : explorerAccountUrl(r.alias);
     return (
-      <MuiLink href={href} target="_blank" rel="noopener" underline="hover" sx={{ fontFamily: 'monospace', fontSize: 13, wordBreak: 'break-all' }}>
+      <MuiLink href={href} target="_blank" rel="noopener" underline="hover" sx={{ fontFamily: 'monospace', fontSize: 15, wordBreak: 'break-all' }}>
         {r.alias}
       </MuiLink>
     );
   };
 
   const idLink = (r: OwnedNamespace) => (
-    <MuiLink href={explorerNamespaceUrl(r.name)} target="_blank" rel="noopener" underline="hover" sx={{ fontFamily: 'monospace', fontSize: 13 }}>{r.id}</MuiLink>
+    <MuiLink href={explorerNamespaceUrl(r.name)} target="_blank" rel="noopener" underline="hover" sx={{ fontFamily: 'monospace', fontSize: 15 }}>{r.id}</MuiLink>
   );
 
   // エイリアスのリンク / 解除：期限切れでない行だけ。リンク済みなら解除、まだなら新規リンク。
@@ -175,6 +179,15 @@ export default function NamespaceList({ initialTab = 'held' }: { initialTab?: Na
       {r.name}
       {r.depth > 1 && <Chip size="small" variant="outlined" label={t('namespace.child_badge')} sx={{ ml: 1, height: 20 }} />}
     </>
+  );
+
+  // この行のネームスペースがあるルートの下を、ツリーで見る（ポップアップ）。
+  const treeButton = (r: { name: string }) => (
+    <Tooltip title={t('namespace.view_tree')}>
+      <IconButton size="small" color="primary" aria-label={`${t('namespace.view_tree')} ${r.name}`} onClick={() => setTreeName(r.name)}>
+        <AccountTreeOutlinedIcon fontSize="small" />
+      </IconButton>
+    </Tooltip>
   );
 
   // Back to the owned list (after a registration): shown again and reloaded so the new namespace can appear.
@@ -224,7 +237,7 @@ export default function NamespaceList({ initialTab = 'held' }: { initialTab?: Na
             {!watchOnly && <Button size="small" startIcon={<DataObjectOutlinedIcon />} onClick={() => setMetadataDialog({})}>{t('namespace.add_metadata')}</Button>}
               <FormControlLabel
               control={<Checkbox size="small" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />}
-              label={<Typography sx={{ fontSize: 13 }}>{t('namespace.show_expired')}</Typography>}
+              label={<Typography sx={{ fontSize: 15 }}>{t('namespace.show_expired')}</Typography>}
               sx={{ mr: 0 }}
             />
             <Tooltip title={t('namespace.refresh')}>
@@ -253,9 +266,9 @@ export default function NamespaceList({ initialTab = 'held' }: { initialTab?: Na
                       <Typography sx={{ fontWeight: 'bold', wordBreak: 'break-all' }}>{nameCell(r)}</Typography>
                       <Box>{idLink(r)}</Box>
                     </Box>
-                    <Box sx={{ display: 'flex', flexShrink: 0 }}>{aliasButton(r)}{renewButton(r)}</Box>
+                    <Box sx={{ display: 'flex', flexShrink: 0 }}>{treeButton(r)}{aliasButton(r)}{renewButton(r)}</Box>
                   </Box>
-                  <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 2, rowGap: 0.25, mt: 1, fontSize: 13 }}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 2, rowGap: 0.25, mt: 1, fontSize: 15 }}>
                     <Box sx={{ color: 'text.secondary' }}>{t('namespace.table_expiry')}</Box><Box sx={{ textAlign: 'right' }}>{expiry(r)}</Box>
                     <Box sx={{ color: 'text.secondary' }}>{t('namespace.table_expired')}</Box><Box sx={{ textAlign: 'right' }}>{expiredMark(r)}</Box>
                     <Box sx={{ color: 'text.secondary' }}>{t('namespace.table_alias_type')}</Box><Box sx={{ textAlign: 'right' }}>{aliasTypeText(r)}</Box>
@@ -292,7 +305,7 @@ export default function NamespaceList({ initialTab = 'held' }: { initialTab?: Na
                       <TableCell>{expiredMark(r)}</TableCell>
                       <TableCell>{aliasTypeText(r)}</TableCell>
                       <TableCell>{aliasValue(r)}</TableCell>
-                      <TableCell align="right" sx={{ py: 0, whiteSpace: 'nowrap' }}>{aliasButton(r)}{renewButton(r)}</TableCell>
+                      <TableCell align="right" sx={{ py: 0, whiteSpace: 'nowrap' }}>{treeButton(r)}{aliasButton(r)}{renewButton(r)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -304,6 +317,16 @@ export default function NamespaceList({ initialTab = 'held' }: { initialTab?: Na
       </TabCard>
 
       {/* Namespace metadata is set right here, on top of this screen. */}
+      <Dialog open={treeName !== null} onClose={() => setTreeName(null)} fullWidth maxWidth="lg" scroll="paper" fullScreen={compact}>
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 1 }}>
+          {t('namespace.tree_title')}
+          <IconButton aria-label={t('common.close')} onClick={() => setTreeName(null)}><CloseIcon /></IconButton>
+        </DialogTitle>
+        <Box sx={{ overflowY: 'auto', px: 2, pb: 2 }}>
+          {treeName !== null && <SymbolNamespaceTree rows={rows.filter((x) => x.name === treeName.split('.')[0] || x.name.startsWith(`${treeName.split('.')[0]}.`))} highlight={treeName} />}
+        </Box>
+      </Dialog>
+
       <Dialog open={aliasNamespaceId !== null} onClose={() => setAliasNamespaceId(null)} fullWidth maxWidth="sm" scroll="paper" fullScreen={compact}>
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 1 }}>
           {t('namespace.alias_title')}

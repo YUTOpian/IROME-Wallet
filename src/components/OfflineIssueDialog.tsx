@@ -57,8 +57,8 @@ async function describePart(t: TFunction, part: IssuePart): Promise<PartInfo> {
 function Field({ label, children }: { label: string; children: string }) {
   return (
     <Box sx={{ py: 0.5 }}>
-      <Typography sx={{ color: 'primary.main', fontSize: '0.75rem' }}>{label}</Typography>
-      <Typography component="div" sx={{ fontSize: '0.85rem', fontFamily: 'monospace', wordBreak: 'break-all' }}>{children}</Typography>
+      <Typography sx={{ color: 'primary.main', fontSize: '0.82rem' }}>{label}</Typography>
+      <Typography component="div" sx={{ fontSize: '0.92rem', fontFamily: 'monospace', wordBreak: 'break-all' }}>{children}</Typography>
     </Box>
   );
 }
@@ -89,12 +89,12 @@ function IssueBody({ issue }: { issue: OfflineIssue }) {
     <>
       <Alert severity="info" sx={{ mb: 2 }}>{issue.reason === 'offline' ? t('offline_tx.reason_offline') : t('offline_tx.reason_unreachable')}</Alert>
       <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t('offline_tx.network', { name: `${chainName} ${issue.networkLabel}` })}</Typography>
-      {issue.parts.length > 1 && <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 1 }}>{t('offline_tx.count_title', { count: issue.parts.length })}</Typography>}
+      {issue.parts.length > 1 && <Typography sx={{ color: 'text.secondary', fontSize: 15, mb: 1 }}>{t('offline_tx.count_title', { count: issue.parts.length })}</Typography>}
 
       <Box sx={{ border: 1, borderColor: 'divider', borderRadius: cardRadius, px: 1.5, py: 0.5, mb: 2 }}>
         {rows.map((info, i) => (
           <Box key={i} sx={{ py: 0.75, borderTop: i > 0 ? 1 : 0, borderColor: 'divider' }}>
-            {info === null ? <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{t('common.loading')}</Typography> : (
+            {info === null ? <Typography sx={{ color: 'text.secondary', fontSize: 15 }}>{t('common.loading')}</Typography> : (
               <>
                 <Typography sx={{ fontWeight: 'bold', fontSize: '0.9rem' }}>{issue.parts.length > 1 ? `${i + 1}. ` : ''}{info.title}</Typography>
                 {info.fee !== undefined && <Field label={t('signqr.label_fee')}>{info.fee}</Field>}
@@ -110,7 +110,7 @@ function IssueBody({ issue }: { issue: OfflineIssue }) {
       <QrTextPanel text={issue.text} file={{ text: issue.text, name: fileName }} note={t('offline_tx.qr_note')} imageButtonUnderQr imageName={fileName.replace(/\.json$/, '.png')} />
 
       <Typography sx={{ fontWeight: 'bold', mt: 2.5, mb: 0.5 }}>{t('offline_tx.steps_title')}</Typography>
-      <Box component="ol" sx={{ m: 0, pl: 2.5, color: 'text.secondary', fontSize: 13, lineHeight: 1.8 }}>
+      <Box component="ol" sx={{ m: 0, pl: 2.5, color: 'text.secondary', fontSize: 15, lineHeight: 1.8 }}>
         <li>{t('offline_tx.step1')}</li>
         <li>{t('offline_tx.step2')}</li>
         <li>{t('offline_tx.step3')}</li>

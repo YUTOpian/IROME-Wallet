@@ -9,7 +9,7 @@ import { useAppStore } from '../../store/appStore';
 import { cardRadius } from '../../theme/cardRadius';
 
 const ROWS_PER_PAGE = 10;
-const mono = { fontFamily: 'monospace', fontSize: 12.5 } as const;
+const mono = { fontFamily: 'monospace', fontSize: 14 } as const;
 
 // 「エクスプローラー」: 公証用のシンクアカウントに届いた公開（パブリック）のアポスティーユを、新しい順に並べる
 // （公式 NEM Wallet の Explorer - Apostilles と同じ。所有者 / ファイルのハッシュ / トランザクションハッシュ / 日時）。

@@ -212,7 +212,7 @@ export default function OfficialProfileImportDialog({ open, onClose, auto }: { o
       <DialogContent>
         {step === 'data' && (
           <>
-            <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 2 }}>{t('wallet.official_import_intro')}</Typography>
+            <Typography sx={{ color: 'text.secondary', fontSize: 15, mb: 2 }}>{t('wallet.official_import_intro')}</Typography>
             {here && (
               <Alert severity="info" sx={{ mb: 2 }}>
                 <div>{t('wallet.official_here_found')}</div>
@@ -241,19 +241,19 @@ export default function OfficialProfileImportDialog({ open, onClose, auto }: { o
               />
             </Box>
             {note !== '' && <Alert severity="info" sx={{ mt: 2 }}>{note}</Alert>}
-            <Typography sx={{ fontWeight: 700, fontSize: 13, mt: 3, mb: 0.5 }}>{t('wallet.official_import_howto_title')}</Typography>
-            <Typography component="div" sx={{ color: 'text.secondary', fontSize: 13 }}>
+            <Typography sx={{ fontWeight: 700, fontSize: 15, mt: 3, mb: 0.5 }}>{t('wallet.official_import_howto_title')}</Typography>
+            <Typography component="div" sx={{ color: 'text.secondary', fontSize: 15 }}>
               {(t('wallet.official_import_howto', { returnObjects: true }) as string[]).map((line, i) => <div key={i}>{line}</div>)}
             </Typography>
-            <Box component="pre" sx={{ mt: 1, p: 1, bgcolor: 'grey.100', borderRadius: 1, fontSize: 11, whiteSpace: 'pre-wrap', wordBreak: 'break-all', userSelect: 'all' }}>{OFFICIAL_EXTRACT_SCRIPT}</Box>
+            <Box component="pre" sx={{ mt: 1, p: 1, bgcolor: 'grey.100', borderRadius: 1, fontSize: 13, whiteSpace: 'pre-wrap', wordBreak: 'break-all', userSelect: 'all' }}>{OFFICIAL_EXTRACT_SCRIPT}</Box>
             <Button size="small" onClick={() => { void onCopyScript(); }}>{copied ? t('wallet.official_copied') : t('wallet.official_import_copy_script')}</Button>
           </>
         )}
 
         {step === 'open' && (
           <>
-            {preset && <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 2 }}>{t('wallet.official_auto_intro')}</Typography>}
-            <Typography sx={{ fontWeight: 700, fontSize: 14, mb: 0.5 }}>{t('wallet.official_import_pick_profile')}</Typography>
+            {preset && <Typography sx={{ color: 'text.secondary', fontSize: 15, mb: 2 }}>{t('wallet.official_auto_intro')}</Typography>}
+            <Typography sx={{ fontWeight: 700, fontSize: 16, mb: 0.5 }}>{t('wallet.official_import_pick_profile')}</Typography>
             <RadioGroup value={selected} onChange={(e) => { setSelected(e.target.value); setError(''); }}>
               {profiles.map((p) => (
                 <FormControlLabel
@@ -275,8 +275,8 @@ export default function OfficialProfileImportDialog({ open, onClose, auto }: { o
         {step === 'confirm' && opened && (
           <>
             <Typography sx={{ fontWeight: 700, mb: 1 }}>{opened.profileName}</Typography>
-            <Typography sx={{ fontSize: 14 }}>{t('wallet.official_import_summary', { derived: counts.derived, imported: counts.imported, ledger: counts.ledger })}</Typography>
-            {keepsMnemonic && <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 1 }}>{t('wallet.official_import_summary_mnemonic')}</Typography>}
+            <Typography sx={{ fontSize: 16 }}>{t('wallet.official_import_summary', { derived: counts.derived, imported: counts.imported, ledger: counts.ledger })}</Typography>
+            {keepsMnemonic && <Typography sx={{ fontSize: 15, color: 'text.secondary', mt: 1 }}>{t('wallet.official_import_summary_mnemonic')}</Typography>}
             {opened.mnemonic !== null && !keepsMnemonic && <Alert severity="info" sx={{ mt: 2 }}>{t('wallet.official_import_mnemonic_dropped')}</Alert>}
             {opened.mnemonicUnreadable && <Alert severity="warning" sx={{ mt: 2 }}>{t('wallet.official_import_mnemonic_unreadable')}</Alert>}
             {wrongNetwork && <Alert severity="info" sx={{ mt: 2 }}>{t('wallet.official_import_network_note', { network: networkLabel(opened.network) })}</Alert>}
@@ -287,10 +287,10 @@ export default function OfficialProfileImportDialog({ open, onClose, auto }: { o
               </Alert>
             )}
             {sameUsable ? (
-              <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 2 }}>{t('wallet.official_import_same_password')}</Typography>
+              <Typography sx={{ fontSize: 15, color: 'text.secondary', mt: 2 }}>{t('wallet.official_import_same_password')}</Typography>
             ) : (
               <Box sx={{ mt: 2 }}>
-                <Typography sx={{ fontSize: 13, color: 'text.secondary', mb: 1.5 }}>{t('wallet.official_import_new_password_hint', { min: IROME_MIN_PASSWORD, max: IROME_MAX_PASSWORD_BYTES })}</Typography>
+                <Typography sx={{ fontSize: 15, color: 'text.secondary', mb: 1.5 }}>{t('wallet.official_import_new_password_hint', { min: IROME_MIN_PASSWORD, max: IROME_MAX_PASSWORD_BYTES })}</Typography>
                 <TextField fullWidth type="password" autoComplete="new-password" label={t('wallet.official_import_new_password_label')} value={newPassword} onChange={(e) => { setNewPassword(e.target.value); setError(''); }} sx={{ mb: 2 }} />
                 <TextField fullWidth type="password" autoComplete="new-password" label={t('wallet.official_import_new_password_confirm')} value={confirm} onChange={(e) => { setConfirm(e.target.value); setError(''); }} />
               </Box>
@@ -305,7 +305,7 @@ export default function OfficialProfileImportDialog({ open, onClose, auto }: { o
           <FormControlLabel
             sx={{ mr: 'auto', ml: 0 }}
             control={<Checkbox size="small" checked={neverAsk} disabled={busy} onChange={(e) => setNeverAsk(e.target.checked)} />}
-            label={<Typography sx={{ fontSize: 14 }}>{t('wallet.official_auto_never')}</Typography>}
+            label={<Typography sx={{ fontSize: 16 }}>{t('wallet.official_auto_never')}</Typography>}
           />
         )}
         {step !== 'data' && !(preset && step === 'open') && (

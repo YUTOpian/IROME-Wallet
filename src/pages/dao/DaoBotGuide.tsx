@@ -41,7 +41,7 @@ export default function DaoBotGuide({ onAddAdmin }: { onAddAdmin: () => void }) 
         <Button variant="outlined" onClick={onAddAdmin}>{t('dao.bot_add_admin')}</Button>
       </Box>
       <Typography variant="body2" sx={{ mb: 1 }}>{t('dao.bot_step_3')}</Typography>
-      <Box component="pre" sx={{ ...mono, m: 0, p: 1.25, borderRadius: 1, border: 1, borderColor: 'divider', fontSize: 13, whiteSpace: 'pre-wrap' }}>{env}</Box>
+      <Box component="pre" sx={{ ...mono, m: 0, p: 1.25, borderRadius: 1, border: 1, borderColor: 'divider', fontSize: 15, whiteSpace: 'pre-wrap' }}>{env}</Box>
       <Box sx={{ mt: 1 }}>
         <Button size="small" onClick={copy}>{copied ? t('dao.bot_copied') : t('dao.bot_copy')}</Button>
       </Box>

@@ -73,7 +73,7 @@ export default function WltButton({ source }: { source: WltSource | null }) {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mt: 3, mx: 2 }}>
-      <Typography align="center" sx={{ color: 'text.secondary', fontSize: 13, mb: 1.5 }}>{t('wallet.wlt_hint')}</Typography>
+      <Typography align="center" sx={{ color: 'text.secondary', fontSize: 15, mb: 1.5 }}>{t('wallet.wlt_hint')}</Typography>
       <Button variant="outlined" color="primary" onClick={openDialog} startIcon={<FileDownloadOutlinedIcon />} sx={{ minWidth: 260 }}>
         {t('wallet.wlt_download')}
       </Button>
@@ -84,11 +84,11 @@ export default function WltButton({ source }: { source: WltSource | null }) {
           <IconButton aria-label={t('common.close')} onClick={close} disabled={busy}><CloseIcon /></IconButton>
         </DialogTitle>
         <DialogContent>
-          <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 2 }}>{t('wallet.wlt_ask_hint')}</Typography>
+          <Typography sx={{ color: 'text.secondary', fontSize: 15, mb: 2 }}>{t('wallet.wlt_ask_hint')}</Typography>
           <TextField fullWidth label={t('wallet.wlt_name_label')} value={name} onChange={(e) => { setName(e.target.value); setError(''); }} sx={{ mb: 2 }} />
           <TextField fullWidth type="password" autoComplete="new-password" label={t('wallet.wlt_password_label')} value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} sx={{ mb: 2 }} />
           <TextField fullWidth type="password" autoComplete="new-password" label={t('wallet.wlt_password_confirm_label')} value={confirm} onChange={(e) => { setConfirm(e.target.value); setError(''); }} />
-          <Typography sx={{ color: 'text.secondary', fontSize: 12, mt: 2 }}>{t('wallet.wlt_note')}</Typography>
+          <Typography sx={{ color: 'text.secondary', fontSize: 14, mt: 2 }}>{t('wallet.wlt_note')}</Typography>
           {error !== '' && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
         </DialogContent>
         <DialogActions>

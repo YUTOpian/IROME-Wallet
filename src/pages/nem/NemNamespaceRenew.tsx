@@ -248,7 +248,7 @@ function NemNamespaceRenew({ initialName, onDone, lockedAccount, onSent }: NemNa
               {renewable.map((r) => <MenuItem key={r.name} value={r.name}>{rootLabel(r)}</MenuItem>)}
             </TextField>
 
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 3, rowGap: 0.75, mb: 2, fontSize: 14, alignItems: 'center' }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 3, rowGap: 0.75, mb: 2, fontSize: 16, alignItems: 'center' }}>
               <Box sx={{ color: 'text.secondary' }}>{t('nemns.renew_current_expiry')}</Box>
               <Box sx={{ fontWeight: 'bold' }}>
                 {date(ns.expiresAtMs)}

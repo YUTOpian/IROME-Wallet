@@ -53,6 +53,7 @@ const NemMultisigSend = lazy(() => import('./pages/nem/NemMultisigSend'));
 const NemHarvest = lazy(() => import('./pages/nem/NemHarvest'));
 const NemMultisigHarvest = lazy(() => import('./pages/nem/NemMultisigHarvest'));
 const ServiceHub = lazy(() => import('./pages/service/ServiceHub'));
+const TaxPage = lazy(() => import('./pages/tax/TaxPage'));
 const OptinPage = lazy(() => import('./pages/optin/OptinPage'));
 const PostOptinPage = lazy(() => import('./pages/optin/PostOptinPage'));
 const ApostillePage = lazy(() => import('./pages/apostille/ApostillePage'));
@@ -381,6 +382,8 @@ const routeDefs: { path: string; name: string; element?: ReactElement }[] = [
   { path: '/supernode', name: 'SupernodePage', element: <KeyRequired><NemOnly><ServiceFrame><SupernodePage /></ServiceFrame></NemOnly></KeyRequired> },
   // アポスティーユ: 監査・履歴・エクスプローラーは鍵が要らないので、閲覧用・Ledger・SSS のプロファイルでも開ける（作成は鍵のあるプロファイルだけ。画面が絞る）。
   { path: '/apostille', name: 'ApostillePage', element: <ServiceFrame><ApostillePage /></ServiceFrame> },
+  // 確定申告（税計算）: 日本語のときの NEM / Symbol メインネットだけ（画面の中でも確かめる）。閲覧用・Ledger・SSS でも使える（履歴を読むだけ）。
+  { path: '/tax', name: 'Tax', element: <NotMijin><ServiceFrame><TaxPage /></ServiceFrame></NotMijin> },
   { path: '/signed-message', name: 'SignedMessage', element: <KeyRequired><NotMijin><ServiceFrame><ByChain symbol={<SymbolSignedMessage />} nem={<NemSignedMessage />} /></ServiceFrame></NotMijin></KeyRequired> },
   { path: '/nemonster', name: 'NemMonster', element: <KeyRequired sssOk><NotMijin><ServiceFrame><NemMonster /></ServiceFrame></NotMijin></KeyRequired> },
   // コンソール (Symbol / NEM): コードを、ウォレットのアカウントで動かす。

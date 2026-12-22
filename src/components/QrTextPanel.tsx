@@ -71,16 +71,16 @@ export default function QrTextPanel({ text, note, file, qrSize = 240, imageButto
           </Box>
         </>
       ) : (
-        <Typography sx={{ color: 'text.secondary', fontSize: 12, mb: 1.5 }}>{t('signqr.qr_too_long')}</Typography>
+        <Typography sx={{ color: 'text.secondary', fontSize: 14, mb: 1.5 }}>{t('signqr.qr_too_long')}</Typography>
       )}
-      <Box sx={{ fontFamily: 'monospace', fontSize: 11, wordBreak: 'break-all', maxHeight: 120, overflowY: 'auto', p: 1, borderRadius: cardRadius, bgcolor: 'action.hover', userSelect: 'all' }}>
+      <Box sx={{ fontFamily: 'monospace', fontSize: 13, wordBreak: 'break-all', maxHeight: 120, overflowY: 'auto', p: 1, borderRadius: cardRadius, bgcolor: 'action.hover', userSelect: 'all' }}>
         {text}
       </Box>
       <Button size="small" sx={{ mt: 1 }} onClick={onCopy}>{copied ? t('txuri.copied') : t('signqr.copy_text')}</Button>
       {file && <Button size="small" sx={{ mt: 1 }} onClick={() => saveTextFile(file.text, file.name)}>{t('offline.save_json')}</Button>}
       {hasQr && !imageButtonUnderQr && <Button size="small" sx={{ mt: 1 }} onClick={onDownload}>{t('signqr.download_image')}</Button>}
-      {saveError && <Typography sx={{ color: 'error.main', fontSize: 12, mt: 0.5 }}>{t('signqr.download_failed')}</Typography>}
-      {note && <Typography sx={{ color: 'text.secondary', fontSize: 11, mt: 1.5 }}>{note}</Typography>}
+      {saveError && <Typography sx={{ color: 'error.main', fontSize: 14, mt: 0.5 }}>{t('signqr.download_failed')}</Typography>}
+      {note && <Typography sx={{ color: 'text.secondary', fontSize: 13, mt: 1.5 }}>{note}</Typography>}
     </>
   );
 }

@@ -51,13 +51,13 @@ export default function PaperWalletButton({ source }: PaperWalletButtonProps) {
       aria-label={t('wallet.paper_wallet_title')}
       sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mt: 4, mb: 1, mx: 2, p: 2, border: 1, borderColor: 'divider', borderRadius: '16px', bgcolor: 'rgba(255,255,255,0.55)' }}
     >
-      <Typography align="center" sx={{ fontSize: 15, fontWeight: 700, mb: 1 }}>
+      <Typography align="center" sx={{ fontSize: 17, fontWeight: 700, mb: 1 }}>
         {t('wallet.paper_wallet_title')}
       </Typography>
-      <Typography align="center" sx={{ color: 'text.secondary', fontSize: 13, mb: 2 }}>
+      <Typography align="center" sx={{ color: 'text.secondary', fontSize: 15, mb: 2 }}>
         {t(source.kind === 'mnemonic' ? 'wallet.paper_wallet_hint_mnemonic' : 'wallet.paper_wallet_hint_key')}
       </Typography>
-      <Typography align="center" sx={{ fontSize: 13, fontWeight: 600, mb: 0.75 }}>
+      <Typography align="center" sx={{ fontSize: 15, fontWeight: 600, mb: 0.75 }}>
         {t('wallet.paper_wallet_network')}
       </Typography>
       <ToggleButtonGroup
@@ -76,7 +76,7 @@ export default function PaperWalletButton({ source }: PaperWalletButtonProps) {
         <ToggleButton value="mainnet" sx={{ minWidth: 120 }}>{t('wallet.paper_wallet_network_mainnet')}</ToggleButton>
         <ToggleButton value="testnet" sx={{ minWidth: 120 }}>{t('wallet.paper_wallet_network_testnet')}</ToggleButton>
       </ToggleButtonGroup>
-      <Typography align="center" sx={{ color: 'text.secondary', fontSize: 12, mb: 2 }}>
+      <Typography align="center" sx={{ color: 'text.secondary', fontSize: 14, mb: 2 }}>
         {t(network === 'mainnet' ? 'wallet.paper_wallet_network_hint_mainnet' : 'wallet.paper_wallet_network_hint_testnet')}
       </Typography>
       {accountCount > 0 && (
@@ -84,9 +84,9 @@ export default function PaperWalletButton({ source }: PaperWalletButtonProps) {
           <FormControlLabel
             sx={{ mx: 0, mb: 0.5 }}
             control={<Checkbox size="small" checked={withKeys} disabled={busy} onChange={(e) => setWithKeys(e.target.checked)} />}
-            label={<Typography sx={{ fontSize: 13 }}>{t('wallet.paper_wallet_with_keys', { count: accountCount })}</Typography>}
+            label={<Typography sx={{ fontSize: 15 }}>{t('wallet.paper_wallet_with_keys', { count: accountCount })}</Typography>}
           />
-          <Typography align="center" sx={{ color: 'text.secondary', fontSize: 12, mb: 2 }}>
+          <Typography align="center" sx={{ color: 'text.secondary', fontSize: 14, mb: 2 }}>
             {t(withKeys ? 'wallet.paper_wallet_with_keys_on' : 'wallet.paper_wallet_with_keys_off')}
           </Typography>
         </>
@@ -101,11 +101,11 @@ export default function PaperWalletButton({ source }: PaperWalletButtonProps) {
       >
         {busy ? t('wallet.paper_wallet_creating') : t('wallet.paper_wallet_download')}
       </Button>
-      <Typography align="center" sx={{ color: 'text.secondary', fontSize: 12, mt: 1 }}>
+      <Typography align="center" sx={{ color: 'text.secondary', fontSize: 14, mt: 1 }}>
         {t('wallet.paper_wallet_caution')}
       </Typography>
       {failed && (
-        <Typography align="center" sx={{ color: 'error.main', fontSize: 13, mt: 1 }}>
+        <Typography align="center" sx={{ color: 'error.main', fontSize: 15, mt: 1 }}>
           {t('wallet.paper_wallet_failed')}
         </Typography>
       )}

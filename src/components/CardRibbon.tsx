@@ -19,7 +19,7 @@ export default function CardRibbon({ text, bgcolor, icon, sx }: { text: string; 
   return (
     <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, bgcolor, color: (t) => (t.palette.mode === 'dark' ? t.irome.ink : '#FFFFFF'), borderRadius: 999, px: 1.5, py: 0.5, ml: 2, mt: 2, ...sx }}>
       {icon}
-      <Typography sx={{ color: 'inherit', fontWeight: 'bold', fontSize: '0.8rem', lineHeight: 1 }}>{text}</Typography>
+      <Typography sx={{ color: 'inherit', fontWeight: 'bold', fontSize: '0.87rem', lineHeight: 1 }}>{text}</Typography>
     </Box>
   );
 }

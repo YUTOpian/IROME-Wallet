@@ -189,13 +189,13 @@ export default function NemInvoiceCard({ address }: Props) {
 
   return (
     <Box sx={{ width: '100%', maxWidth: 1040, mx: 'auto', px: { xs: 2, md: 4 }, py: { xs: 2, md: 3 }, boxSizing: 'border-box', textAlign: 'left' }}>
-      <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 2.5 }}>{t('invoice.nem_hint')}</Typography>
+      <Typography sx={{ color: 'text.secondary', fontSize: 15, mb: 2.5 }}>{t('invoice.nem_hint')}</Typography>
 
       {/* Desktop: the form on the left, the QR (kept in view while scrolling) on the right. A narrow window stacks them. */}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 340px' }, columnGap: 6, rowGap: 3, alignItems: 'start' }}>
         <Box>
-          <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>{t('invoice.pay_to')}</Typography>
-          <Typography sx={{ fontFamily: 'monospace', fontSize: 15, wordBreak: 'break-all', mb: 2.5 }}>{prettyNemAddress(address)}</Typography>
+          <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>{t('invoice.pay_to')}</Typography>
+          <Typography sx={{ fontFamily: 'monospace', fontSize: 17, wordBreak: 'break-all', mb: 2.5 }}>{prettyNemAddress(address)}</Typography>
 
           {resolved.map(({ line, info, asset }, i) => (
             <Box key={line.key} sx={{ mb: 2 }}>
@@ -254,7 +254,7 @@ export default function NemInvoiceCard({ address }: Props) {
             </Box>
           ))}
           <Button size="small" startIcon={<AddIcon />} disabled={lines.length >= MAX_INVOICE_MOSAICS} onClick={addLine}>{t('send.add_mosaic')}</Button>
-          {duplicate && <Typography sx={{ color: 'error.main', fontSize: 12, mt: 0.5 }}>{t('invoice.duplicate_mosaic')}</Typography>}
+          {duplicate && <Typography sx={{ color: 'error.main', fontSize: 14, mt: 0.5 }}>{t('invoice.duplicate_mosaic')}</Typography>}
 
           <TextField
             sx={{ mt: 2.5 }}
@@ -287,12 +287,12 @@ export default function NemInvoiceCard({ address }: Props) {
                     {pdfBusy ? t('invoice.pdf_creating') : t('invoice.download_pdf')}
                   </Button>
                 </Box>
-                {pdfFailed && <Typography sx={{ color: 'error.main', fontSize: 12, mt: 0.5 }}>{t('invoice.pdf_failed')}</Typography>}
-                <Typography sx={{ color: 'text.secondary', fontSize: 12, mt: 0.75, textAlign: 'center' }}>{t('invoice.nem_note')}</Typography>
-                {hasMosaics && <Typography sx={{ color: 'warning.main', fontSize: 12, mt: 0.75, textAlign: 'center' }}>{t('invoice.nem_mosaic_note')}</Typography>}
+                {pdfFailed && <Typography sx={{ color: 'error.main', fontSize: 14, mt: 0.5 }}>{t('invoice.pdf_failed')}</Typography>}
+                <Typography sx={{ color: 'text.secondary', fontSize: 14, mt: 0.75, textAlign: 'center' }}>{t('invoice.nem_note')}</Typography>
+                {hasMosaics && <Typography sx={{ color: 'warning.main', fontSize: 14, mt: 0.75, textAlign: 'center' }}>{t('invoice.nem_mosaic_note')}</Typography>}
               </>
             ) : (
-              <Box sx={{ width: QR_SIZE + 32, maxWidth: '100%', aspectRatio: '1 / 1', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', px: 3, boxSizing: 'border-box', border: '2px dashed', borderColor: tooLarge ? 'error.main' : 'divider', borderRadius: cardRadius, color: tooLarge ? 'error.main' : 'text.secondary', fontSize: 13 }}>
+              <Box sx={{ width: QR_SIZE + 32, maxWidth: '100%', aspectRatio: '1 / 1', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', px: 3, boxSizing: 'border-box', border: '2px dashed', borderColor: tooLarge ? 'error.main' : 'divider', borderRadius: cardRadius, color: tooLarge ? 'error.main' : 'text.secondary', fontSize: 15 }}>
                 {tooLarge ? t('invoice.qr_too_large') : t('invoice.qr_placeholder')}
               </Box>
             )}

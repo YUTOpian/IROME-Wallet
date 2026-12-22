@@ -19,7 +19,7 @@ export default function QrTextDialog({ open, title, hint, text, note, file, onCl
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>{title}</DialogTitle>
       <DialogContent>
-        {hint && <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 1.5 }}>{hint}</Typography>}
+        {hint && <Typography sx={{ color: 'text.secondary', fontSize: 15, mb: 1.5 }}>{hint}</Typography>}
         <QrTextPanel text={text} note={note} file={file} />
       </DialogContent>
       <DialogActions>

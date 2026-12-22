@@ -270,7 +270,7 @@ function MosaicSupply({ initialMosaicId, embedded, onDone, onSent }: MosaicSuppl
               ))}
             </TextField>
 
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 3, rowGap: 0.75, mb: 2, fontSize: 14 }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 3, rowGap: 0.75, mb: 2, fontSize: 16 }}>
               <Box sx={{ color: 'text.secondary' }}>{t('mosaic.supply_current')}</Box>
               <Box sx={{ fontWeight: 'bold', wordBreak: 'break-all' }}>{fmt(selected.supply)}</Box>
               <Box sx={{ color: 'text.secondary' }}>{t('mosaic.supply_held')}</Box>

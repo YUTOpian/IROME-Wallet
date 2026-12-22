@@ -112,7 +112,7 @@ export default function TestnetReturnDialog({ open, onClose }: { open: boolean; 
   const canReturn = plan !== null && plan.amount > 0n && !sending;
   const row = (label: string, value: string, big = false) => (
     <Box sx={{ py: 1 }}>
-      <Typography sx={{ color: 'primary.main', fontSize: '0.8rem' }}>{label}</Typography>
+      <Typography sx={{ color: 'primary.main', fontSize: '0.87rem' }}>{label}</Typography>
       <Typography sx={{ fontSize: big ? '1.5rem' : '0.95rem', fontWeight: big ? 'bold' : 'normal', wordBreak: 'break-all', lineHeight: 1.5 }}>{value}</Typography>
     </Box>
   );

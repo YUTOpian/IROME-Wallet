@@ -440,7 +440,7 @@ export default function SendConfirmation() {
             {guardBlock === null && reviewReasons.length > 0 && (
               <FormControlLabel
                 control={<Checkbox checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />}
-                label={<Typography sx={{ fontSize: 14 }}>{t('ledger.guard_review_check')}</Typography>}
+                label={<Typography sx={{ fontSize: 16 }}>{t('ledger.guard_review_check')}</Typography>}
                 sx={{ mb: 1.5, alignItems: 'flex-start', '& .MuiCheckbox-root': { pt: 0.5 } }}
               />
             )}

@@ -14,7 +14,7 @@ export default function RouteError() {
     <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
       <Box sx={{ maxWidth: 420 }}>
         <Typography variant="h6" sx={{ mb: 1 }}>{t('common.error_title')}</Typography>
-        <Typography sx={{ fontSize: 14, mb: 2 }}>{t('common.error_body')}</Typography>
+        <Typography sx={{ fontSize: 16, mb: 2 }}>{t('common.error_body')}</Typography>
         <Button variant="contained" onClick={() => window.location.reload()}>{t('common.reload')}</Button>
         <Typography variant="caption" sx={{ display: 'block', mt: 2, color: 'text.secondary', wordBreak: 'break-word' }}>{detail}</Typography>
       </Box>
