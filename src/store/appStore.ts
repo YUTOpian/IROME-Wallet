@@ -88,6 +88,9 @@ interface AppState {
   // 手数料の既定値 (設定): the fee level used when nothing else is picked - the preselected level of
   // every fee picker and the level of transactions that offer no choice. Symbol only.
   defaultFeeSpeed: FeeSpeed;
+  // 文字サイズ (設定): 画面全体の拡大率（1 = 標準）。FONT_SCALES のどれか。この端末のブラウザに保存する。
+  fontScale: FontScale;
+  setFontScale: (scale: FontScale) => void;
   homePanel: HomePanel;
   // Live updates from the node (Symbol): bumped when something happened so open screens reload.
   liveTick: number;
@@ -161,6 +164,11 @@ interface AppState {
 const themeImagesInIdb = new Set<string>();
 const themeImagesSeen = new Map<string, CustomImages | undefined>();
 
+/** 文字サイズの段階（画面全体の拡大率。1 = 標準）。 */
+export const FONT_SCALES = [0.9, 1, 1.15, 1.3, 1.5] as const;
+export type FontScale = (typeof FONT_SCALES)[number];
+export const isFontScale = (v: unknown): v is FontScale => FONT_SCALES.includes(v as FontScale);
+
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
@@ -187,6 +195,8 @@ export const useAppStore = create<AppState>()(
       sendNoMosaics: false,
       sendFeeSpeed: null,
       defaultFeeSpeed: FEE_SPEED_FALLBACK,
+      fontScale: 1,
+      setFontScale: (scale) => { if (isFontScale(scale)) set({ fontScale: scale }); },
       homePanel: 'history',
       liveTick: 0,
       accountRev: 0,
@@ -416,6 +426,7 @@ export const useAppStore = create<AppState>()(
         allowUnknownSigners: state.allowUnknownSigners,
         ledgerStrictRecipients: state.ledgerStrictRecipients,
         defaultFeeSpeed: state.defaultFeeSpeed,
+        fontScale: state.fontScale,
       }),
       // chains/network modules keep module-level copies (plain functions can't read the store),
       // so push the persisted values into them once rehydrated.

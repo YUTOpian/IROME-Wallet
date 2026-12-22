@@ -169,7 +169,7 @@ export function AccountSelectView({ phrase, chain: initialChain, network, initia
           {(t('wallet.login_accounts_message', { returnObjects: true }) as string[]).join('')}
         </Typography>
 
-        <Typography align="center" sx={{ mt: 2, fontWeight: 700, fontSize: 18 }}>
+        <Typography align="center" sx={{ mt: 2, fontWeight: 700, fontSize: 20 }}>
           {t('chain.tile_title', { chain: chainMeta(tab).name, network: t(`chain.network_${network}`) })}
         </Typography>
 
@@ -229,18 +229,18 @@ export function AccountSelectView({ phrase, chain: initialChain, network, initia
                   <Box sx={{ minWidth: 0, flex: 1 }}>
                     <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Typography sx={{ fontWeight: 600, fontSize: 15 }}>
+                        <Typography sx={{ fontWeight: 600, fontSize: 17 }}>
                           {t('wallet.login_accounts_row', { index: row.index })}
                         </Typography>
                         {row.active && (
-                          <Chip size="small" color="primary" variant="outlined" label={t('wallet.login_accounts_used')} sx={{ height: 20, fontSize: 11 }} />
+                          <Chip size="small" color="primary" variant="outlined" label={t('wallet.login_accounts_used')} sx={{ height: 20, fontSize: 13 }} />
                         )}
                       </Box>
-                      <Typography sx={{ fontSize: 15, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', opacity: row.balance === null ? 0.5 : 1 }}>
+                      <Typography sx={{ fontSize: 17, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', opacity: row.balance === null ? 0.5 : 1 }}>
                         {row.balance === null ? (scanning[tab] ? '…' : '—') : `${row.balance} ${symbol}`}
                       </Typography>
                     </Box>
-                    <Typography color="text.secondary" sx={{ fontFamily: 'monospace', fontSize: 13, mt: 0.25, wordBreak: 'break-all' }}>
+                    <Typography color="text.secondary" sx={{ fontFamily: 'monospace', fontSize: 15, mt: 0.25, wordBreak: 'break-all' }}>
                       {row.prettyAddress}
                     </Typography>
                   </Box>

@@ -144,7 +144,7 @@ export default function WalletCreationName() {
               <OptionItem value="sip3939">{t('wallet.mnemonic_kind_sip3939')}</OptionItem>
             </OptionSelect>
             {mnemonicKind === 'sip3939' && (
-              <Typography sx={{ mt: 0.5, color: 'text.secondary', fontSize: 12 }}>{t('wallet.mnemonic_kind_sip3939_hint')}</Typography>
+              <Typography sx={{ mt: 0.5, color: 'text.secondary', fontSize: 14 }}>{t('wallet.mnemonic_kind_sip3939_hint')}</Typography>
             )}
           </Box>
         )}

@@ -170,13 +170,13 @@ export default function SymbolNodeDialog({ open, onClose }: { open: boolean; onC
         {notice && <Alert severity="success" sx={{ mx: 2, mb: 1.5 }}>{notice}</Alert>}
         {isMijin && (
           <Box sx={{ px: 2, pb: 1.5 }}>
-            <Typography sx={{ fontWeight: 'bold', fontSize: 14, mb: 0.5 }}>{t('settings.mijin_title')}</Typography>
+            <Typography sx={{ fontWeight: 'bold', fontSize: 16, mb: 0.5 }}>{t('settings.mijin_title')}</Typography>
             <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 1 }}>
               {t(needsSetup ? 'settings.mijin_setup_required' : 'settings.mijin_desc')}
             </Typography>
             {mijinParams && (
               <>
-                <Box sx={{ fontSize: 12, mb: 1, wordBreak: 'break-all', color: 'text.secondary' }}>
+                <Box sx={{ fontSize: 14, mb: 1, wordBreak: 'break-all', color: 'text.secondary' }}>
                   <div>{t('settings.mijin_info_network')}: 0x{mijinParams.networkByte.toString(16).toUpperCase().padStart(2, '0')}</div>
                   <div>{t('settings.mijin_info_hash')}: {mijinParams.generationHash}</div>
                   <div>{t('settings.mijin_info_currency')}: {mijinParams.currencyMosaicId}</div>
@@ -228,7 +228,7 @@ export default function SymbolNodeDialog({ open, onClose }: { open: boolean; onC
                   secondary={isAllowedNodeUrl(url)
                     ? [inUse(url) ? t('settings.node_in_use') : '', statusText(url)].filter(Boolean).join(' / ') || undefined
                     : t('settings.node_http_unused')}
-                  slotProps={{ primary: { sx: { wordBreak: 'break-all', fontSize: 13 } }, secondary: { sx: { color: isAllowedNodeUrl(url) ? statusColor(url) : 'warning.main', fontSize: 12 } } }}
+                  slotProps={{ primary: { sx: { wordBreak: 'break-all', fontSize: 15 } }, secondary: { sx: { color: isAllowedNodeUrl(url) ? statusColor(url) : 'warning.main', fontSize: 14 } } }}
                 />
               </ListItemButton>
             </ListItem>
@@ -240,7 +240,7 @@ export default function SymbolNodeDialog({ open, onClose }: { open: boolean; onC
         <Divider sx={{ my: 1.5 }} />
         </>)}
         <Box sx={{ px: 2 }}>
-          <Typography sx={{ fontWeight: 'bold', fontSize: 14, mb: 0.5 }}>{t('settings.snode_add_label')}</Typography>
+          <Typography sx={{ fontWeight: 'bold', fontSize: 16, mb: 0.5 }}>{t('settings.snode_add_label')}</Typography>
           <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 1 }}>{t('settings.node_autodetect_hint')}</Typography>
           <Box sx={{ display: 'flex', gap: 1 }}>
             <TextField
@@ -267,7 +267,7 @@ export default function SymbolNodeDialog({ open, onClose }: { open: boolean; onC
                   <Box
                     key={d.url}
                     onClick={() => addNode(network, d.url)}
-                    sx={{ display: 'flex', gap: 1, fontSize: 12, py: 0.5, cursor: 'pointer', color: 'success.main', wordBreak: 'break-all' }}
+                    sx={{ display: 'flex', gap: 1, fontSize: 14, py: 0.5, cursor: 'pointer', color: 'success.main', wordBreak: 'break-all' }}
                   >
                     <span>＋</span>
                     <span style={{ flexGrow: 1 }}>{d.url.replace('https://', '')}</span>
@@ -283,12 +283,12 @@ export default function SymbolNodeDialog({ open, onClose }: { open: boolean; onC
           <>
             <Divider sx={{ my: 1.5 }} />
             <Box sx={{ px: 2 }}>
-              <Typography sx={{ fontWeight: 'bold', fontSize: 14 }}>{t('settings.node_saved_mijin')}</Typography>
+              <Typography sx={{ fontWeight: 'bold', fontSize: 16 }}>{t('settings.node_saved_mijin')}</Typography>
               <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>{t('settings.node_saved_mijin_hint')}</Typography>
               <List dense disablePadding>
                 {(savedMijin ?? []).filter(isAllowedNodeUrl).map((url) => (
                   <ListItemButton key={url} onClick={() => void connect(url)} disabled={adding} sx={{ px: 0 }}>
-                    <ListItemText primary={url.replace(/^https?:\/\//, '')} slotProps={{ primary: { sx: { wordBreak: 'break-all', fontSize: 13 } } }} />
+                    <ListItemText primary={url.replace(/^https?:\/\//, '')} slotProps={{ primary: { sx: { wordBreak: 'break-all', fontSize: 15 } } }} />
                   </ListItemButton>
                 ))}
               </List>

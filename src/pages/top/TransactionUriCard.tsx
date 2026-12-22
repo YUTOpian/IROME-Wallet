@@ -80,13 +80,13 @@ export default function TransactionUriCard({ recipient, mosaics, message, maxFee
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle sx={{ fontWeight: 'bold' }}>{t('txuri.title')}</DialogTitle>
       <DialogContent>
-        <Typography sx={{ color: 'text.secondary', fontSize: 12, mb: 1.5 }}>{t('txuri.hint')}</Typography>
-        {failed && <Typography sx={{ color: 'error.main', fontSize: 13 }}>{t('txuri.build_failed')}</Typography>}
-        {!failed && uri === '' && <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{t('common.loading')}</Typography>}
+        <Typography sx={{ color: 'text.secondary', fontSize: 14, mb: 1.5 }}>{t('txuri.hint')}</Typography>
+        {failed && <Typography sx={{ color: 'error.main', fontSize: 15 }}>{t('txuri.build_failed')}</Typography>}
+        {!failed && uri === '' && <Typography sx={{ color: 'text.secondary', fontSize: 15 }}>{t('common.loading')}</Typography>}
         {uri !== '' && (
           <>
             <Box
-              sx={{ fontFamily: 'monospace', fontSize: 11, wordBreak: 'break-all', maxHeight: 120, overflowY: 'auto', p: 1, borderRadius: cardRadius, bgcolor: 'action.hover', userSelect: 'all' }}
+              sx={{ fontFamily: 'monospace', fontSize: 13, wordBreak: 'break-all', maxHeight: 120, overflowY: 'auto', p: 1, borderRadius: cardRadius, bgcolor: 'action.hover', userSelect: 'all' }}
             >
               {uri}
             </Box>
@@ -98,9 +98,9 @@ export default function TransactionUriCard({ recipient, mosaics, message, maxFee
                 </Box>
               </Box>
             ) : (
-              <Typography sx={{ color: 'text.secondary', fontSize: 12, mt: 1 }}>{t('txuri.qr_too_long')}</Typography>
+              <Typography sx={{ color: 'text.secondary', fontSize: 14, mt: 1 }}>{t('txuri.qr_too_long')}</Typography>
             )}
-            <Typography sx={{ color: 'text.secondary', fontSize: 11, mt: 1.5 }}>{t('txuri.deadline_note')}</Typography>
+            <Typography sx={{ color: 'text.secondary', fontSize: 13, mt: 1.5 }}>{t('txuri.deadline_note')}</Typography>
           </>
         )}
       </DialogContent>

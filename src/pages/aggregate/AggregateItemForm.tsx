@@ -473,7 +473,7 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
                       endAdornment={selected ? <UnitAdornment symbol={selected.symbol} /> : undefined}
                       htmlInput={{ inputMode: 'decimal', style: amountInputStyle }} />
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1, mt: 0.5 }}>
-                      {sendAllNote !== '' && <Typography sx={{ color: 'warning.main', fontSize: 12, flexGrow: 1 }}>{sendAllNote}</Typography>}
+                      {sendAllNote !== '' && <Typography sx={{ color: 'warning.main', fontSize: 14, flexGrow: 1 }}>{sendAllNote}</Typography>}
                       <Button size="small" disabled={!canSendAll || sendAllBusy} onClick={() => { setSendAllNote(''); setSendAll(true); }}>{t('send.send_all')}</Button>
                     </Box>
                   </>

@@ -58,17 +58,17 @@ export default function MnemonicQuiz({ words, onPass, onReview }: { words: strin
 
   return (
     <Box sx={{ mt: 3, px: 2 }}>
-      <Typography align="center" sx={{ color: 'text.secondary', fontSize: 13 }}>{t('wallet.mnemonic_quiz_intro')}</Typography>
-      <Typography align="center" sx={{ mt: 3, color: 'text.secondary', fontSize: 13 }}>
+      <Typography align="center" sx={{ color: 'text.secondary', fontSize: 15 }}>{t('wallet.mnemonic_quiz_intro')}</Typography>
+      <Typography align="center" sx={{ mt: 3, color: 'text.secondary', fontSize: 15 }}>
         {t('wallet.mnemonic_quiz_progress', { current: step + 1, total: questions.length })}
       </Typography>
       <LinearProgress variant="determinate" value={(step / questions.length) * 100} sx={{ mt: 0.5, borderRadius: 1 }} />
-      <Typography align="center" sx={{ mt: 3, fontWeight: 'bold', fontSize: 18 }}>
+      <Typography align="center" sx={{ mt: 3, fontWeight: 'bold', fontSize: 20 }}>
         {t('wallet.mnemonic_quiz_question', { index: q.position + 1 })}
       </Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5, mt: 3 }}>
         {q.choices.map((word) => (
-          <Button key={word} variant="outlined" size="large" onClick={() => pick(word)} sx={{ textTransform: 'none', fontSize: 16 }}>
+          <Button key={word} variant="outlined" size="large" onClick={() => pick(word)} sx={{ textTransform: 'none', fontSize: 18 }}>
             {word}
           </Button>
         ))}

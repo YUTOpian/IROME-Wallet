@@ -48,7 +48,7 @@ const PUBLIC_KEY = /^[0-9A-F]{64}$/;
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Box sx={{ py: 1 }}>
-      <Typography sx={{ color: 'primary.main', fontSize: '0.8rem' }}>{label}</Typography>
+      <Typography sx={{ color: 'primary.main', fontSize: '0.87rem' }}>{label}</Typography>
       <Typography component="div" sx={{ fontSize: '0.95rem', wordBreak: 'break-all', fontFamily: 'monospace' }}>{children}</Typography>
     </Box>
   );
@@ -359,9 +359,9 @@ export default function OfflineNemTransfer({ onDone }: { onDone: (done: boolean)
             </TextField>
           )}
           <Box sx={{ mt: 2 }}>
-            <Typography sx={{ color: 'primary.main', fontSize: '0.85rem' }}>{t('offline.now')}</Typography>
+            <Typography sx={{ color: 'primary.main', fontSize: '0.92rem' }}>{t('offline.now')}</Typography>
             <Typography sx={{ fontVariantNumeric: 'tabular-nums' }}>{timeText(now)}</Typography>
-            <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mt: 1 }}>{t('offline.deadline')}</Typography>
+            <Typography sx={{ color: 'primary.main', fontSize: '0.92rem', mt: 1 }}>{t('offline.deadline')}</Typography>
             <Typography sx={{ fontVariantNumeric: 'tabular-nums' }}>{timeText(now + effectiveHours * 3600 * 1000)}</Typography>
           </Box>
           <Alert severity="warning" sx={{ mt: 2, mb: 3 }}>{t('offline.nem_clock_warning')}</Alert>

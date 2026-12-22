@@ -39,20 +39,20 @@ export default function OfflineShell({ tab, steps, step, children }: Props) {
       <Card sx={{ width: '100%', maxWidth: 840, mx: 'auto' }}>
       <FlatSectionsContext.Provider value>
       <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
-        <Typography component="h1" sx={{ fontSize: 20, fontWeight: 'bold', mb: 0.5 }}>{t('offline.hub_title')}</Typography>
+        <Typography component="h1" sx={{ fontSize: 22, fontWeight: 'bold', mb: 0.5 }}>{t('offline.hub_title')}</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.8, mb: 2 }}>{t('offline_ui.lead')}</Typography>
 
         {/* what to do */}
-        <Box role="tablist" sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2, borderBottom: 1, borderColor: 'divider' }}>
+        <Box role="tablist" sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 2 }, overflowX: 'auto', mb: 2, borderBottom: 1, borderColor: 'divider' }}>
           {TABS.map((x, i) => (
-            <Box key={x.key} sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Box key={x.key} sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 2 }, flexShrink: 0 }}>
               {i > 0 && <Box sx={{ width: '1px', height: 18, bgcolor: 'divider' }} />}
               <ButtonBase
                 role="tab"
                 aria-selected={x.key === tab}
                 onClick={() => { if (x.key !== tab) navigate(x.path, { replace: true }); }}
                 sx={{
-                  py: 1.25, fontSize: '0.95rem', fontWeight: 'bold',
+                  py: 1.25, fontSize: { xs: '0.85rem', sm: '0.95rem' }, whiteSpace: 'nowrap', fontWeight: 'bold',
                   color: x.key === tab ? 'primary.main' : 'text.disabled',
                   borderBottom: 2, borderColor: x.key === tab ? 'primary.main' : 'transparent', mb: '-1px',
                 }}

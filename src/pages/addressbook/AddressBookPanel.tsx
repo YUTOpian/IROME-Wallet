@@ -310,7 +310,7 @@ export default function AddressBookPanel({ switcher }: { picking?: boolean; swit
               >
                 {field === 'address' ? (
                   // ハイフンの位置で折り返す（6文字ずつのまとまりのまま読める）。コピーされるのはハイフンなしのアドレス。
-                  <Typography sx={{ fontFamily: 'monospace', fontSize: 15, lineHeight: '22px', py: '5px', overflowWrap: 'anywhere' }}>{prettyChainAddress(entry.address)}</Typography>
+                  <Typography sx={{ fontFamily: 'monospace', fontSize: 17, lineHeight: '22px', py: '5px', overflowWrap: 'anywhere' }}>{prettyChainAddress(entry.address)}</Typography>
                 ) : (
                   <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: '32px' }}>
                     {field === 'name' ? (entry.name || t('addressbook.no_name')) : entry[field]}

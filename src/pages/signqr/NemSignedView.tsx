@@ -24,7 +24,7 @@ import { cardRadius } from '../../theme/cardRadius';
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Box sx={{ py: 1 }}>
-      <Typography sx={{ color: 'primary.main', fontSize: '0.8rem' }}>{label}</Typography>
+      <Typography sx={{ color: 'primary.main', fontSize: '0.87rem' }}>{label}</Typography>
       <Typography component="div" sx={{ fontSize: '0.95rem', whiteSpace: 'pre-wrap', ...mono }}>{children}</Typography>
     </Box>
   );
@@ -254,7 +254,7 @@ export function NemBundleView({ qr }: { qr: ParsedNemBundle }) {
             </>
           ) : (
             <>
-              {done > 0 && <Typography sx={{ color: 'text.secondary', fontSize: 13, mb: 1 }}>{t('offline_tx.bundle_progress', { done, count: total })}</Typography>}
+              {done > 0 && <Typography sx={{ color: 'text.secondary', fontSize: 15, mb: 1 }}>{t('offline_tx.bundle_progress', { done, count: total })}</Typography>}
               <Button variant="contained" color="primary" size="large" fullWidth disabled={busy || expired} onClick={onSend}>
                 {busy ? t('signqr.sending') : done > 0 ? t('offline_tx.bundle_resume') : t('signqr.send_button')}
               </Button>

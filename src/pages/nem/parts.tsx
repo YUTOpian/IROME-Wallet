@@ -35,7 +35,7 @@ export function ConfirmRows({ rows }: { rows: { label: string; value: string; bi
         <Box key={row.label}>
           {i > 0 && <Divider />}
           <Box sx={{ py: 2 }}>
-            <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
+            <Typography sx={{ color: 'primary.main', fontSize: '0.92rem', mb: 0.5 }}>{row.label}</Typography>
             <Typography sx={{ fontSize: row.big ? '1.4rem' : '1rem', fontWeight: row.big ? 'bold' : 'normal', lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
               {row.value}
             </Typography>

@@ -52,7 +52,7 @@ const HISTORY_MAX_PAGES = 6;
 const ETERNAL_END_HEIGHT = 18446744073709551615n;
 
 /** 名前（"a.b"）のネームスペース ID（16 桁の 16 進、大文字）。 */
-function namespaceIdOf(name: string): string {
+export function namespaceIdOf(name: string): string {
   let id = 0n;
   for (const label of name.split('.')) id = BigInt(generateNamespaceId(label, id));
   return id.toString(16).toUpperCase().padStart(16, '0');

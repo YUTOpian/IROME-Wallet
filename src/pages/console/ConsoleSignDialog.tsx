@@ -200,7 +200,7 @@ export default function ConsoleSignDialog({ chain = 'symbol', request, signerId,
             <>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t('console.crypt_other')}</Typography>
               <Typography sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }}>{otherAddress}</Typography>
-              <Typography sx={{ fontFamily: 'monospace', wordBreak: 'break-all', fontSize: '0.8rem', color: 'text.secondary', mb: 2 }}>{request.otherPublicKey}</Typography>
+              <Typography sx={{ fontFamily: 'monospace', wordBreak: 'break-all', fontSize: '0.87rem', color: 'text.secondary', mb: 2 }}>{request.otherPublicKey}</Typography>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                 {request.kind === 'decrypt' ? t('console.crypt_cipher_hex', { bytes: request.data.length })
                   : text !== null ? t('console.crypt_plain_text') : t('console.crypt_plain_hex', { bytes: request.data.length })}
@@ -248,7 +248,7 @@ export default function ConsoleSignDialog({ chain = 'symbol', request, signerId,
                   {nemView.detail !== '' && (
                     <>
                       <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t('console.nem_sign_detail')}</Typography>
-                      <Box sx={{ fontFamily: 'monospace', wordBreak: 'break-all', whiteSpace: 'pre-wrap', fontSize: '0.8rem', maxHeight: 200, overflow: 'auto', bgcolor: 'action.hover', borderRadius: 1, p: 1, mb: 1.5 }}>{nemView.detail}</Box>
+                      <Box sx={{ fontFamily: 'monospace', wordBreak: 'break-all', whiteSpace: 'pre-wrap', fontSize: '0.87rem', maxHeight: 200, overflow: 'auto', bgcolor: 'action.hover', borderRadius: 1, p: 1, mb: 1.5 }}>{nemView.detail}</Box>
                     </>
                   )}
                   <Typography variant="body2">{t('console.sign_fee')}: {formatAtomic(nemView.summary.fee, NEM_CURRENCY_DIVISIBILITY)} {NEM_CURRENCY_SYMBOL}</Typography>

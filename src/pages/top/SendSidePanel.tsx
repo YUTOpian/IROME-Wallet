@@ -53,7 +53,7 @@ export function ContactQuickPick({ onPick }: QuickPickProps) {
     <Box sx={cardSx}>
       <Typography sx={titleSx}>{t('send.contacts_title')}</Typography>
       {shown.length === 0 ? (
-        <Typography sx={{ color: 'text.secondary', fontSize: 13, lineHeight: 1.7 }}>{t('send.contacts_empty')}</Typography>
+        <Typography sx={{ color: 'text.secondary', fontSize: 15, lineHeight: 1.7 }}>{t('send.contacts_empty')}</Typography>
       ) : (
         <>
           <Box sx={{ display: 'flex', flexDirection: 'column' }}>
@@ -71,8 +71,8 @@ export function ContactQuickPick({ onPick }: QuickPickProps) {
                     {Array.from(name)[0] ?? '•'}
                   </Box>
                   <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                    <Typography noWrap sx={{ fontSize: 14, fontWeight: 'bold' }}>{name}</Typography>
-                    <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>{shortAddress(address)}</Typography>
+                    <Typography noWrap sx={{ fontSize: 16, fontWeight: 'bold' }}>{name}</Typography>
+                    <Typography noWrap sx={{ fontSize: 14, color: 'text.secondary' }}>{shortAddress(address)}</Typography>
                   </Box>
                 </ButtonBase>
               );

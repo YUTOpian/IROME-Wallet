@@ -25,7 +25,7 @@ export default function EligibilityList({ title, items, values }: { title: strin
         const { icon: Icon, color } = ICON[item.state];
         return (
           <Box key={item.id} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.5 }}>
-            <Icon sx={{ fontSize: 18, color, mt: '3px', flexShrink: 0 }} />
+            <Icon sx={{ fontSize: 20, color, mt: '3px', flexShrink: 0 }} />
             <Typography variant="body2" sx={{ lineHeight: 1.6 }}>
               {t(`harvest.check_${item.id}_${item.state}`, { ...values, blocks: item.blocks ?? 0 })}
             </Typography>

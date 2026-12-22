@@ -37,10 +37,10 @@ function NftCard({ item, onOpen }: { item: Item; onOpen: (item: Item) => void })
         <Typography sx={{ fontWeight: 'bold', wordBreak: 'break-all' }}>{label}</Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
           <Chip size="small" label={t(`nftviewer.kind_${image.kind}`)} />
-          <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>{image.mime.replace('image/', '').toUpperCase()} · {Math.max(1, Math.round(image.bytes / 1024))} KB</Typography>
+          <Typography sx={{ fontSize: '0.87rem', color: 'text.secondary' }}>{image.mime.replace('image/', '').toUpperCase()} · {Math.max(1, Math.round(image.bytes / 1024))} KB</Typography>
         </Box>
-        <Typography sx={{ fontFamily: 'monospace', fontSize: '0.8rem', color: 'text.secondary', wordBreak: 'break-all' }}>{id}</Typography>
-        <Box sx={{ display: 'flex', gap: 2, fontSize: '0.85rem' }}>
+        <Typography sx={{ fontFamily: 'monospace', fontSize: '0.87rem', color: 'text.secondary', wordBreak: 'break-all' }}>{id}</Typography>
+        <Box sx={{ display: 'flex', gap: 2, fontSize: '0.92rem' }}>
           <MuiLink href={explorerMosaicUrl(id)} target="_blank" rel="noopener noreferrer">{t('nftviewer.open_explorer')}</MuiLink>
           <MuiLink href={image.url} download={`${id}.${EXT[image.mime] ?? 'img'}`}>{t('nftviewer.save')}</MuiLink>
         </Box>

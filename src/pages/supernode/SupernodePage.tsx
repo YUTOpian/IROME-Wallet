@@ -46,7 +46,7 @@ function Tile({ label, children, unit, mono: useMono = false, wide = false, span
   return (
     <Box sx={{ gridColumn: span ?? (wide ? '1 / -1' : undefined), bgcolor: 'action.hover', borderRadius: 3, px: 2, py: 1.25, minWidth: 0 }}>
       <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 0.25 }}>{label}</Typography>
-      <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, fontSize: 14, wordBreak: 'break-all', ...(useMono ? mono : {}) }}>
+      <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, fontSize: 16, wordBreak: 'break-all', ...(useMono ? mono : {}) }}>
         <Box component="span" sx={{ minWidth: 0 }}>{children}</Box>
         {unit && <Typography component="span" sx={{ fontSize: '1rem', fontWeight: 'bold', color: 'text.secondary', flexShrink: 0 }}>{unit}</Typography>}
       </Box>
@@ -255,7 +255,7 @@ export default function SupernodePage() {
         <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1 }}>
           {enrollSteps.map((key, i) => (
             <Box component="li" key={key} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
-              <Box sx={{ width: 24, height: 24, borderRadius: '50%', bgcolor: 'primary.main', color: 'primary.contrastText', fontSize: 13, fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{i + 1}</Box>
+              <Box sx={{ width: 24, height: 24, borderRadius: '50%', bgcolor: 'primary.main', color: 'primary.contrastText', fontSize: 15, fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{i + 1}</Box>
               <Typography variant="body2" sx={{ lineHeight: 1.7, pt: 0.25 }}>{t(key)}</Typography>
             </Box>
           ))}

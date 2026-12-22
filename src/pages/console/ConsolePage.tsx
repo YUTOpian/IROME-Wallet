@@ -85,7 +85,7 @@ function HelpItem({ text }: { text: string }) {
   return (
     <Box>
       {term !== '' && (
-        <Typography component="code" sx={{ display: 'inline-block', mb: 0.25, px: 0.75, py: 0.1, borderRadius: 0.75, bgcolor: 'action.hover', fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem' }}>{term}</Typography>
+        <Typography component="code" sx={{ display: 'inline-block', mb: 0.25, px: 0.75, py: 0.1, borderRadius: 0.75, bgcolor: 'action.hover', fontFamily: 'monospace', fontWeight: 700, fontSize: '0.92rem' }}>{term}</Typography>
       )}
       {sentences.map((x, i) => <Box key={i} sx={{ pl: term !== '' ? 1 : 0, wordBreak: 'break-word' }}>{x}</Box>)}
     </Box>
@@ -447,7 +447,7 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
       {/* 通信の制限・保護（設定）。すべて開発者向けの詳細設定にまとめた（初期値はすべてオン）。オフにするときは確認を挟む。切り替えは、実行中のコードにもすぐ効く。
           スキーム（http / https / ws / wss 以外の拒否）は、CSP も同じなので、ここでは切り替えない。 */}
       <Box sx={{ mb: 1.5 }}>
-        <Button size="small" onClick={() => setShowAdvancedNet((v) => !v)} sx={{ ml: -1, textTransform: 'none', fontSize: 12 }}>
+        <Button size="small" onClick={() => setShowAdvancedNet((v) => !v)} sx={{ ml: -1, textTransform: 'none', fontSize: 14 }}>
           {t(showAdvancedNet ? 'console.prot_hide' : 'console.prot_show')}
         </Button>
         <Collapse in={showAdvancedNet} unmountOnExit>
@@ -456,7 +456,7 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
             <Box>
               <FormControlLabel
                 control={<Switch size="small" checked={limitNetwork} onChange={(e) => { if (e.target.checked) setLimitNetwork(true); else setConfirmUnlimited(true); }} />}
-                label={<Typography sx={{ fontSize: 13 }}>{t('console.net_limit_label')}</Typography>}
+                label={<Typography sx={{ fontSize: 15 }}>{t('console.net_limit_label')}</Typography>}
               />
               <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', ml: 6 }}>{t('console.net_limit_hint')}</Typography>
             </Box>
@@ -464,7 +464,7 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
               <Box key={k}>
                 <FormControlLabel
                   control={<Switch size="small" checked={protections[k]} onChange={(e) => { if (e.target.checked) setProtection(k, true); else setConfirmProtection(k); }} />}
-                  label={<Typography sx={{ fontSize: 13 }}>{t(`console.prot_${k}_label`)}</Typography>}
+                  label={<Typography sx={{ fontSize: 15 }}>{t(`console.prot_${k}_label`)}</Typography>}
                 />
                 <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', ml: 6 }}>{t(`console.prot_${k}_hint`)}</Typography>
               </Box>
@@ -479,7 +479,7 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
       <Dialog open={paste !== null} onClose={() => setPaste(null)} fullWidth maxWidth="xs">
         <DialogTitle>{t('console.paste_title')}</DialogTitle>
         <DialogContent>
-          <Typography sx={{ fontSize: 14 }}>{t('console.paste_body', { count: paste?.blocks.length ?? 0 })}</Typography>
+          <Typography sx={{ fontSize: 16 }}>{t('console.paste_body', { count: paste?.blocks.length ?? 0 })}</Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setPaste(null)}>{t('common.cancel')}</Button>
@@ -493,7 +493,7 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
         <DialogContent>
           {pick !== null && (
             <>
-              <Typography sx={{ fontSize: 14, mb: 1 }}>{t('console.md_pick_body', { name: pick.name, count: pick.blocks.length })}</Typography>
+              <Typography sx={{ fontSize: 16, mb: 1 }}>{t('console.md_pick_body', { name: pick.name, count: pick.blocks.length })}</Typography>
               <FormGroup>
                 {pick.blocks.map((blk) => (
                   <FormControlLabel
@@ -501,8 +501,8 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
                     control={<Checkbox size="small" checked={pickSel.includes(blk.index)} onChange={(e) => setPickSel((cur) => (e.target.checked ? [...cur, blk.index] : cur.filter((n) => n !== blk.index)))} />}
                     label={(
                       <Box sx={{ minWidth: 0 }}>
-                        <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t('console.md_pick_item', { n: blk.index, lang: t(`console.lang_${blk.lang}`), line: blk.startLine, lines: blk.lines })}</Typography>
-                        <Typography sx={{ fontSize: 12, color: 'text.secondary', fontFamily: MONO, wordBreak: 'break-all' }}>{blk.code.split('\n').find((l) => l.trim() !== '')?.trim().slice(0, 80)}</Typography>
+                        <Typography sx={{ fontSize: 15, fontWeight: 600 }}>{t('console.md_pick_item', { n: blk.index, lang: t(`console.lang_${blk.lang}`), line: blk.startLine, lines: blk.lines })}</Typography>
+                        <Typography sx={{ fontSize: 14, color: 'text.secondary', fontFamily: MONO, wordBreak: 'break-all' }}>{blk.code.split('\n').find((l) => l.trim() !== '')?.trim().slice(0, 80)}</Typography>
                       </Box>
                     )}
                   />
@@ -518,7 +518,7 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
       </Dialog>
       <Dialog open={confirmProtection !== null} onClose={() => setConfirmProtection(null)} fullWidth maxWidth="xs">
         <DialogTitle>{confirmProtection !== null && t(`console.prot_${confirmProtection}_title`)}</DialogTitle>
-        <DialogContent><Typography sx={{ fontSize: 14 }}>{confirmProtection !== null && t(`console.prot_${confirmProtection}_body`)}</Typography></DialogContent>
+        <DialogContent><Typography sx={{ fontSize: 16 }}>{confirmProtection !== null && t(`console.prot_${confirmProtection}_body`)}</Typography></DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmProtection(null)} autoFocus>{t('common.cancel')}</Button>
           <Button color="warning" onClick={() => { if (confirmProtection !== null) setProtection(confirmProtection, false); setConfirmProtection(null); }}>{t('console.prot_off_confirm')}</Button>
@@ -526,7 +526,7 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
       </Dialog>
       <Dialog open={confirmUnlimited} onClose={() => setConfirmUnlimited(false)} fullWidth maxWidth="xs">
         <DialogTitle>{t('console.net_unlimited_title')}</DialogTitle>
-        <DialogContent><Typography sx={{ fontSize: 14 }}>{t('console.net_unlimited_body')}</Typography></DialogContent>
+        <DialogContent><Typography sx={{ fontSize: 16 }}>{t('console.net_unlimited_body')}</Typography></DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmUnlimited(false)} autoFocus>{t('common.cancel')}</Button>
           <Button color="warning" onClick={() => { setLimitNetwork(false); setConfirmUnlimited(false); }}>{t('console.net_unlimited_confirm')}</Button>
@@ -615,7 +615,7 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
       {/* キーボードのショートカットの説明。スマホ（iOS / Android）にはキーボードがないので、出さない。 */}
       {!Environment.isMobile() && <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 0.75 }}>{t('console.shortcut')}</Typography>}
       <Collapse in={showHelp}>
-        <Box sx={{ mt: 1.5, p: 2, borderRadius: 1, border: 1, borderColor: 'divider', fontSize: '0.875rem', lineHeight: 1.7 }}>
+        <Box sx={{ mt: 1.5, p: 2, borderRadius: 1, border: 1, borderColor: 'divider', fontSize: '0.95rem', lineHeight: 1.7 }}>
           <HelpSection title={t('console.help_vars_title')}>
             {(['facade', 'node', 'wallet', 'clog', 'sdk', 'web', 'keep'] as const).map((k) => <HelpItem key={k} text={help(k)} />)}
           </HelpSection>

@@ -366,7 +366,7 @@ export default function Home() {
                         <Typography component="span" sx={{ fontSize: '1.1rem', color: (t) => t.irome.heroText, fontWeight: 'bold', wordBreak: 'break-all', lineHeight: 1.3 }}>
                           {walletName}
                         </Typography>
-                        <KeyboardArrowDownIcon sx={{ fontSize: 20, color: (t) => t.irome.heroText, flexShrink: 0 }} />
+                        <KeyboardArrowDownIcon sx={{ fontSize: 22, color: (t) => t.irome.heroText, flexShrink: 0 }} />
                       </ButtonBase>
                       <Popover
                         open={accountMenu !== null}
@@ -396,14 +396,14 @@ export default function Home() {
                                 <Box sx={{ minWidth: 0, flexGrow: 1 }}>
                                   <Typography noWrap sx={{ fontSize: '1.05rem', lineHeight: 1.3 }}>{rowLabel(w)}</Typography>
                                   <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, mt: 0.5, px: 1, py: 0.25, borderRadius: 999, bgcolor: 'action.hover', color: 'text.secondary', maxWidth: '100%' }}>
-                                    <Typography noWrap sx={{ fontSize: '0.8rem' }}>{compact}</Typography>
+                                    <Typography noWrap sx={{ fontSize: '0.87rem' }}>{compact}</Typography>
                                     <IconButton
                                       size="small"
                                       aria-label={t('addressbook.copy_address')}
                                       onClick={(e) => { e.stopPropagation(); void navigator.clipboard.writeText(w.address).catch(() => undefined); }}
                                       sx={{ p: 0.25, color: 'inherit' }}
                                     >
-                                      <ContentCopyIcon sx={{ fontSize: 14 }} />
+                                      <ContentCopyIcon sx={{ fontSize: 16 }} />
                                     </IconButton>
                                   </Box>
                                 </Box>
@@ -470,11 +470,11 @@ export default function Home() {
                     </Typography>
                   )}
                   {watchOnly && (
-                    <Chip size="small" label={t('watch.badge')} sx={{ height: 20, fontSize: '0.7rem', color: (t) => t.irome.heroText, bgcolor: (t) => t.irome.heroChipBg, textShadow: 'none' }} />
+                    <Chip size="small" label={t('watch.badge')} sx={{ height: 20, fontSize: '0.77rem', color: (t) => t.irome.heroText, bgcolor: (t) => t.irome.heroChipBg, textShadow: 'none' }} />
                   )}
                 </Box>
               )}
-              <Typography sx={{ fontSize: '0.75rem', color: (t) => t.irome.heroTextSoft }}>
+              <Typography sx={{ fontSize: '0.82rem', color: (t) => t.irome.heroTextSoft }}>
                 {t('home.address_label')} ({activeNetworkLabel()})
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
@@ -483,7 +483,7 @@ export default function Home() {
                 </Typography>
                 {displayedAddress && (
                   <IconButton size="small" onClick={onCopyAddress} aria-label={t('addressbook.copy_address')} sx={{ p: 0.25, color: (t) => t.irome.heroTextSoft, flexShrink: 0 }}>
-                    <ContentCopyIcon sx={{ fontSize: 16 }} />
+                    <ContentCopyIcon sx={{ fontSize: 18 }} />
                   </IconButton>
                 )}
               </Box>
@@ -491,12 +491,12 @@ export default function Home() {
 
             <Box sx={{ mt: 2 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <Typography sx={{ fontSize: '0.7rem', color: (t) => t.irome.heroTextSoft, wordBreak: 'break-all', textAlign: 'left' }}>
+              <Typography sx={{ fontSize: '0.77rem', color: (t) => t.irome.heroTextSoft, wordBreak: 'break-all', textAlign: 'left' }}>
                 {cardSymbol} {t('home.balance_ribbon')}
               </Typography>
               <Tooltip title={balanceHidden ? t('home.balance_reveal') : t('home.balance_hide')}>
                 <IconButton size="small" onClick={toggleBalanceHidden} aria-label={balanceHidden ? t('home.balance_reveal') : t('home.balance_hide')} aria-pressed={balanceHidden} sx={{ color: (t) => t.irome.heroTextSoft, p: 0.25 }}>
-                  {balanceHidden ? <VisibilityOutlinedIcon sx={{ fontSize: 18 }} /> : <VisibilityOffOutlinedIcon sx={{ fontSize: 18 }} />}
+                  {balanceHidden ? <VisibilityOutlinedIcon sx={{ fontSize: 20 }} /> : <VisibilityOffOutlinedIcon sx={{ fontSize: 20 }} />}
                 </IconButton>
               </Tooltip>
               </Box>
@@ -508,12 +508,12 @@ export default function Home() {
                 </Typography>
               )}
               {cardOthers > 0 && (
-                <Typography sx={{ fontSize: '0.8rem', color: (t) => t.irome.heroTextSoft, mt: 0.5 }}>
+                <Typography sx={{ fontSize: '0.87rem', color: (t) => t.irome.heroTextSoft, mt: 0.5 }}>
                   {t('home.other_mosaics', { count: cardOthers })}
                 </Typography>
               )}
               {balanceFailed && (
-                <Typography sx={{ fontSize: '0.75rem', color: (t) => t.irome.heroText, mt: 0.5 }}>
+                <Typography sx={{ fontSize: '0.82rem', color: (t) => t.irome.heroText, mt: 0.5 }}>
                   {t(chain === 'nem' ? 'home.balance_failed_nem' : 'home.balance_failed')}
                 </Typography>
               )}

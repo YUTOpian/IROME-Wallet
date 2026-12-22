@@ -124,7 +124,7 @@ function HistoryRow({ item, onOpen, trust, peerName, socialImage, t }: {
   const height = item.status === 'confirmed' && item.height ? item.height : '';
   const peerFull = peer ? (peer.startsWith('@') ? peer : prettyChainAddress(peer)) : '';
   const lockIcon = isTransfer && item.encryptedMessage
-    ? <LockOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary', alignSelf: 'center' }} titleAccess={t('transaction.message_is_encrypted')} />
+    ? <LockOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary', alignSelf: 'center' }} titleAccess={t('transaction.message_is_encrypted')} />
     : null;
   const amountNode = amount ? (
     <>
@@ -134,7 +134,7 @@ function HistoryRow({ item, onOpen, trust, peerName, socialImage, t }: {
     </>
   ) : encryptedOnly ? (
     <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
-      <LockOutlinedIcon sx={{ fontSize: 16 }} />{t('transaction.message_is_encrypted')}
+      <LockOutlinedIcon sx={{ fontSize: 18 }} />{t('transaction.message_is_encrypted')}
     </Typography>
   ) : null;
   const fromTo = isTransfer ? `${item.isReception ? t('history.from') : t('history.to')}  ` : '';
@@ -246,7 +246,7 @@ export default function HistoryList({ items, onOpen }: { items: HistoryItem[]; o
       <Box
         sx={(theme) => ({
           display: { xs: 'none', md: 'grid' }, gridTemplateColumns: ROW_COLUMNS, columnGap: 1.5, px: 1.5, py: 1,
-          fontWeight: 700, fontSize: '0.85rem', color: 'text.secondary', borderBottom: `1px solid ${theme.palette.divider}`,
+          fontWeight: 700, fontSize: '0.92rem', color: 'text.secondary', borderBottom: `1px solid ${theme.palette.divider}`,
         })}
       >
         <span />

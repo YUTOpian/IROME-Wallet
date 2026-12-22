@@ -66,13 +66,13 @@ export default function AggregateUriDialog({ open, onClose, items, wallet, feeSp
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle sx={{ fontWeight: 'bold' }}>{t('aggregate_uri.title')}</DialogTitle>
       <DialogContent>
-        <Typography sx={{ color: 'text.secondary', fontSize: 12, mb: 1.5 }}>{t('aggregate_uri.hint', { count: items.length })}</Typography>
-        {items.length === 0 && <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{t('aggregate_uri.empty')}</Typography>}
-        {items.length > 0 && failed && <Typography sx={{ color: 'error.main', fontSize: 13 }}>{t('aggregate_uri.build_failed')}</Typography>}
-        {items.length > 0 && !failed && uri === '' && <Typography sx={{ color: 'text.secondary', fontSize: 13 }}>{t('common.loading')}</Typography>}
+        <Typography sx={{ color: 'text.secondary', fontSize: 14, mb: 1.5 }}>{t('aggregate_uri.hint', { count: items.length })}</Typography>
+        {items.length === 0 && <Typography sx={{ color: 'text.secondary', fontSize: 15 }}>{t('aggregate_uri.empty')}</Typography>}
+        {items.length > 0 && failed && <Typography sx={{ color: 'error.main', fontSize: 15 }}>{t('aggregate_uri.build_failed')}</Typography>}
+        {items.length > 0 && !failed && uri === '' && <Typography sx={{ color: 'text.secondary', fontSize: 15 }}>{t('common.loading')}</Typography>}
         {uri !== '' && (
           <>
-            <Box sx={{ fontFamily: 'monospace', fontSize: 11, wordBreak: 'break-all', maxHeight: 160, overflowY: 'auto', p: 1, borderRadius: cardRadius, bgcolor: 'action.hover', userSelect: 'all' }}>
+            <Box sx={{ fontFamily: 'monospace', fontSize: 13, wordBreak: 'break-all', maxHeight: 160, overflowY: 'auto', p: 1, borderRadius: cardRadius, bgcolor: 'action.hover', userSelect: 'all' }}>
               {uri}
             </Box>
             <Button size="small" sx={{ mt: 1 }} onClick={onCopy}>{copied ? t('txuri.copied') : t('txuri.copy')}</Button>
@@ -83,10 +83,10 @@ export default function AggregateUriDialog({ open, onClose, items, wallet, feeSp
                 </Box>
               </Box>
             ) : (
-              <Typography sx={{ color: 'text.secondary', fontSize: 12, mt: 1 }}>{t('txuri.qr_too_long')}</Typography>
+              <Typography sx={{ color: 'text.secondary', fontSize: 14, mt: 1 }}>{t('txuri.qr_too_long')}</Typography>
             )}
-            <Typography sx={{ color: 'text.secondary', fontSize: 11, mt: 1.5 }}>{t(bonded ? 'aggregate_uri.deadline_note_bonded' : 'txuri.deadline_note')}</Typography>
-            {bonded && <Typography sx={{ color: 'text.secondary', fontSize: 11, mt: 0.5 }}>{t('aggregate_uri.bonded_note')}</Typography>}
+            <Typography sx={{ color: 'text.secondary', fontSize: 13, mt: 1.5 }}>{t(bonded ? 'aggregate_uri.deadline_note_bonded' : 'txuri.deadline_note')}</Typography>
+            {bonded && <Typography sx={{ color: 'text.secondary', fontSize: 13, mt: 0.5 }}>{t('aggregate_uri.bonded_note')}</Typography>}
           </>
         )}
       </DialogContent>

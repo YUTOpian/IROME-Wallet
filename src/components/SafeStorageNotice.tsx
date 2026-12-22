@@ -65,8 +65,8 @@ export default function SafeStorageNotice({ onDone, onBack, exportWalletId, expo
           <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 1.75 }}>
             {points.map((line, i) => (
               <Box key={i} component="li" sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
-                <CheckCircleOutlineIcon aria-hidden sx={{ flex: 'none', mt: '3px', fontSize: 20, color: 'primary.main' }} />
-                <Typography component="span" sx={{ fontSize: 15, lineHeight: 1.8, minWidth: 0 }}>{line}</Typography>
+                <CheckCircleOutlineIcon aria-hidden sx={{ flex: 'none', mt: '3px', fontSize: 22, color: 'primary.main' }} />
+                <Typography component="span" sx={{ fontSize: 17, lineHeight: 1.8, minWidth: 0 }}>{line}</Typography>
               </Box>
             ))}
           </Box>

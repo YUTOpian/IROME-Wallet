@@ -218,7 +218,7 @@ function NemMosaicSupply({ initialMosaicId, onDone, onSent }: NemMosaicSupplyPro
         {infoLoading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={22} /></Box>
         ) : (
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 3, rowGap: 0.75, mb: 2, fontSize: 14 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 3, rowGap: 0.75, mb: 2, fontSize: 16 }}>
             <Box sx={{ color: 'text.secondary' }}>{t('nemmosaic.supply_now')}</Box>
             <Box sx={{ fontWeight: 'bold', wordBreak: 'break-all' }}>{show(current)}</Box>
             <Box sx={{ color: 'text.secondary' }}>{t('mosaic.supply_held')}</Box>

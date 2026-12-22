@@ -145,7 +145,7 @@ export default function NemMosaicList({ initialTab = 'held', initialEditId = nul
   );
 
   const idLink = (m: NemRow) => (
-    <MuiLink href={nemExplorerMosaicUrl(m.id)} target="_blank" rel="noopener" underline="hover" sx={{ fontFamily: 'monospace', fontSize: 13, wordBreak: 'break-all' }}>{m.id}</MuiLink>
+    <MuiLink href={nemExplorerMosaicUrl(m.id)} target="_blank" rel="noopener" underline="hover" sx={{ fontFamily: 'monospace', fontSize: 15, wordBreak: 'break-all' }}>{m.id}</MuiLink>
   );
 
   // Back to the created list (after creating a mosaic): shown again and reloaded so the new mosaic can appear.
@@ -219,7 +219,7 @@ export default function NemMosaicList({ initialTab = 'held', initialEditId = nul
                   </Box>
                   {m.description && <Typography variant="body2" sx={{ color: 'text.secondary', wordBreak: 'break-all', mt: 0.5 }}>{m.description}</Typography>}
                   <Typography sx={{ mt: 1, fontSize: '1.2rem', fontWeight: 'bold', color: 'primary.main' }}><Amount text={m.balance} /></Typography>
-                  <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 2, rowGap: 0.25, mt: 1, fontSize: 13 }}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 2, rowGap: 0.25, mt: 1, fontSize: 15 }}>
                     <Box sx={{ color: 'text.secondary' }}>{t('mosaic.table_supply')}</Box><Box sx={{ textAlign: 'right' }}>{m.supply !== null ? <Amount text={m.supply} /> : '–'}</Box>
                     <Box sx={{ color: 'text.secondary' }}>{t('mosaic.table_divisibility')}</Box><Box sx={{ textAlign: 'right' }}>{m.divisibility}</Box>
                   </Box>

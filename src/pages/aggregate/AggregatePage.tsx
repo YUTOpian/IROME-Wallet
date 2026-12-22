@@ -314,7 +314,7 @@ export default function AggregatePage() {
                   <Box key={item.uid}>
                     {i > 0 && <Divider />}
                     <Box sx={{ py: 1.5 }}>
-                      <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{i + 1}. {title}</Typography>
+                      <Typography sx={{ color: 'primary.main', fontSize: '0.92rem', mb: 0.5 }}>{i + 1}. {title}</Typography>
                       {lines.map((line, j) => <Typography key={j} sx={{ ...mono, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{line}</Typography>)}
                     </Box>
                   </Box>
@@ -368,7 +368,7 @@ export default function AggregatePage() {
                     aria-selected={selected}
                     onClick={() => { setFormKind(k); setFormNonce((n) => n + 1); }}
                     sx={{
-                      px: 2, py: 1.5, fontSize: '0.875rem', fontWeight: 700, whiteSpace: 'nowrap',
+                      px: 2, py: 1.5, fontSize: '0.95rem', fontWeight: 700, whiteSpace: 'nowrap',
                       color: selected ? 'primary.main' : 'text.disabled',
                       borderBottom: 2, borderColor: selected ? 'primary.main' : 'transparent',
                       '&:hover': { bgcolor: 'action.hover' },

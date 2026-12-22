@@ -30,7 +30,7 @@ export function MosaicValue({ symbol, sub }: { symbol: ReactNode; sub?: ReactNod
   return (
     <Box sx={{ minWidth: 0 }}>
       <Typography noWrap sx={{ fontWeight: 'bold' }}>{symbol}</Typography>
-      {sub !== undefined && sub !== null && sub !== '' && <Typography noWrap sx={{ color: 'text.secondary', fontSize: 13 }}>{sub}</Typography>}
+      {sub !== undefined && sub !== null && sub !== '' && <Typography noWrap sx={{ color: 'text.secondary', fontSize: 15 }}>{sub}</Typography>}
     </Box>
   );
 }
@@ -41,7 +41,7 @@ export function MosaicMenuItem({ value, symbol, sub }: { value: string; symbol: 
     <MenuItem value={value} sx={{ gap: 1.5 }}>
       <Box sx={{ minWidth: 0 }}>
         <Typography noWrap sx={{ fontWeight: 'bold' }}>{symbol}</Typography>
-        {sub !== undefined && sub !== null && sub !== '' && <Typography noWrap sx={{ color: 'text.secondary', fontSize: 12 }}>{sub}</Typography>}
+        {sub !== undefined && sub !== null && sub !== '' && <Typography noWrap sx={{ color: 'text.secondary', fontSize: 14 }}>{sub}</Typography>}
       </Box>
     </MenuItem>
   );

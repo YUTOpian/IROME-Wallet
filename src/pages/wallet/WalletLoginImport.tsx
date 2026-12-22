@@ -440,7 +440,7 @@ export default function WalletLoginImport() {
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => focusedIndex !== null && pickSuggestion(focusedIndex, word)}
                 >
-                  <ListItemText primary={word} slotProps={{ primary: { sx: { fontSize: 15 } } }} />
+                  <ListItemText primary={word} slotProps={{ primary: { sx: { fontSize: 17 } } }} />
                 </ListItemButton>
               ))}
             </List>
@@ -461,7 +461,7 @@ export default function WalletLoginImport() {
         </Box>
 
         {mode === 'mnemonic' && key.length > 0 && !isValidInput && (
-          <Typography align="center" sx={{ color: 'error.main', fontSize: 12 }}>{t('wallet.invalid_mnemonic')}</Typography>
+          <Typography align="center" sx={{ color: 'error.main', fontSize: 14 }}>{t('wallet.invalid_mnemonic')}</Typography>
         )}
 
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mt: 2 }}>

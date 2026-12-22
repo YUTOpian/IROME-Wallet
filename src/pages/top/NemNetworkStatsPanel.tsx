@@ -63,7 +63,7 @@ export default function NemNetworkStatsPanel() {
       <StatGrid columns={4}>
         <StatTile label={t('harvest.net_node_name')}><Box component="span" sx={{ fontSize: '0.95rem' }}>{stats.nodeName ?? '–'}</Box></StatTile>
         <StatTile label={t('harvest.net_node_version')}>{stats.nodeVersion ?? '–'}</StatTile>
-        <StatTile label={t('harvest.nem_net_platform')}><Box component="span" sx={{ fontSize: '0.85rem' }}>{stats.nodePlatform ?? '–'}</Box></StatTile>
+        <StatTile label={t('harvest.nem_net_platform')}><Box component="span" sx={{ fontSize: '0.92rem' }}>{stats.nodePlatform ?? '–'}</Box></StatTile>
         <StatTile label={t('harvest.net_node_health')}>
           {stats.nodeHealthy === null ? '–' : stats.nodeHealthy ? t('harvest.net_health_ok') : t('harvest.net_health_ng')}
         </StatTile>

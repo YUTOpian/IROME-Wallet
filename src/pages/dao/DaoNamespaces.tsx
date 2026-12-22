@@ -130,7 +130,7 @@ const RenewNamespace = withFormReset<{ ns: OwnedNamespace; onBack: () => void }>
   return (
     <SectionCard title={t('dao.nsx_renew_title', { name: ns.name })}>
       <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.5 }}>{t('dao.nsx_renew_lead')}</Typography>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 3, rowGap: 0.75, mb: 1.5, fontSize: 14, alignItems: 'center' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 3, rowGap: 0.75, mb: 1.5, fontSize: 16, alignItems: 'center' }}>
         <Box sx={{ color: 'text.secondary' }}>{t('namespace.renew_current_expiry')}</Box>
         <Box sx={{ fontWeight: 'bold' }}>
           {date(ns.expiresAtMs)}

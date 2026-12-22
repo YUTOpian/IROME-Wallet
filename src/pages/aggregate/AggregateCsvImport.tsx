@@ -268,7 +268,7 @@ export default function AggregateCsvImport({ ctx, full, onAdd }: Props) {
                       : p.warnings.length > 0 ? <WarningAmberIcon color="warning" fontSize="small" sx={{ mt: 0.25 }} />
                         : <CheckCircleOutlinedIcon color="success" fontSize="small" sx={{ mt: 0.25 }} />}
                     <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                      <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>
+                      <Typography sx={{ fontSize: '0.87rem', color: 'text.secondary' }}>
                         {t('aggregate.csv_row_title', { line: p.row.line })}{p.row.label !== '' ? ` · ${p.row.label}` : ''}
                       </Typography>
                       {recipient !== '' && <Typography variant="body2" sx={mono}>{recipient}</Typography>}

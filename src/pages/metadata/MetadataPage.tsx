@@ -674,7 +674,7 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
                           target="_blank"
                           rel="noopener"
                           underline="hover"
-                          sx={{ display: 'block', fontFamily: 'monospace', fontSize: '0.85rem', wordBreak: 'break-all' }}
+                          sx={{ display: 'block', fontFamily: 'monospace', fontSize: '0.92rem', wordBreak: 'break-all' }}
                         >
                           {group.source}
                         </Link>

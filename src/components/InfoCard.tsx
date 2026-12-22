@@ -50,19 +50,19 @@ export default function InfoCard({ title, mono, value, caption, selected, onClic
         sx={{ px: 1.75, py: 1.5 }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-          <Typography sx={{ fontWeight: 800, fontSize: 16, color: 'text.primary', wordBreak: 'break-word' }}>{title}</Typography>
+          <Typography sx={{ fontWeight: 800, fontSize: { xs: 16, sm: 18 }, color: 'text.primary', overflowWrap: 'anywhere' }}>{title}</Typography>
           {action}
         </Box>
         {mono && (
-          <Typography sx={{ mt: 1, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 11.5, color: 'text.secondary', wordBreak: 'break-all' }}>
+          <Typography sx={{ mt: 1, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 14, color: 'text.secondary', wordBreak: 'break-all' }}>
             {mono}
           </Typography>
         )}
         {value !== undefined && (
-          <Typography sx={{ mt: 1.25, fontWeight: 800, fontSize: 20, color: 'primary.main', lineHeight: 1.2 }}>{value}</Typography>
+          <Typography sx={{ mt: 1.25, fontWeight: 800, fontSize: 22, color: 'primary.main', lineHeight: 1.2 }}>{value}</Typography>
         )}
         {caption && (
-          <Typography sx={{ mt: 0.25, fontSize: 14, color: 'text.secondary', wordBreak: 'break-all' }}>{caption}</Typography>
+          <Typography sx={{ mt: 0.25, fontSize: 16, color: 'text.secondary', overflowWrap: 'anywhere' }}>{caption}</Typography>
         )}
       </Box>
       {footer && <Box onClick={(e) => e.stopPropagation()} sx={{ px: 1, pb: 1, display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 0.5 }}>{footer}</Box>}

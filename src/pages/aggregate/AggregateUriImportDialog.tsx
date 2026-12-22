@@ -53,7 +53,7 @@ export default function AggregateUriImportDialog({ open, onClose, wallet, existi
     <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
       <DialogTitle sx={{ fontWeight: 'bold' }}>{t('aggregate_uri.import_title')}</DialogTitle>
       <DialogContent>
-        <Typography sx={{ color: 'text.secondary', fontSize: 12, mb: 1.5 }}>{t('aggregate_uri.import_hint')}</Typography>
+        <Typography sx={{ color: 'text.secondary', fontSize: 14, mb: 1.5 }}>{t('aggregate_uri.import_hint')}</Typography>
         <TextField
           fullWidth
           multiline
@@ -62,7 +62,7 @@ export default function AggregateUriImportDialog({ open, onClose, wallet, existi
           value={text}
           onChange={(e) => { setText(e.target.value); setError(''); }}
           placeholder="web+symbol://transaction?data=…"
-          slotProps={{ input: { sx: { fontFamily: 'monospace', fontSize: 12 } }, htmlInput: { 'aria-label': t('aggregate_uri.import_title'), spellCheck: false } }}
+          slotProps={{ input: { sx: { fontFamily: 'monospace', fontSize: 14 } }, htmlInput: { 'aria-label': t('aggregate_uri.import_title'), spellCheck: false } }}
         />
         {error !== '' && <Alert severity="error" sx={{ mt: 1.5 }}>{error}</Alert>}
       </DialogContent>

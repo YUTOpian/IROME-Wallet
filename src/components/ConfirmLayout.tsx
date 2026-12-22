@@ -62,7 +62,7 @@ export default function ConfirmLayout({ rows, costTitle, top, extra, below, foot
           <Box sx={{ ...cardSx, px: { xs: 2.5, md: 4 }, py: { xs: 2.5, md: 3.5 } }}>
             {headline && (
               <>
-                <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{headline.label}</Typography>
+                <Typography sx={{ color: 'primary.main', fontSize: '0.92rem', mb: 0.5 }}>{headline.label}</Typography>
                 <Typography sx={{ fontSize: headline.value.length > 24 ? { xs: '1.2rem', md: '1.4rem' } : { xs: '1.6rem', md: '2rem' }, fontWeight: 'bold', lineHeight: 1.4, wordBreak: 'break-all', whiteSpace: 'pre-wrap', mb: detailRows.length > 0 ? 2.5 : 0 }}>
                   {headline.value}
                 </Typography>
@@ -73,7 +73,7 @@ export default function ConfirmLayout({ rows, costTitle, top, extra, below, foot
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, columnGap: 4, rowGap: 2.5, mt: headline ? 2.5 : 0 }}>
                 {detailRows.map((row, i) => (
                   <Box key={`${row.label}-${i}`} sx={{ gridColumn: isWide(row) || row.big ? { sm: '1 / -1' } : undefined, minWidth: 0 }}>
-                    <Typography sx={{ color: 'primary.main', fontSize: '0.85rem', mb: 0.5 }}>{row.label}</Typography>
+                    <Typography sx={{ color: 'primary.main', fontSize: '0.92rem', mb: 0.5 }}>{row.label}</Typography>
                     <Typography sx={{ fontSize: row.big ? '1.2rem' : '1rem', fontWeight: row.big ? 'bold' : 'normal', lineHeight: 1.5, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
                       {row.value}
                     </Typography>

@@ -30,6 +30,7 @@ import { planApproval } from '../../lib/symbol/multisigTree';
 import type { ApprovalPlan } from '../../lib/symbol/multisigTree';
 import { NEM_DNS_FIELDS, nemDnsMessageBytes, nemDnsSiteUrl } from '../../lib/nem/dns';
 import type { NemDnsField } from '../../lib/nem/dns';
+import { SymbolFamilyTree } from '../../components/ChainNamespaceTrees';
 import { useAppStore } from '../../store/appStore';
 import { EmptyPanel, FormStack, TwoColumns } from '../../components/DesktopPage';
 import { Field, FlatSectionsContext, SectionCard, SeparateCardsContext, ValueBox, xymText } from '../multisig/parts';
@@ -126,6 +127,10 @@ export function SearchPanel({ initialName }: { initialName: string }) {
               <InfoRow label={t('nemdns.pointer_address')}>
                 <Box component="span" sx={{ fontFamily: 'monospace' }}>{prettyAddress(result.pointerAddress)}</Box>
               </InfoRow>
+            </SectionCard>
+
+            <SectionCard title={t('namespace.tree_title')}>
+              <SymbolFamilyTree name={result.namespace} />
             </SectionCard>
 
             {found === null ? (

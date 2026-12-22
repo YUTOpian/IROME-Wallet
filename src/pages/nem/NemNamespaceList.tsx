@@ -9,6 +9,7 @@ import AddCircleIcon from '@mui/icons-material/AddCircle';
 import LanguageOutlinedIcon from '@mui/icons-material/LanguageOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import TabCard from '../../components/TabCard';
+import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import AutorenewIcon from '@mui/icons-material/Autorenew';
 import CloseIcon from '@mui/icons-material/Close';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -22,6 +23,7 @@ import { useNoKey } from '../../hooks/useWatchOnly';
 import { ConfigurePanel, SearchPanel } from './NemDns';
 import NemNamespaceRegister from './NemNamespaceRegister';
 import NemNamespaceRenew from './NemNamespaceRenew';
+import { NemNamespaceTree } from '../../components/ChainNamespaceTrees';
 import { renewableNemNamespaces } from '../../lib/nem/namespaceRenew';
 import { cardRadius } from '../../theme/cardRadius';
 
@@ -60,6 +62,8 @@ export default function NemNamespaceList({ initialTab = 'held' }: { initialTab?:
   // Registrations announced but not yet confirmed (in the node's unconfirmed pool).
   const [pending, setPending] = useState<string[]>([]);
   const [showExpired, setShowExpired] = useState(false);
+  // ツリー表示のポップアップ：開いた行のネームスペース（その名前のルートの下を、ルートから枝分かれする形で見せる）。null = 閉じている。
+  const [treeName, setTreeName] = useState<string | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
 
   const load = useCallback(async (silent?: unknown) => {
@@ -120,10 +124,19 @@ export default function NemNamespaceList({ initialTab = 'held' }: { initialTab?:
     : dash);
 
   const nameLink = (r: NemOwnedNamespace) => (
-    <MuiLink href={nemExplorerNamespaceUrl(r.name)} target="_blank" rel="noopener" underline="hover" sx={{ fontFamily: 'monospace', fontSize: 13, wordBreak: 'break-all' }}>{r.name}</MuiLink>
+    <MuiLink href={nemExplorerNamespaceUrl(r.name)} target="_blank" rel="noopener" underline="hover" sx={{ fontFamily: 'monospace', fontSize: 15, wordBreak: 'break-all' }}>{r.name}</MuiLink>
   );
   const kindBadge = (r: NemOwnedNamespace) => (
     <Chip size="small" variant="outlined" label={r.depth === 1 ? t('nemns.root_badge') : t('nemns.child_badge')} sx={{ height: 20 }} />
+  );
+
+  // この行のネームスペースがあるルートの下を、ツリーで見る（ポップアップ）。
+  const treeButton = (r: { name: string }) => (
+    <Tooltip title={t('namespace.view_tree')}>
+      <IconButton size="small" color="primary" aria-label={`${t('namespace.view_tree')} ${r.name}`} onClick={() => setTreeName(r.name)}>
+        <AccountTreeOutlinedIcon fontSize="small" />
+      </IconButton>
+    </Tooltip>
   );
 
   // Back to the owned list (after a registration): shown again and reloaded so the new namespace can appear.
@@ -174,7 +187,7 @@ export default function NemNamespaceList({ initialTab = 'held' }: { initialTab?:
             <Box sx={{ display: 'flex', alignItems: 'center', columnGap: 2 }}>
               <FormControlLabel
                 control={<Checkbox size="small" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />}
-                label={<Typography sx={{ fontSize: 13 }}>{t('namespace.show_expired')}</Typography>}
+                label={<Typography sx={{ fontSize: 15 }}>{t('namespace.show_expired')}</Typography>}
                 sx={{ mr: 0 }}
               />
               <Tooltip title={t('namespace.refresh')}>
@@ -209,11 +222,11 @@ export default function NemNamespaceList({ initialTab = 'held' }: { initialTab?:
                     <Typography component="div" sx={{ fontWeight: 'bold', minWidth: 0 }}>{nameLink(r)}</Typography>
                     {kindBadge(r)}
                   </Box>
-                  <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 2, rowGap: 0.25, mt: 1, fontSize: 13 }}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 2, rowGap: 0.25, mt: 1, fontSize: 15 }}>
                     <Box sx={{ color: 'text.secondary' }}>{t('namespace.table_expiry')}</Box><Box sx={{ textAlign: 'right' }}>{expiry(r)}</Box>
                     <Box sx={{ color: 'text.secondary' }}>{t('namespace.table_expired')}</Box><Box sx={{ textAlign: 'right' }}>{expiredMark(r)}</Box>
                   </Box>
-                  {renewButton(r) && <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.5 }}>{renewButton(r)}</Box>}
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.5 }}>{treeButton(r)}{renewButton(r)}</Box>
                 </Card>
               ))}
             </Box>
@@ -227,7 +240,7 @@ export default function NemNamespaceList({ initialTab = 'held' }: { initialTab?:
                     <TableCell>{t('nemns.type_label')}</TableCell>
                     {sortHead('expiry', t('namespace.table_expiry'))}
                     <TableCell>{t('namespace.table_expired')}</TableCell>
-                    {!watchOnly && <TableCell />}
+                    <TableCell />
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -237,7 +250,7 @@ export default function NemNamespaceList({ initialTab = 'held' }: { initialTab?:
                       <TableCell>{kindBadge(r)}</TableCell>
                       <TableCell>{expiry(r)}</TableCell>
                       <TableCell>{expiredMark(r)}</TableCell>
-                      {!watchOnly && <TableCell align="right" sx={{ py: 0 }}>{renewButton(r)}</TableCell>}
+                      <TableCell align="right" sx={{ py: 0, whiteSpace: 'nowrap' }}>{treeButton(r)}{renewButton(r)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -249,6 +262,16 @@ export default function NemNamespaceList({ initialTab = 'held' }: { initialTab?:
       </TabCard>
 
       {/* ネームスペースの更新: ポップアップ（送信すると閉じて、一覧を読み込み直す） */}
+      <Dialog open={treeName !== null} onClose={() => setTreeName(null)} fullWidth maxWidth="lg" scroll="paper" fullScreen={compact}>
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 1 }}>
+          {t('namespace.tree_title')}
+          <IconButton aria-label={t('common.close')} onClick={() => setTreeName(null)}><CloseIcon /></IconButton>
+        </DialogTitle>
+        <Box sx={{ overflowY: 'auto', px: 2, pb: 2 }}>
+          {treeName !== null && <NemNamespaceTree rows={rows.filter((x) => x.name === treeName.split('.')[0] || x.name.startsWith(`${treeName.split('.')[0]}.`))} highlight={treeName} />}
+        </Box>
+      </Dialog>
+
       <Dialog open={renewName !== null} onClose={() => setRenewName(null)} fullWidth maxWidth="sm" scroll="paper" fullScreen={compact}>
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 1 }}>
           {t('nemns.renew_title')}

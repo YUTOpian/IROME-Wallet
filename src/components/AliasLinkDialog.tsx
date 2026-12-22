@@ -179,7 +179,7 @@ export default function AliasLinkDialog({ open, onClose, account, target, onChan
                 <Box key={row.label}>
                   {i > 0 && <Divider />}
                   <Box sx={{ py: 1.25 }}>
-                    <Typography sx={{ color: 'primary.main', fontSize: '0.8rem', mb: 0.25 }}>{row.label}</Typography>
+                    <Typography sx={{ color: 'primary.main', fontSize: '0.87rem', mb: 0.25 }}>{row.label}</Typography>
                     <Typography sx={{ fontSize: row.big ? '1.15rem' : '0.95rem', fontWeight: row.big ? 'bold' : 'normal', wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
                       {row.value}
                     </Typography>

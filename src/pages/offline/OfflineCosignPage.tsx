@@ -45,7 +45,7 @@ const DETAIL_ROW_SX = { fontSize: '0.95rem', whiteSpace: 'pre-wrap', ...mono } a
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Box sx={{ py: 1 }}>
-      <Typography sx={{ color: 'primary.main', fontSize: '0.8rem' }}>{label}</Typography>
+      <Typography sx={{ color: 'primary.main', fontSize: '0.87rem' }}>{label}</Typography>
       <Typography component="div" sx={DETAIL_ROW_SX}>{children}</Typography>
     </Box>
   );

@@ -161,7 +161,7 @@ export default function MosaicList({ initialTab = 'held' }: { initialTab?: Mosai
   );
 
   const idLink = (r: MosaicRow) => (
-    <MuiLink href={explorerMosaicUrl(r.id)} target="_blank" rel="noopener" underline="hover" sx={{ fontFamily: 'monospace', fontSize: 13 }}>{r.id}</MuiLink>
+    <MuiLink href={explorerMosaicUrl(r.id)} target="_blank" rel="noopener" underline="hover" sx={{ fontFamily: 'monospace', fontSize: 15 }}>{r.id}</MuiLink>
   );
 
   // Back to the held list (after creating a mosaic): shown again and reloaded so the new mosaic can appear.
@@ -188,7 +188,7 @@ export default function MosaicList({ initialTab = 'held' }: { initialTab?: Mosai
           {!watchOnly && <Button size="small" startIcon={<DataObjectOutlinedIcon />} onClick={() => setMetadataDialog({})}>{t('mosaic.add_metadata')}</Button>}
           <FormControlLabel
             control={<Checkbox size="small" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />}
-            label={<Typography sx={{ fontSize: 13 }}>{t('mosaic.show_expired')}</Typography>}
+            label={<Typography sx={{ fontSize: 15 }}>{t('mosaic.show_expired')}</Typography>}
             sx={{ mr: 0 }}
           />
           <Tooltip title={t('mosaic.refresh')}>
@@ -220,7 +220,7 @@ export default function MosaicList({ initialTab = 'held' }: { initialTab?: Mosai
                   <Box sx={{ display: 'flex', flexShrink: 0 }}>{aliasButton(r)}{supplyButton(r)}</Box>
                 </Box>
                 <Typography sx={{ mt: 1, fontSize: '1.2rem', fontWeight: 'bold', color: 'primary.main' }}><Amount text={r.balance} /></Typography>
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 2, rowGap: 0.25, mt: 1, fontSize: 13 }}>
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', overflowWrap: 'anywhere', columnGap: 2, rowGap: 0.25, mt: 1, fontSize: 15 }}>
                   <Box sx={{ color: 'text.secondary' }}>{t('mosaic.table_supply')}</Box><Box sx={{ textAlign: 'right' }}><Amount text={r.supplyText} /></Box>
                   <Box sx={{ color: 'text.secondary' }}>{t('mosaic.table_expiry')}</Box><Box sx={{ textAlign: 'right' }}>{expiry(r)}</Box>
                   <Box sx={{ color: 'text.secondary' }}>{t('mosaic.table_divisibility')}</Box><Box sx={{ textAlign: 'right' }}>{r.divisibility}</Box>

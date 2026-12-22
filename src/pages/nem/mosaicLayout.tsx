@@ -35,7 +35,7 @@ export function ReadOnlyValue({ value, unit, mono = false, bold = false }: { val
   return (
     <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, bgcolor: 'action.hover', borderBottom: 1, borderColor: 'divider', px: 1.5, py: 0.9, minHeight: 36, boxSizing: 'border-box', maxWidth: 508 }}>
       <Typography sx={{ fontSize: mono ? '0.85rem' : '0.95rem', fontFamily: mono ? 'monospace' : undefined, fontWeight: bold ? 'bold' : 'normal', wordBreak: 'break-all' }}>{value}</Typography>
-      {unit && <Typography sx={{ fontSize: '0.8rem', fontWeight: 'bold', whiteSpace: 'nowrap', color: 'text.secondary' }}>{unit}</Typography>}
+      {unit && <Typography sx={{ fontSize: '0.87rem', fontWeight: 'bold', whiteSpace: 'nowrap', color: 'text.secondary' }}>{unit}</Typography>}
     </Box>
   );
 }
