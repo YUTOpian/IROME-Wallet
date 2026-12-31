@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, IconButton, InputAdornment, ListItemButton, Paper, Snackbar, Switch, Tab, Tabs, Typography, alpha, useMediaQuery, useTheme } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import { cardRadius } from '../../theme/cardRadius';
@@ -47,13 +46,13 @@ function FieldRow({ label, children, editLabel, onEdit, extraAction }: { label: 
 
 /**
  * マイ連絡先：連絡先（名前・アドレス・メール・電話・メモ）をホワイトリスト / ブラックリストに分けて持つ。JSONのバックアップとインポート。
- * 「アカウント」画面の「マイ連絡先」として出す（見出しの切り替えは `switcher`）（以前は独立したメニューだった）。
- * `picking`（送金フォームのマイ連絡先ボタンから `/account?tab=addressbook&pick=1` で開く）のときも、見た目はふだんのマイ連絡先と同じ（左に一覧、右に連絡先情報）だが、見出しは「マイ連絡先」だけで、マイアカウントへは切り替えられない。連絡先を選んで「送金する」を押すと、そのアドレスを送金フォームに入れて Home に戻る。
+ * メニューの「アドレス帳」の画面（/account）。
+ * `picking`（送金フォームのマイ連絡先ボタンから `/account?tab=addressbook&pick=1` で開く）のときも、見た目はふだんのマイ連絡先と同じ（左に一覧、右に連絡先情報）。連絡先を選んで「送金する」を押すと、そのアドレスを送金フォームに入れて Home に戻る。
  *
  * 広い画面では、公式のSymbolウォレットの「マイ連絡先」と同じく、左に一覧（ホワイトリスト / ブラックリストのタブ、下に追加とインポート）、
  * 右に選んだ連絡先の詳細を並べる。狭い画面では一覧だけで、連絡先を押すと詳細がダイアログで開く。
  *  */
-export default function AddressBookPanel({ switcher }: { picking?: boolean; switcher?: ReactNode }) {
+export default function AddressBookPanel() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const theme = useTheme();
@@ -210,7 +209,7 @@ export default function AddressBookPanel({ switcher }: { picking?: boolean; swit
         width: showDetailPanel ? 340 : '100%', flexShrink: 0, minHeight: { md: 520 },
       }}
     >
-      {switcher ? <Box sx={{ mb: 1.5 }}>{switcher}</Box> : <Typography sx={{ fontSize: '1.15rem', fontWeight: 700, mb: 1.5, px: 1.5, py: 0.25 }}>{t('addressbook.my_contacts')}</Typography>}
+      <Typography sx={{ fontSize: '1.15rem', fontWeight: 700, mb: 1.5, px: 1.5, py: 0.25 }}>{t('addressbook.my_contacts')}</Typography>
 
       <Tabs value={filter} onChange={(_, v: ContactList) => setFilter(v)} sx={{ mb: 1.5, borderBottom: 1, borderColor: 'divider' }}>
         <Tab value="white" label={t('addressbook.list_white')} sx={{ textTransform: 'none' }} />

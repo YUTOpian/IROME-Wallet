@@ -12,7 +12,7 @@ interface PaperWalletButtonProps {
   source: PaperWalletSource | null;
 }
 
-// "Download paper wallet": a IROME-designed card PDF with the recovery phrase / private key, the
+// "Download paper wallet": a Symne-designed card PDF with the recovery phrase / private key, the
 // matching QR codes and the account's address, built on this device (see lib/paperWallet.ts).
 // The person picks Mainnet or Testnet right before downloading; the sheet is printed for that network.
 export default function PaperWalletButton({ source }: PaperWalletButtonProps) {
@@ -49,7 +49,7 @@ export default function PaperWalletButton({ source }: PaperWalletButtonProps) {
     <Box
       component="section"
       aria-label={t('wallet.paper_wallet_title')}
-      sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mt: 4, mb: 1, mx: 2, p: 2, border: 1, borderColor: 'divider', borderRadius: '16px', bgcolor: 'rgba(255,255,255,0.55)' }}
+      sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mt: 4, mb: 1, mx: 2, p: 2, border: 1, borderColor: (t) => t.irome.line, borderRadius: '16px', bgcolor: (t) => t.irome.cardBg }}
     >
       <Typography align="center" sx={{ fontSize: 17, fontWeight: 700, mb: 1 }}>
         {t('wallet.paper_wallet_title')}

@@ -228,6 +228,7 @@ export default function MultisigTop() {
                 </Typography>
                 <SignerTrustNotice address={p.initiator} sx={{ my: 1 }} />
                 <SignRiskNotice items={p.items} sx={{ mb: 1 }} />
+                {!p.verified && !p.signedByMe && <Alert severity="error" sx={{ mb: 1 }}>{t('multisig.cosign_unverified')}</Alert>}
                 <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
                   {t('multisig.deadline_label')}: {new Date(p.deadlineMs).toLocaleString()} / {t('multisig.cosigned_count', { count: p.cosignedBy })}
                 </Typography>
@@ -240,7 +241,7 @@ export default function MultisigTop() {
                   {p.signedByMe ? (
                     <Chip size="small" color="success" label={t('multisig.signed_by_me')} />
                   ) : (
-                    <Button variant="contained" color="primary" disabled={busy} onClick={async () => {
+                    <Button variant="contained" color="primary" disabled={busy || !p.verified} onClick={async () => {
                       const trust = await checkSignerTrust(p.initiator);
                       if (isUnknownSignerDenied(trust)) setErrorMessage(t('addressbook.signer_unknown_denied'));
                       else if (trust === 'black') setBlockedHash(p.hash);

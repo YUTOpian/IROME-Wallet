@@ -94,7 +94,7 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
   const netCfg = getNetworkConfig(network);
   const activeWatchOnly = useNoKey(true);
   const sssActive = useSssProfile();
-  const watchOnly = targetWallet ? Boolean(targetWallet.noSigner) : activeWatchOnly;
+  const watchOnly = targetWallet ? Boolean(targetWallet.watchOnly) : activeWatchOnly;
   const targetWalletId = targetWallet?.id ?? '';
   const { entries: contacts } = useAddressBook();
 
@@ -480,7 +480,7 @@ export default function RestrictionPage({ embedded = false, wallet: targetWallet
       <Box sx={{ minHeight: embedded ? undefined : '100vh', display: 'flex', flexDirection: 'column' }}>
         {embedded
           ? <Box sx={{ px: { xs: 2, md: 4 }, pt: 1 }}><Button color="inherit" startIcon={<ArrowBackIcon />} onClick={() => setStep('form')}>{t('common.back')}</Button></Box>
-          : <BackButton onBack={() => setStep('form')} back="/account" />}
+          : <BackButton onBack={() => setStep('form')} back="/top" />}
         <ConfirmLayout
           rows={rows}
           costTitle={t('common.fee')}

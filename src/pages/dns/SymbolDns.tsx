@@ -1,3 +1,4 @@
+import { externalSigner } from '../../lib/sss';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LabelWithHint } from '../../components/HintIcon';
 import type { ReactNode } from 'react';
@@ -5,13 +6,10 @@ import { Alert, Box, Button, CircularProgress, MenuItem, Typography } from '@mui
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import SearchIcon from '@mui/icons-material/Search';
-import UsbOutlinedIcon from '@mui/icons-material/UsbOutlined';
 import { useTranslation } from 'react-i18next';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import PasswordDialog from '../../components/PasswordDialog';
 import { SssError, sssErrorKey } from '../../lib/sss';
-import { LedgerError } from '../../lib/ledger/framing';
-import { ensureLedgerConnected, ledgerErrorKey, preferredLedgerLink } from '../../lib/ledger/session';
 import { WalletsHelper } from '../../lib/storage';
 import type { Wallet } from '../../lib/storage';
 import { SymbolSendError, explorerNamespaceUrl, explorerTxUrl, fetchOwnedNamespaces } from '../../lib/symbol/api';
@@ -178,7 +176,7 @@ export function ConfigurePanel() {
   const network = useAppStore((s) => s.network);
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [loading, setLoading] = useState(true);
-  // The multisig accounts this wallet can sign for (not with a Ledger: the aggregate is signed with a key held here).
+  // The multisig accounts this wallet can sign for.
   const [cosigned, setCosigned] = useState<CosignedAccount[]>([]);
   const [ownerAddress, setOwnerAddress] = useState(''); // '' = this account, otherwise a multisig account (address)
   const [ownerKey, setOwnerKey] = useState<string | null>(null);
@@ -205,7 +203,7 @@ export function ConfigurePanel() {
     (async () => {
       const w = await WalletsHelper.getActive();
       if (!w || cancelled) return;
-      if (!w.ledger && !w.sss && !w.watchOnly) {
+      if ((!w.sss || externalSigner() === 'kusabit') && !w.watchOnly) {
         try {
           const list = await fetchCosignedAccounts(w.address);
           if (!cancelled) setCosigned(list);
@@ -292,17 +290,15 @@ export function ConfigurePanel() {
   }, [pointer, tooLong, record, fromMultisig, plan, multisigBonded, multisigSignatures]);
 
   const shownFee = fromMultisig ? (multisigCost ? multisigCost.aggregateFee.fee + multisigCost.lockFee : null) : fee;
-  const ledgerWallet = wallet?.ledger === true;
   const canSend = wallet !== null && !wallet.watchOnly && pointer !== null && !tooLong && !recordLoading && !sending && shownFee !== null && !multisigBlocked;
 
-  const publish = async (privateKey: string, ledgerIndex?: number) => {
+  const publish = async (privateKey: string) => {
     if (wallet === null || pointer === null) return;
     const result = await publishSymbolDns({
       namespace: pointer.namespace,
       record,
       privateKey,
       publicKey: wallet.publicKey,
-      ledgerIndex,
       sss: wallet.sss,
       multisigPublicKey: fromMultisig ? ownerKey ?? undefined : undefined,
       bonded: multisigBonded,
@@ -314,10 +310,6 @@ export function ConfigurePanel() {
   const fail = (e: unknown) => {
     if (e instanceof SssError) {
       setErrorMessage(t(sssErrorKey(e)));
-      return;
-    }
-    if (e instanceof LedgerError) {
-      if (e.kind !== 'no_device') setErrorMessage(t(ledgerErrorKey(e), { chain: 'Symbol' }));
       return;
     }
     console.error('Failed to register the DNS record', e);
@@ -336,23 +328,6 @@ export function ConfigurePanel() {
         return;
       }
       await publish(privateKey);
-    } catch (e) {
-      fail(e);
-    } finally {
-      setSending(false);
-    }
-  };
-
-  // Ledger: the device can only be chosen right after a click, so connect here, then sign.
-  const onLedger = async () => {
-    if (wallet === null) return;
-    if (wallet.accountIndex === null) { setErrorMessage(t('ledger.error_unknown')); return; }
-    const link = preferredLedgerLink();
-    if (link === null) { setErrorMessage(t('ledger.error_unsupported_browser')); return; }
-    setSending(true);
-    try {
-      await ensureLedgerConnected(link);
-      await publish('', wallet.accountIndex);
     } catch (e) {
       fail(e);
     } finally {
@@ -467,15 +442,9 @@ export function ConfigurePanel() {
                 </Alert>
               )}
 
-              {ledgerWallet ? (
-                <Button variant="contained" disabled={!canSend} onClick={() => { void onLedger(); }} startIcon={<UsbOutlinedIcon />} sx={{ mt: 1.5 }}>
-                  {sending ? t('ledger.confirm_on_device') : t('ledger.sign_button')}
-                </Button>
-              ) : (
-                <Button variant="contained" disabled={!canSend} onClick={() => setShowPassword(true)} startIcon={<LockOutlinedIcon />} sx={{ mt: 1.5 }}>
+              <Button variant="contained" disabled={!canSend} onClick={() => setShowPassword(true)} startIcon={<LockOutlinedIcon />} sx={{ mt: 1.5 }}>
                   {sending ? t('nemdns.sending') : t('nemdns.send_button')}
                 </Button>
-              )}
               </SectionCard>
             </>
           )}

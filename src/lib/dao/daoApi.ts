@@ -6,8 +6,8 @@ import { addressBytesToString, addressFromPublicKey, hexToBytes, normalizeAddres
 import { fetchMultisigInfo } from '../symbol/multisigApi';
 import { generateNamespaceId } from 'symbol-sdk/symbol';
 import { getNetworkConfig } from '../symbol/network';
-import { DAO_KEY, MOSAIC_META, VOTE_BOX_KEYS, VOTE_CLOSED_KEY, VOTE_INDEX_FIRST_KEY, hex16, parseDaoAccess, parseVoteMessage, voteTokenHex } from './daoCore';
-import type { DaoAccess, DaoMosaicKind, VoteDoc } from './daoCore';
+import { DAO_KEY, MOSAIC_META, VOTE_BOX_KEYS, VOTE_CLOSED_KEY, VOTE_INDEX_FIRST_KEY, hex16, parseDaoAccess, parseDaoFee, parseVoteMessage, voteTokenHex } from './daoCore';
+import type { DaoAccess, DaoFeePayer, DaoMosaicKind, VoteDoc } from './daoCore';
 import { SOCIAL_METADATA_KEY, parseSocialMetadata } from '../symbol/socialMetadata';
 import type { SocialMetadata } from '../symbol/socialMetadata';
 
@@ -49,6 +49,9 @@ export interface DaoInfo {
   minApproval: number;
   /** ページに入る条件（DAO 自身が付けたメタデータ。無ければ 'id'）。 */
   access: DaoAccess;
+  /** 会員の手数料の負担（DAO 自身が付けたメタデータ。無ければ本人）。'admin' のときは feeFromHeight より後の分を返金する。 */
+  feePayer: DaoFeePayer;
+  feeFromHeight: bigint;
   /** ソーシャルメタデータ（DAO 自身が付けた social_meta_data。無い・形が違うときは null）。 */
   social: SocialMetadata | null;
 }
@@ -108,7 +111,10 @@ export async function fetchDao(publicKey: string): Promise<DaoInfo> {
   // 入る条件は DAO 自身が付けたものだけを読む（管理者が自分の名前で付けた同じキーは無視）。読めなければ、開けてしまわないよう失敗にする。
   const accessRows = await metadataRows(`targetAddress=${address}&sourceAddress=${address}&metadataType=0&scopedMetadataKey=${hex16(DAO_KEY.ACCESS_MODE)}`);
   const access = parseDaoAccess(accessRows.length > 0 ? decode(accessRows[0].metadataEntry.value) : undefined);
+  const feeRows = await metadataRows(`targetAddress=${address}&sourceAddress=${address}&metadataType=0&scopedMetadataKey=${hex16(DAO_KEY.FEE_PAYER)}`);
+  const fee = parseDaoFee(feeRows.length > 0 ? decode(feeRows[0].metadataEntry.value) : undefined);
   return {
+    ...fee,
     id,
     address,
     name: values.get(DAO_KEY.DAO_NAME) ?? '',
@@ -292,6 +298,29 @@ export async function fetchHolders(mosaicId: string, excludeAddress: string): Pr
       const address = addressBytesToString(hexToBytes(row.account.address));
       const amount = row.account.mosaics.find((m) => m.id.toUpperCase() === id)?.amount;
       if (address !== normalizeAddress(excludeAddress) && amount) out.push({ address, amount: BigInt(amount) });
+    }
+    if (res.data.length < PAGE) break;
+  }
+  return out;
+}
+
+export interface MemberBalance {
+  address: string;
+  xym: bigint; // 持っている XYM（最小単位）
+}
+
+/** 会員（ガバナンストークンの保有者）と、それぞれの XYM の残高。一覧の応答に入っているので、1 人ずつは調べない。 */
+export async function fetchMemberBalances(dao: Pick<DaoInfo, 'address' | 'governanceTokenId'>): Promise<MemberBalance[]> {
+  const token = dao.governanceTokenId.toUpperCase();
+  const currency = getNetworkConfig().currencyMosaicId.toUpperCase();
+  const out: MemberBalance[] = [];
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const res = await nodeRequest<{ data: Array<{ account: { address: string; mosaics: Array<{ id: string; amount: string }> } }> }>(
+      `/accounts?mosaicId=${token}&pageSize=${PAGE}&pageNumber=${page}`,
+    );
+    for (const row of res.data) {
+      const address = addressBytesToString(hexToBytes(row.account.address));
+      if (address !== normalizeAddress(dao.address)) out.push({ address, xym: BigInt(row.account.mosaics.find((m) => m.id.toUpperCase() === currency)?.amount ?? '0') });
     }
     if (res.data.length < PAGE) break;
   }

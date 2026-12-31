@@ -78,7 +78,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
-          name: irome-wallet-dist
+          name: symne-wallet-dist
           path: |
             dist/index.html
             dist/SHA256SUMS.txt

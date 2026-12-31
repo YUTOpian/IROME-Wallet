@@ -1,6 +1,6 @@
 # セキュリティポリシー / Security Policy
 
-IROME Wallet は、ニーモニックや秘密鍵を扱うウォレットです。脆弱性は、**公開の Issue ではなく非公開で**報告してください。
+Symne Wallet は、ニーモニックや秘密鍵を扱うウォレットです。脆弱性は、**公開の Issue ではなく非公開で**報告してください。
 
 ## 報告のしかた
 
@@ -25,4 +25,4 @@ GitHub の **Security → Report a vulnerability**（Private vulnerability repor
 ## 利用者へ
 
 - 公開版（GitHub Pages）や配布した HTML は、**入手元とチェックサム**を確かめて使ってください。リリースには `SHA256SUMS.txt` が付きます。
-- 本アプリは個人開発で、無保証です（[LICENSE](LICENSE)）。多額の資産は、ハードウェアウォレット（Ledger）の利用をおすすめします。
+- 本アプリは個人開発で、無保証です（[LICENSE](LICENSE)）。

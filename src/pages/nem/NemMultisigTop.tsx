@@ -125,7 +125,7 @@ export default function NemMultisigTop() {
         setErrorMessage(t('wallet.invalid_key'));
         return;
       }
-      await sendNemCosignature(privateKey, wallet.publicKey, target.multisigAddress, target.innerHash);
+      await sendNemCosignature(privateKey, wallet.publicKey, target);
       setNotice(t('multisig.cosign_done'));
     } catch (e) {
       console.error('Cosign failed', e);
@@ -221,13 +221,14 @@ export default function NemMultisigTop() {
                 <Summary p={p} />
                 <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', ...mono }}>{t('multisig.initiator_label')}: {p.initiator}</Typography>
                 <SignerTrustNotice address={p.initiator} sx={{ my: 1 }} />
+                {!p.verified && !p.signedByMe && <Alert severity="error" sx={{ my: 1 }}>{t('multisig.cosign_unverified')}</Alert>}
                 <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
                   {t('multisig.deadline_label')}: {new Date(p.deadlineMs).toLocaleString()} / {t('nemmultisig.signature_progress', { count: p.signedCount, needed: needed(p.multisigAddress) ?? '?' })}
                 </Typography>
                 {p.signedByMe ? (
                   <Chip size="small" color="success" label={t('multisig.signed_by_me')} sx={{ mt: 1 }} />
                 ) : (
-                  <Button variant="contained" color="primary" disabled={busy} onClick={async () => { if ((await checkSignerTrust(p.initiator)) === 'black') setBlockedCosign(p); else setCosign(p); }} sx={{ mt: 1.5 }}>{t('multisig.cosign_button')}</Button>
+                  <Button variant="contained" color="primary" disabled={busy || !p.verified} onClick={async () => { if ((await checkSignerTrust(p.initiator)) === 'black') setBlockedCosign(p); else setCosign(p); }} sx={{ mt: 1.5 }}>{t('multisig.cosign_button')}</Button>
                 )}
               </Card>
             ))}

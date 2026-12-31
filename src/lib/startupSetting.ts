@@ -1,29 +1,28 @@
 // 「アプリを起動したときに、どの画面から始めるか」の設定。アプリ全体で1つ（プロファイルごとではない）。
-// 既定は 'welcome'（スタート画面から始める。これまでと同じ）。localStorage の kasane.startup に保存する。
-//   - 'welcome': スタート画面（/welcome）から始める
-//   - 'select' : スタート画面を飛ばして、プロファイル選択画面（/wallet/select）へ
-//   - 'last'   : スタート画面を飛ばして、プロファイルのホーム画面（/top）へ。チェーンは前回使っていたもの
-// どの設定でも、プロファイルが1件も無いとき（はじめて開くとき）は、必ずスタート画面から始める。
-export type StartupTarget = 'welcome' | 'select' | 'last';
+// 既定は 'select'。localStorage の kasane.startup に保存する。
+//   - 'select' : プロファイル選択画面（/wallet/select。ウェルカム画面を兼ねる）から始める
+//   - 'last'   : プロファイルのホーム画面（/top）へ直接入る。チェーンは前回使っていたもの
+// プロファイルが1件も無いとき（はじめて開くとき）は、必ずプロファイル選択画面から始める。
+// 以前の 'welcome'（スタート画面）の保存値は 'select' と同じ扱い。
+export type StartupTarget = 'select' | 'last';
 
-export const STARTUP_TARGETS: StartupTarget[] = ['welcome', 'select', 'last'];
+export const STARTUP_TARGETS: StartupTarget[] = ['select', 'last'];
 
 const KEY = 'kasane.startup';
 
 export function getStartupTarget(): StartupTarget {
   try {
-    const v = localStorage.getItem(KEY);
-    return (STARTUP_TARGETS as string[]).includes(v ?? '') ? (v as StartupTarget) : 'welcome';
+    return localStorage.getItem(KEY) === 'last' ? 'last' : 'select';
   } catch {
-    return 'welcome';
+    return 'select';
   }
 }
 
 export function setStartupTarget(target: StartupTarget): void {
   try {
-    if (target === 'welcome') localStorage.removeItem(KEY);
+    if (target === 'select') localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, target);
   } catch {
-    // localStorage が使えない環境では保存できない（常にスタート画面から始まる）。
+    // localStorage が使えない環境では保存できない（常にプロファイル選択画面から始まる）。
   }
 }

@@ -135,7 +135,7 @@ export default function PostOptinPage() {
     return () => { cancelled = true; };
   }, []);
 
-  const exit = () => navigate('/service');
+  const exit = () => navigate('/top');
 
   // 公開鍵の入力：64 文字になったら、NIS1 の鍵でないか確かめて、Symbol のアドレスを出す。
   const onPublicKeyChange = (value: string) => {

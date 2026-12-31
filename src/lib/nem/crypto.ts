@@ -37,13 +37,12 @@ export function signNemData(privateKeyHex: string, data: Uint8Array): string {
   return new KeyPair(new PrivateKey(privateKeyHex)).sign(data).toString().toUpperCase();
 }
 
-/** NEM（Keccak）の署名を検算する。Ledger が返した署名を送る前に確かめるために使う。 */
 export function verifyNemSignature(publicKeyHex: string, data: Uint8Array, signature: Uint8Array): boolean {
   return new Verifier(new PublicKey(publicKeyHex)).verify(data, new Signature(signature));
 }
 
 /**
- * 署名付きメッセージの文章を検証する。正しい UTF-8 で署名したもの（IROME）なら 'utf8'、NanoWallet 式の符号化
+ * 署名付きメッセージの文章を検証する。正しい UTF-8 で署名したもの（Symne）なら 'utf8'、NanoWallet 式の符号化
  * （絵文字などが UTF-16 の 1 単位ずつ 3 バイト）でだけ合うなら 'nanowallet'、どちらでも合わなければ null。
  * 日本語・英数字などの BMP の文字だけなら、2 つの符号化は同じバイト列で、'utf8' になる。
  */

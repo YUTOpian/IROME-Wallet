@@ -13,8 +13,6 @@ import MessageDialog from '../../components/MessageDialog';
 import PasswordDialog from '../../components/PasswordDialog';
 import { WalletsHelper } from '../../lib/storage';
 import { SssError, sssErrorKey } from '../../lib/sss';
-import { LedgerError } from '../../lib/ledger/framing';
-import { ensureLedgerConnected, ledgerErrorKey, preferredLedgerLink } from '../../lib/ledger/session';
 import type { KeylessSigner } from '../../lib/symbol/sssSign';
 import {
   SymbolSendError, explorerAccountUrl, fetchConnectedHarvestNode, fetchHarvestNodeCandidates,
@@ -37,7 +35,7 @@ import { hasBlocking, planAccountChecks, planNodeChecks } from '../../lib/symbol
 import { CURRENCY_DIVISIBILITY, CURRENCY_SYMBOL } from '../../lib/symbol/constants';
 import { useAppStore } from '../../store/appStore';
 import { Field, FlatSectionsContext, FormRow, SectionCard, ValueBox } from '../multisig/parts';
-import EligibilityList from './EligibilityList';
+import CheckRow, { BESIDE, FIELD_WIDTH } from './CheckButton';
 import HarvestBlocksPanel from './HarvestBlocksPanel';
 import { StatGrid, StatTile } from './StatTile';
 import KeyLinkPanel from './KeyLinkPanel';
@@ -81,7 +79,7 @@ export default function HarvestSettings() {
   const [msQuote, setMsQuote] = useState<AggregateQuote | null>(null);
 
   const [address, setAddress] = useState('');
-  // SSS Extension / Ledger のアカウントは秘密鍵が端末に無い: パスワードの代わりに、拡張 / デバイスで署名する。
+  // SSS Extension のアカウントは秘密鍵が端末に無い: パスワードの代わりに、拡張で署名する。
   const [keyless, setKeyless] = useState<KeylessSigner | null>(null);
   const [publicKey, setPublicKey] = useState('');
   const [status, setStatus] = useState<HarvestStatus | null>(null);
@@ -143,7 +141,7 @@ export default function HarvestSettings() {
       const target = accountAddr || wallet.address;
       setAddress(target);
       setPublicKey(accountAddr ? (msSigner?.publicKey ?? '') : wallet.publicKey);
-      setKeyless(wallet.sss ? { kind: 'sss' } : wallet.ledger && wallet.accountIndex !== null ? { kind: 'ledger', index: wallet.accountIndex } : null);
+      setKeyless(wallet.sss ? { kind: 'sss' } : null);
       // The kept remote / VRF keys belong to this wallet's own account, not to a multisig account.
       setHasStoredKeys(!accountAddr && wallet.encryptedHarvestKeys !== '');
       setStatus(await fetchHarvestStatus(target));
@@ -284,6 +282,8 @@ export default function HarvestSettings() {
   // Room in the fee for the cosignatures of the other cosigners (a multisig account only).
   const extraFeeBytes = msSigner ? cosignatureBytes(harvestLinkItems(msSigner, probeLinks(1))) : 0;
   // 開始前の資格チェック: the account (balance range, importance) and the chosen node.
+  // 内訳は一度に1つだけ開く（右の空きで重ならないように）。
+  const [openCheck, setOpenCheck] = useState<'' | 'account' | 'node'>('');
   const accountChecks = status === null ? [] : planAccountChecks({ balance: status.xymBalance, min: status.minBalance, max: status.maxBalance, importance: status.importance });
   const nodeChecks = nodeCheck === null || nodeCheck === 'loading' ? [] : planNodeChecks(nodeCheck);
   const checkBlocked = hasBlocking(accountChecks) || hasBlocking(nodeChecks);
@@ -313,21 +313,9 @@ export default function HarvestSettings() {
   };
 
   // 確認のあと: パスワードのアカウントはパスワードを聞く。SSS はそのまま拡張に署名を頼む。
-  // Ledger は、デバイスの選択がボタンを押した直後にしかできないので、ここ（押した直後）で接続する。
-  const afterConfirm = async () => {
+  const afterConfirm = () => {
     setShowConfirm(false);
     if (keyless === null) { setShowPasswordDialog(true); return; }
-    if (keyless.kind === 'ledger') {
-      const link = preferredLedgerLink();
-      if (link === null) { setErrorMessage(t('ledger.error_unsupported_browser')); cancelAction(); return; }
-      try {
-        await ensureLedgerConnected(link);
-      } catch (e) {
-        if (!(e instanceof LedgerError && e.kind === 'no_device')) setErrorMessage(t(ledgerErrorKey(e), { chain: 'Symbol' }));
-        cancelAction();
-        return;
-      }
-    }
     void onPassed('');
   };
 
@@ -338,7 +326,7 @@ export default function HarvestSettings() {
       const wallet = await WalletsHelper.getActive();
       if (!wallet) return;
       const signer = keyless ?? undefined;
-      // 秘密鍵が無いアカウントは空文字（署名する側が拡張 / デバイスに頼む）。
+      // 秘密鍵が無いアカウントは空文字（署名する側が拡張に頼む）。
       const privateKey = signer ? '' : await WalletsHelper.decryptKey(wallet.id, password);
       if (privateKey == null) {
         setErrorMessage(t('wallet.invalid_key'));
@@ -372,7 +360,7 @@ export default function HarvestSettings() {
         // The throw-away keys are kept (encrypted with this password) so the request can be sent again later.
         await startHarvesting({
           privateKey, publicKey: wallet.publicKey, nodePublicKey: nodeKey, keyless: signer,
-          // パスワードが無い（SSS / Ledger）ときは、使い捨ての鍵を端末に残さない（ノードが持つ。解除は公開鍵だけで足りる）。
+          // パスワードが無い（SSS）ときは、使い捨ての鍵を端末に残さない（ノードが持つ。解除は公開鍵だけで足りる）。
           keyStore: signer ? undefined : { save: (keys) => WalletsHelper.saveHarvestKeys(wallet.id, keys, password), discard: () => WalletsHelper.clearHarvestKeys(wallet.id) },
         });
         setDone({ action });
@@ -436,10 +424,7 @@ export default function HarvestSettings() {
       }
       load();
     } catch (error) {
-      if (error instanceof LedgerError) {
-        // Ledger 側の理由（拒否・ロック中・アプリが開いていない・切断など）は、短いメッセージで知らせる。
-        if (error.kind !== 'no_device') setErrorMessage(t(ledgerErrorKey(error), { chain: 'Symbol' }));
-      } else if (error instanceof SssError) {
+      if (error instanceof SssError) {
         setErrorMessage(t(sssErrorKey(error)));
       } else {
         setSendError(classifyError(error));
@@ -513,6 +498,13 @@ export default function HarvestSettings() {
   // 送信者: 「委任ハーベストの設定」では自分のアカウント。「マルチシグアカウントの委任ハーベスト設定」では、連署しているマルチシグアカウントから選ぶ。
   const senderRow = (
     <FormRow label={t('harvest.sender_label')} labelWidth={200}>
+      <CheckRow
+        title={t('harvest.check_account_title')}
+        open={openCheck === 'account'}
+        onToggle={() => setOpenCheck((v) => (v === 'account' ? '' : 'account'))}
+        items={needsNode && status ? accountChecks : []}
+        values={status ? { balance: xym(status.xymBalance), min: xym(status.minBalance), max: xym(status.maxBalance) } : {}}
+      >
       {tab === 'multisig' && accounts.signers.length > 0 ? (
         <Field
           select
@@ -526,11 +518,9 @@ export default function HarvestSettings() {
       ) : (
         <ValueBox>{address}</ValueBox>
       )}
+      </CheckRow>
     </FormRow>
   );
-
-  // 右のカード（ノードの適格性）を出すか。
-  const showNodeCard = nodeChecks.length > 0 || nodeCheck === 'loading';
 
   const mainCard = status !== null && (
     <SectionCard sx={{ px: { xs: 2, md: 3 }, pt: 0 }}>
@@ -605,32 +595,12 @@ export default function HarvestSettings() {
       {status.partial && <Alert severity="warning" sx={{ mb: 2 }}>{t('harvest.partial_note')}</Alert>}
 
       {needsNode && <Typography variant="body2" sx={{ lineHeight: 1.9, mb: 2 }}>{t('harvest.about')}</Typography>}
-      {/* 開始前のチェック: 左に入力フォーム、右に「アカウント」と、その下に「ノードの適格性」を置く（狭い画面では アカウント → ノード → フォーム の順に縦に積む）。 */}
+      {/* 開始前のチェックは、送信者とノードの右のボタンから開く。 */}
       {needsNode && status ? (
-        <Box sx={{
-          display: 'grid',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-          gridTemplateAreas: { xs: '"checks" "form"', md: '"form checks"' },
-          columnGap: 2,
-          alignItems: 'start',
-        }}>
-          <Box sx={{ gridArea: 'checks', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <Box sx={{ minWidth: 0 }}>
-              <EligibilityList
-                title={t('harvest.check_account_title')}
-                items={accountChecks}
-                values={{ balance: xym(status.xymBalance), min: xym(status.minBalance), max: xym(status.maxBalance) }}
-              />
-            </Box>
-            {showNodeCard && (
-              <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                {nodeCheck === 'loading' && <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}><CircularProgress size={16} /><Typography variant="caption">{t('harvest.check_node_checking')}</Typography></Box>}
-                <EligibilityList title={t('harvest.check_node_title')} items={nodeChecks} values={{}} />
-              </Box>
-            )}
-          </Box>
+        <Box>
           {/* 入力フォームは左の列に置く。項目名は左ではなく入力欄の上に置く（左に置くと、半分の幅の列では入力欄が狭くなりすぎるため）。 */}
-          <Box sx={{ gridArea: 'form', minWidth: 0, width: '100%', maxWidth: 640 }}>
+          {/* チェックの行だけは横いっぱいを使い、右の空きに内訳を出す。 */}
+          <Box sx={{ minWidth: 0, width: '100%', containerType: 'inline-size', '& > *:not(:has(.check-row))': { maxWidth: 640, [BESIDE]: { maxWidth: FIELD_WIDTH } } }}>
           <FlatSectionsContext.Provider value>
             {senderRow}
           <FormRow label={t('harvest.node_label')} labelWidth={200}>
@@ -648,6 +618,7 @@ export default function HarvestSettings() {
             </OptionSelect>
           </FormRow>
           <FormRow label={nodeMode === 'list' ? t('harvest.node_select') : nodeMode === 'url' ? t('harvest.node_url_label') : t('harvest.node_key_label')} top labelWidth={200}>
+            <CheckRow openUp open={openCheck === 'node'} onToggle={() => setOpenCheck((v) => (v === 'node' ? '' : 'node'))} title={t('harvest.check_node_title')} items={nodeChecks} loading={nodeCheck === 'loading'}>
             {nodeMode === 'list' ? (
               nodesLoading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}><CircularProgress size={22} /></Box>
@@ -693,6 +664,7 @@ export default function HarvestSettings() {
                 htmlInput={{ autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }}
               />
             )}
+            </CheckRow>
           </FormRow>
           <FormRow label={t('harvest.tx_fee')} top labelWidth={200}>
             <Typography>{startFee === null ? t('harvest.cost_loading') : xym(startFee)}</Typography>
@@ -783,10 +755,10 @@ export default function HarvestSettings() {
         texts={[
           ...(action === 'keys' ? keysConfirmTexts : action === 'voting' ? votingConfirmTexts : action === 'resend' ? resendConfirmTexts : t(action === 'stop' ? 'harvest.stop_confirm_message' : msSigner ? 'harvest.multisig_start_confirm_message' : 'harvest.start_confirm_message', { returnObjects: true }) as string[]),
           ...(action === 'start' || action === 'stop' || action === 'keys' || action === 'voting' ? multisigConfirmTexts : []),
-          ...(keyless === null ? [] : [t(keyless.kind === 'ledger' ? 'harvest.keyless_note_ledger' : 'harvest.keyless_note_sss')]),
+          ...(keyless === null ? [] : [t('harvest.keyless_note_sss')]),
           ...(keyless !== null && action === 'start' ? [t('harvest.keyless_start_note')] : []),
         ]}
-        onClose={() => { void afterConfirm(); }}
+        onClose={afterConfirm}
         onCancel={() => { setShowConfirm(false); cancelAction(); }}
       />
       <PasswordDialog

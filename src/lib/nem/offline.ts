@@ -3,7 +3,7 @@
 //
 // What is carried is exactly what NIS1's POST /transaction/announce takes, `{ "data": "<hex>", "signature": "<hex>" }`
 // (`data` is the serialized transaction, which holds the signer's public key). That body is also what NanoWallet's
-// offline transaction holds, so it can be read here as it is. IROME's own QR wraps it in the same envelope as its Symbol
+// offline transaction holds, so it can be read here as it is. Symne's own QR wraps it in the same envelope as its Symbol
 // QR codes (lib/symbol/iromeQr.ts), with its own kind, so a scanner can tell it from a Symbol one and refuse another network:
 //   { "kasane": 1, "kind": "nem_signed", "network_id": 104, "data": { "data": "<hex>", "signature": "<hex>" } }
 //
@@ -49,14 +49,14 @@ function asBody(value: unknown): NemAnnounceBody | null {
   return { data: data.toUpperCase(), signature: signature.toUpperCase() };
 }
 
-/** The signed transaction (the JSON body signNemTransfer returns) as IROME's QR text. */
+/** The signed transaction (the JSON body signNemTransfer returns) as Symne's QR text. */
 export function buildNemSignedQr(announceBody: string, networkByte: number): string {
   const body = asBody(JSON.parse(announceBody));
   if (body === null) throw new Error('nem offline: not a signed transaction');
   return JSON.stringify({ kasane: IROME_QR_VERSION, kind: NEM_SIGNED_QR_KIND, network_id: networkByte, data: body });
 }
 
-/** Several signed transactions as IROME's NEM bundle QR text (they are announced in this order). */
+/** Several signed transactions as Symne's NEM bundle QR text (they are announced in this order). */
 export function buildNemBundleQr(bodies: Array<{ data: string; signature: string }>, networkByte: number): string {
   if (bodies.length === 0 || bodies.length > NEM_BUNDLE_MAX_ITEMS) throw new Error('nem offline: bad number of transactions');
   const items = bodies.map((b) => {
@@ -72,7 +72,7 @@ export interface ParsedNemBundle {
   networkId: number | null;
 }
 
-/** IROME's NEM bundle QR. null when it is not one or any item is malformed. */
+/** Symne's NEM bundle QR. null when it is not one or any item is malformed. */
 export function parseNemBundle(text: string): ParsedNemBundle | null {
   const t = text.trim();
   if (!t.startsWith('{')) return null;
@@ -102,7 +102,7 @@ export interface ParsedNemSigned {
   networkId: number | null;
 }
 
-/** IROME's NEM QR, or a bare announce body (`{"data","signature"}`, e.g. from NanoWallet). null when it is neither. */
+/** Symne's NEM QR, or a bare announce body (`{"data","signature"}`, e.g. from NanoWallet). null when it is neither. */
 export function parseNemSigned(text: string): ParsedNemSigned | null {
   const t = text.trim();
   if (!t.startsWith('{')) return null;

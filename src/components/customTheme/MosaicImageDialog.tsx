@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { InlineContext } from '../inlineContext';
 import { useAppStore } from '../../store/appStore';
 import { WalletsHelper } from '../../lib/storage';
 import { fetchBalances } from '../../lib/symbol/api';
@@ -55,6 +56,9 @@ export default function MosaicImageDialog({ open, slot, onClose, onPicked }: Pro
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState('');
   const runRef = useRef(0);
+  const inline = useContext(InlineContext);
+  // その場に出すときは、見える位置まで送る。
+  const showInline = useCallback((el: HTMLElement | null) => { el?.scrollIntoView({ block: 'nearest' }); }, []);
 
   const scan = useCallback(async () => {
     runRef.current += 1;
@@ -117,10 +121,8 @@ export default function MosaicImageDialog({ open, slot, onClose, onPicked }: Pro
     }
   };
 
-  return (
-    <Dialog open={open} onClose={applying ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{t('settings.custom_theme_mosaic_title')}</DialogTitle>
-      <DialogContent dividers>
+  const content = (
+    <>
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>{t('settings.custom_theme_mosaic_hint')}</Typography>
         {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
 
@@ -144,11 +146,31 @@ export default function MosaicImageDialog({ open, slot, onClose, onPicked }: Pro
         ) : (
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>{t('settings.custom_theme_mosaic_need_profile')}</Typography>
         )}
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 1.5 }}>
+    </>
+  );
+  const actions = (
+    <>
         {applying && <CircularProgress size={18} sx={{ mr: 1 }} />}
         <Button onClick={onClose} disabled={applying}>{t('common.cancel')}</Button>
-      </DialogActions>
+    </>
+  );
+
+  if (inline) {
+    if (!open) return null;
+    return (
+      <Box ref={showInline} sx={{ mt: 1.5, p: 1.5, border: 1, borderColor: 'primary.main', borderRadius: 2 }}>
+        <Typography sx={{ fontWeight: 'bold', mb: 1 }}>{t('settings.custom_theme_mosaic_title')}</Typography>
+        {content}
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', mt: 1 }}>{actions}</Box>
+      </Box>
+    );
+  }
+
+  return (
+    <Dialog open={open} onClose={applying ? undefined : onClose} fullWidth maxWidth="sm">
+      <DialogTitle>{t('settings.custom_theme_mosaic_title')}</DialogTitle>
+      <DialogContent dividers>{content}</DialogContent>
+      <DialogActions sx={{ px: 3, py: 1.5 }}>{actions}</DialogActions>
     </Dialog>
   );
 }

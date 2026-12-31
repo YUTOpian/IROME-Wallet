@@ -7,6 +7,8 @@ import { normalizeAddress } from '../../lib/symbol/crypto';
 import { SectionCard, mono } from '../multisig/parts';
 import { MultisigConvertEmbedded } from '../multisig/MultisigConvert';
 import DaoBotGuide from './DaoBotGuide';
+import DaoFeeSettings from './DaoFeeSettings';
+import DaoFundMembers from './DaoFundMembers';
 import DaoSocialMetadata from './DaoSocialMetadata';
 import { DaoAction, useDao } from './daoUi';
 
@@ -53,6 +55,8 @@ export default function DaoSettings() {
           onSent={reload}
         />
       </SectionCard>
+      <DaoFeeSettings />
+      <DaoFundMembers />
       <DaoSocialMetadata />
       <SectionCard title={t('dao.settings_admins')}>
         {dao.admins.map((a) => (

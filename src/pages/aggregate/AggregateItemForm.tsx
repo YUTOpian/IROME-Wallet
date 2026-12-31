@@ -6,7 +6,7 @@ import type { FeeSpeed } from '../../lib/symbol/api';
 import { fetchBalances, fetchOwnedMosaics, fetchOwnedNamespaces, fetchRecipientInfo, fetchTransfersWith, resolveRecipientInput } from '../../lib/symbol/api';
 import type { MosaicBalance, OwnedMosaic, OwnedNamespace, RecipientInfo, RecipientResolution, SymbolTransfer } from '../../lib/symbol/api';
 import { WalletsHelper } from '../../lib/storage';
-import RecipientInfoCard from '../top/RecipientInfoCard';
+import RecipientInfoSheet from '../../components/RecipientInfoSheet';
 import { classifyRecipientInput } from '../../lib/symbol/recipientInput';
 import type { RecipientInput } from '../../lib/symbol/recipientInput';
 import { isValidAddress, normalizeAddress, prettyAddress } from '../../lib/symbol/crypto';
@@ -449,7 +449,7 @@ export default function AggregateItemForm({ kind, ctx, index, full, onAdd }: Pro
               error={recipientError !== ''}
               helperText={recipientError !== '' ? recipientError : recipientNote !== '' ? recipientNote : t('send.input_address_hint')}
               htmlInput={recipientField} />
-            {infoAddress !== '' && <RecipientInfoCard address={infoAddress} recipient={recipientInfo} history={recipientHistory} ownMatch={ownMatch} />}
+            {infoAddress !== '' && <RecipientInfoSheet address={infoAddress} recipient={recipientInfo} history={recipientHistory} ownMatch={ownMatch} />}
           </FormRow>
           {noTarget ? <Alert severity="info" sx={{ my: 1 }}>{t('aggregate.no_asset')}</Alert> : (
             <>

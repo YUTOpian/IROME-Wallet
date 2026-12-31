@@ -5,12 +5,9 @@ import { Alert, Box, Button, CircularProgress, MenuItem, Typography } from '@mui
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import SearchIcon from '@mui/icons-material/Search';
-import UsbOutlinedIcon from '@mui/icons-material/UsbOutlined';
 import { useTranslation } from 'react-i18next';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import PasswordDialog from '../../components/PasswordDialog';
-import { LedgerError } from '../../lib/ledger/framing';
-import { ensureLedgerConnected, ledgerErrorKey, preferredLedgerLink } from '../../lib/ledger/session';
 import { WalletsHelper } from '../../lib/storage';
 import type { Wallet } from '../../lib/storage';
 import { formatAtomic } from '../../lib/symbol/amount';
@@ -189,7 +186,7 @@ export function ConfigurePanel() {
   const [errorMessage, setErrorMessage] = useState('');
   const [sent, setSent] = useState<{ hash: string; multisig: boolean; namespace: string } | null>(null);
 
-  // Who can write: this account, and the multisig accounts it cosigns for (not with a Ledger: the wrapper is signed with a key).
+  // Who can write: this account, and the multisig accounts it cosigns for.
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -198,16 +195,14 @@ export function ConfigurePanel() {
       const w = await WalletsHelper.getActive();
       if (!w || cancelled) return;
       const list: OwnerOption[] = [{ key: 'self', address: w.address }];
-      if (!w.ledger) {
-        try {
-          const info = await fetchNemMultisigInfo(w.address);
-          // The wrapper needs the multisig account's public key, which the node lists with the account.
-          for (const m of info.multisigOf) {
-            if (m.publicKey) list.push({ key: m.address, address: m.address, multisigPublicKey: m.publicKey });
-          }
-        } catch (e) {
-          console.error('Failed to read the multisig accounts', e);
+      try {
+        const info = await fetchNemMultisigInfo(w.address);
+        // The wrapper needs the multisig account's public key, which the node lists with the account.
+        for (const m of info.multisigOf) {
+          if (m.publicKey) list.push({ key: m.address, address: m.address, multisigPublicKey: m.publicKey });
         }
+      } catch (e) {
+        console.error('Failed to read the multisig accounts', e);
       }
       if (cancelled) return;
       setWallet(w);
@@ -257,27 +252,21 @@ export function ConfigurePanel() {
   const bytes = nemDnsMessageBytes(record);
   const tooLong = bytes > NEM_DNS_MAX_MESSAGE_BYTES;
   const fee = useMemo(() => nemDnsFee(record, owner?.multisigPublicKey !== undefined), [record, owner]);
-  const ledgerWallet = wallet?.ledger === true;
   const canSend = wallet !== null && owner !== null && pointer !== null && !tooLong && !recordLoading && !sending;
 
-  const publish = async (privateKey: string, ledgerIndex?: number) => {
+  const publish = async (privateKey: string) => {
     if (wallet === null || owner === null || pointer === null) return;
     const result = await publishNemDns({
       namespace: pointer.namespace,
       record,
       privateKey,
       publicKey: wallet.publicKey,
-      ledgerIndex,
       multisigPublicKey: owner.multisigPublicKey,
     });
     setSent({ hash: result.hash, multisig: owner.multisigPublicKey !== undefined, namespace: pointer.namespace });
   };
 
   const fail = (e: unknown) => {
-    if (e instanceof LedgerError) {
-      if (e.kind !== 'no_device') setErrorMessage(t(ledgerErrorKey(e), { chain: 'NEM' }));
-      return;
-    }
     console.error('Failed to register the DNS record', e);
     const code = e instanceof SymbolSendError ? e.code.toUpperCase() : '';
     if (code.includes('INSUFFICIENT_BALANCE')) setErrorMessage(t('nemdns.err_insufficient'));
@@ -294,23 +283,6 @@ export function ConfigurePanel() {
         return;
       }
       await publish(privateKey);
-    } catch (e) {
-      fail(e);
-    } finally {
-      setSending(false);
-    }
-  };
-
-  // Ledger: the device can only be chosen right after a click, so connect here, then sign.
-  const onLedger = async () => {
-    if (wallet === null) return;
-    if (wallet.accountIndex === null) { setErrorMessage(t('ledger.error_unknown')); return; }
-    const link = preferredLedgerLink();
-    if (link === null) { setErrorMessage(t('ledger.error_unsupported_browser')); return; }
-    setSending(true);
-    try {
-      await ensureLedgerConnected(link);
-      await publish('', wallet.accountIndex);
     } catch (e) {
       fail(e);
     } finally {
@@ -415,15 +387,9 @@ export function ConfigurePanel() {
                 </Alert>
               )}
 
-              {ledgerWallet ? (
-                <Button variant="contained" disabled={!canSend} onClick={() => { void onLedger(); }} startIcon={<UsbOutlinedIcon />} sx={{ mt: 1.5 }}>
-                  {sending ? t('ledger.confirm_on_device') : t('ledger.sign_button')}
-                </Button>
-              ) : (
-                <Button variant="contained" disabled={!canSend} onClick={() => setShowPassword(true)} startIcon={<LockOutlinedIcon />} sx={{ mt: 1.5 }}>
+              <Button variant="contained" disabled={!canSend} onClick={() => setShowPassword(true)} startIcon={<LockOutlinedIcon />} sx={{ mt: 1.5 }}>
                   {sending ? t('nemdns.sending') : t('nemdns.send_button')}
                 </Button>
-              )}
               </SectionCard>
             </>
           )}

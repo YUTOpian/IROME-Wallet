@@ -80,7 +80,7 @@ export default function OfflineCosignImport({ intro, error, onError, onLoad }: P
 
       {/* The scanner only mounts while open, so the camera is off otherwise. */}
       <Dialog fullScreen open={scanOpen} onClose={() => setScanOpen(false)}>
-        <AppBar position="sticky" color="default" elevation={1}>
+        <AppBar position="sticky" color="default" elevation={1} sx={{ top: 'var(--node-bar-height, 0px)' }}>
           <Toolbar>
             <IconButton edge="start" onClick={() => setScanOpen(false)} aria-label={t('common.close')}><CloseIcon /></IconButton>
             <Typography variant="h6" sx={{ ml: 1 }}>{t('signqr.scan_title')}</Typography>

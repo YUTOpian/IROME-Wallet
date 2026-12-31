@@ -6,6 +6,8 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import ButtonTabs from '../../components/ButtonTabs';
+import { Environment } from '../../lib/environment';
 import BackButton from '../../components/BackButton';
 import HintIcon from '../../components/HintIcon';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
@@ -356,6 +358,13 @@ export default function AggregatePage() {
         {/* 種類ごとのタブ: 入力して「保存」すると、右の「まとめる内容」に積まれる（狭い画面では下） */}
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: { md: 3 }, alignItems: 'start' }}>
         <SectionCard sx={{ px: { xs: 2, md: 3 }, pt: 0 }}>
+          {Environment.isMobile() ? (
+            // スマホ: ほかの画面と同じボタン形式（ButtonTabs）。
+            <Box sx={{ pt: 2 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 0.5 }}><HintIcon text={t('aggregate.intro')} /></Box>
+              <ButtonTabs value={formKind} onChange={(k) => { setFormKind(k); setFormNonce((n) => n + 1); }} items={TAB_KINDS.map((k) => ({ value: k, label: t(`aggregate.tab_${k}`) }))} />
+            </Box>
+          ) : (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, borderBottom: 1, borderColor: 'divider', mb: 1 }}>
             {/* 足りない分は横に送らず、下の行に折り返す。選択中のタブは下線で示す。 */}
             <Box role="tablist" sx={{ display: 'flex', flexWrap: 'wrap', minWidth: 0 }}>
@@ -384,6 +393,7 @@ export default function AggregatePage() {
               </Box>
             </Box>
           </Box>
+          )}
           {wallet ? (
             formKind === 'csv' ? (
               // Stays mounted after 「追加」, so the 「追加しました」 notice is still there (the draft below shows the new items).

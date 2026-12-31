@@ -5,6 +5,8 @@ import { CHAINS } from '../lib/chain';
 import type { ChainChoice } from '../lib/chain';
 import { CHAIN_LOGOS, MIJIN_ICON } from '../lib/chainIcons';
 import { useAppStore } from '../store/appStore';
+import { getNewPurpose } from '../lib/profilePurpose';
+import { externalSigner } from '../lib/sss';
 
 // 新規作成・インポート画面に置く、「Symbol / NEM × メインネット / テストネット」の選択タイル。
 // 選んだチェーンとネットワークは、プロファイルを作ったあとにアプリの現在のチェーン・ネットワークになる
@@ -29,14 +31,18 @@ export default function ChainPicker({ value, onChange, privateKey = false }: Cha
   const network = useAppStore((s) => s.network);
   // mijin v2 はノードにつないだときだけ入る（選択肢には出さない）。すでに mijin につないでいるあいだだけ、Symbol の選択肢に加える。
   // NEM には mijin v2 がないので、NEM の選択肢はメインネット・テストネットだけ。
-  const choices: ChainChoice[] = network === 'mijin' ? [...BASE_CHOICES, { chain: 'symbol', network: 'mijin' }] : BASE_CHOICES;
+  const purpose = getNewPurpose();
+  // Kusabit Wallet の中で作れるのは NEM だけ。
+  const choices: ChainChoice[] = externalSigner() === 'kusabit' ? BASE_CHOICES.filter((c) => c.chain === 'nem')
+    : purpose === 'dao' ? BASE_CHOICES.filter((c) => c.chain === 'symbol')
+    : purpose === 'wallet' && network === 'mijin' ? [...BASE_CHOICES, { chain: 'symbol', network: 'mijin' }] : BASE_CHOICES;
   return (
     <Box>
       <Typography variant="subtitle1" align="center" sx={{ fontWeight: 700 }}>
         {t('chain.new_profile_title')}
       </Typography>
       <Typography variant="body2" align="center" color="text.secondary" sx={{ mt: 0.5 }}>
-        {t(privateKey ? 'chain.new_profile_desc_key' : 'chain.new_profile_desc')}
+        {purpose === 'dao' ? null : t(privateKey ? 'chain.new_profile_desc_key' : 'chain.new_profile_desc')}
       </Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2, mt: 2 }}>
         {choices.map((choice) => {

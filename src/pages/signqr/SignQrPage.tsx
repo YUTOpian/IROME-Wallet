@@ -1,3 +1,4 @@
+import { useSssProfile } from '../../hooks/useWatchOnly';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Alert, AppBar, Box, Button, Dialog, IconButton, Toolbar, Typography } from '@mui/material';
@@ -282,6 +283,8 @@ function CosignRequestView({ qr }: { qr: CosignRequestQr }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  // 連署は秘密鍵が要る（外部ウォレットのプロファイルではできない）。
+  const sssProfile = useSssProfile();
 
   useEffect(() => {
     let cancelled = false;
@@ -304,6 +307,7 @@ function CosignRequestView({ qr }: { qr: CosignRequestQr }) {
           // Hash only: what is being signed is read from the node's copy of the partial transaction.
           const p = await fetchPartialByHash(qr.hash, wallet.publicKey);
           if (!p) setProblem('not_found');
+          else if (!p.verified) setProblem('contents_mismatch');
           else next = { items: p.items, initiator: p.initiator, deadlineMs: p.deadlineMs, signedByMe: p.signedByMe, cosignedBy: p.cosignedBy, hash: p.hash || qr.hash };
         }
         if (cancelled || next === null) return;
@@ -380,7 +384,7 @@ function CosignRequestView({ qr }: { qr: CosignRequestQr }) {
           {expired && <Alert severity="warning" sx={{ mb: 2 }}>{t('signqr.expired')}</Alert>}
           {data.signedByMe && body === null && <Alert severity="success" sx={{ mb: 2 }}>{t('multisig.signed_by_me')}</Alert>}
           {error !== '' && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-          {body === null ? (
+          {sssProfile ? <Alert severity="warning">{t('sss.error_cosign_unsupported')}</Alert> : body === null ? (
             <Button variant="contained" color="primary" size="large" fullWidth disabled={busy || expired || data.signedByMe} onClick={async () => {
               const trust = await checkSignerTrust(data.initiator);
               if (isUnknownSignerDenied(trust)) setError(t('addressbook.signer_unknown_denied'));
@@ -706,7 +710,7 @@ export function SignQrReader({ onOther, compact = false, fill = false, initialTe
 
       {/* The scanner only mounts while open, so the camera is off otherwise. */}
       <Dialog fullScreen open={scanOpen} onClose={() => setScanOpen(false)}>
-        <AppBar position="sticky" color="default" elevation={1}>
+        <AppBar position="sticky" color="default" elevation={1} sx={{ top: 'var(--node-bar-height, 0px)' }}>
           <Toolbar>
             <IconButton edge="start" onClick={() => setScanOpen(false)} aria-label={t('common.close')}><CloseIcon /></IconButton>
             <Typography variant="h6" sx={{ ml: 1 }}>{t('signqr.scan_title')}</Typography>

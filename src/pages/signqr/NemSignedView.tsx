@@ -14,7 +14,7 @@ import { isDeviceOffline } from '../../lib/offline/issue';
 import { mono } from '../multisig/parts';
 import { cardRadius } from '../../theme/cardRadius';
 
-// 「署名・連署QR」 / 「オフライントランザクション」の「読み込んで送信」: a transaction that was signed offline on NEM (IROME's NEM
+// 「署名・連署QR」 / 「オフライントランザクション」の「読み込んで送信」: a transaction that was signed offline on NEM (Symne's NEM
 // QR, or the announce body NanoWallet makes). A transfer is read in full; any other kind (mosaic, namespace, multisig,
 // delegated harvesting, ...) is shown by its kind, signer, fee and deadline - it was signed on the device that made it, and
 // whoever announces it cannot spend anything with it.

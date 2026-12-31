@@ -1,5 +1,5 @@
 // Run: npx tsx dev-tests/design-scope.test.ts
-// The Ledger / view-only profile screens must look exactly like the start screen: the fixed neutral IROME
+// The view-only profile screens must look exactly like the start screen: the fixed neutral Symne
 // design (it does not follow the saved chain; the dark / light / business setting DOES apply) and no side menu.
 import { hasNoMenuPath, isOnboardingPath, ONBOARDING_PREFIXES, resolveDesign } from '../src/theme/designScope';
 
@@ -9,15 +9,15 @@ function check(name: string, ok: boolean) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`);
 }
 
-check('/wallet/ledger is in the start-screen design group', isOnboardingPath('/wallet/ledger'));
+check('/wallet/watch is in the start-screen design group', isOnboardingPath('/wallet/watch'));
 for (const chain of ['symbol', 'nem'] as const) {
   for (const mode of ['dark', 'light'] as const) {
-    const a = resolveDesign('/wallet/ledger', mode, chain);
+    const a = resolveDesign('/wallet/watch', mode, chain);
     const b = resolveDesign('/welcome', mode, chain);
-    check(`/wallet/ledger = /welcome design (saved ${chain}, ${mode})`, a.mode === b.mode && a.chain === b.chain && a.chain === 'base' && a.mode === mode);
+    check(`/wallet/watch = /welcome design (saved ${chain}, ${mode})`, a.mode === b.mode && a.chain === b.chain && a.chain === 'base' && a.mode === mode);
   }
 }
-check('/wallet/ledger has no side menu', hasNoMenuPath('/wallet/ledger'));
+check('/wallet/watch has no side menu', hasNoMenuPath('/wallet/watch'));
 // 閲覧用プロファイルの作成画面も、スタート画面と同じ固定デザイン（保存されたチェーンの色に染まらない）。
 check('/wallet/watch is in the start-screen design group', isOnboardingPath('/wallet/watch'));
 for (const chain of ['symbol', 'nem'] as const) {

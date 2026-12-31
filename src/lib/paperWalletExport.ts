@@ -78,7 +78,7 @@ async function loadAsset(url: string): Promise<Uint8Array> {
   return new Uint8Array(await (await fetch(url)).arrayBuffer());
 }
 
-/** The IROME mark is bundled as an asset. */
+/** The Symne mark is bundled as an asset. */
 export async function loadMark(): Promise<Uint8Array> {
   return loadAsset(markUrl);
 }
@@ -283,7 +283,7 @@ export async function createPaperWalletPdf(source: PaperWalletSource, now: Date 
       publicKey,
       // the Symbol sheet of the key carries it (the same key also gives the Symbol account)
       secretQrPng: await qrToPng(symbolQr(network, QR_TYPE_ACCOUNT, { privateKey })),
-      ...(await addressQrs(network, chain, symbolPub, nemPub, 'IROME account')),
+      ...(await addressQrs(network, chain, symbolPub, nemPub, 'Symne account')),
       markPng,
       symbolLogoPng,
       nemLogoPng,

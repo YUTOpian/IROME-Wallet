@@ -1,8 +1,9 @@
 // SSS Extension（Symbol の署名用ブラウザ拡張）との橋渡し。
 // SSS は秘密鍵を拡張の中に持ち、ページには `window.SSS`（いま選んでいるアカウントの公開鍵など）と、
-// 署名を頼む関数だけを見せる。このアプリは公開鍵だけを持ち、署名のたびに拡張へ頼む（Ledger と同じ考え方）。
+// 署名を頼む関数だけを見せる。このアプリは公開鍵だけを持ち、署名のたびに拡張へ頼む。
 // ページごとの許可（SSS の画面で「このサイトと連携」）が済んでいないと、`window.SSS` は使えない。
 import { addressFromPublicKey, hexToBytes, verifySignature } from './symbol/crypto';
+import { kusabitApi, kusabitAsSss } from './kusabit';
 
 interface SssObject {
   activePublicKey?: string;
@@ -21,6 +22,17 @@ declare global {
   }
 }
 
+/** いまの署名の相手。SSS Extension が無く、`window.catapult` があれば Kusabit Wallet。 */
+export function externalSigner(): 'sss' | 'kusabit' {
+  if (typeof window === 'undefined') return 'sss';
+  return window.SSS === undefined && typeof window.isAllowedSSS !== 'function' && kusabitApi() ? 'kusabit' : 'sss';
+}
+
+function signerObject(): SssObject | undefined {
+  const api = externalSigner() === 'kusabit' ? kusabitApi() : null;
+  return api ? kusabitAsSss(api) : window.SSS;
+}
+
 export type SssState = 'missing' | 'not_allowed' | 'ready';
 
 export interface SssAccount {
@@ -32,7 +44,7 @@ export interface SssAccount {
   address: string;
 }
 
-export type SssErrorKind = 'not_ready' | 'account_mismatch' | 'network_mismatch' | 'rejected' | 'bad_response' | 'signature_mismatch';
+export type SssErrorKind = 'not_ready' | 'account_mismatch' | 'network_mismatch' | 'rejected' | 'bad_response' | 'signature_mismatch' | 'cosign_unsupported' | 'unauthorized' | 'busy' | 'timeout';
 
 export class SssError extends Error {
   kind: SssErrorKind;
@@ -55,6 +67,7 @@ export const SSS_NETWORK_TYPE = { mainnet: 0x68, testnet: 0x98 } as const;
 /** SSS が入っているか・このページが許可されているか。 */
 export function sssState(): SssState {
   if (typeof window === 'undefined') return 'missing';
+  if (externalSigner() === 'kusabit') return 'ready';
   const hasAllowFn = typeof window.isAllowedSSS === 'function';
   if (!hasAllowFn && window.SSS === undefined) return 'missing';
   let allowed = true;
@@ -67,7 +80,7 @@ export function sssState(): SssState {
 /** SSS でいま選ばれているアカウント。使えない・値が揃っていないときは null。 */
 export function readSssAccount(): SssAccount | null {
   if (sssState() !== 'ready') return null;
-  const sss = window.SSS;
+  const sss = signerObject();
   const publicKey = typeof sss?.activePublicKey === 'string' ? sss.activePublicKey.toUpperCase() : '';
   const networkType = sss?.activeNetworkType;
   if (!/^[0-9A-F]{64}$/.test(publicKey)) return null;
@@ -81,6 +94,15 @@ export function readSssAccount(): SssAccount | null {
   };
 }
 
+/** 署名の依頼が失敗した理由。Kusabit Wallet のエラーコードと時間切れは分けて、ほかは「拒否」にする。 */
+export function requestErrorKind(e: unknown): SssErrorKind {
+  const { code, name } = (e ?? {}) as { code?: unknown; name?: unknown };
+  if (code === 'Unauthorized') return 'unauthorized';
+  if (code === 'Busy') return 'busy';
+  if (name === 'TimeoutError') return 'timeout';
+  return 'rejected';
+}
+
 /**
  * SSS に署名を頼み、署名（64バイト）だけを取り出す。
  * 署名のあとで、こちらが作ったトランザクションに対する署名かを検算する（拡張が別の内容に署名していたら止める）。
@@ -92,8 +114,9 @@ export async function signWithSss(input: {
   serializedTx: Uint8Array;
   signingPayload: Uint8Array;
 }): Promise<Uint8Array> {
+  const sss = signerObject();
   const account = readSssAccount();
-  if (account === null || typeof window.SSS?.setTransactionByPayload !== 'function' || typeof window.SSS?.requestSign !== 'function') {
+  if (account === null || typeof sss?.setTransactionByPayload !== 'function' || typeof sss?.requestSign !== 'function') {
     throw new SssError('not_ready');
   }
   if (account.publicKey !== input.expectedPublicKey.toUpperCase()) throw new SssError('account_mismatch');
@@ -104,11 +127,11 @@ export async function signWithSss(input: {
   }
   let signedPayload: string;
   try {
-    window.SSS.setTransactionByPayload(Array.from(input.serializedTx, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase());
-    const signed = await window.SSS.requestSign();
+    sss.setTransactionByPayload(Array.from(input.serializedTx, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase());
+    const signed = await sss.requestSign();
     signedPayload = String(signed?.payload ?? '');
   } catch (e) {
-    throw new SssError('rejected', (e as Error)?.message);
+    throw new SssError(requestErrorKind(e), (e as Error)?.message);
   }
   // Symbol のトランザクション: サイズ(4) + 予約(4) + 署名(64) + 署名者の公開鍵(32) …
   if (!/^[0-9a-fA-F]+$/.test(signedPayload) || signedPayload.length < 2 * 104) throw new SssError('bad_response');
@@ -141,8 +164,10 @@ export async function cosignWithSss(input: {
   payload: string;
   aggregateHash: string;
 }): Promise<{ parentHash: string; signature: string; signerPublicKey: string; version: string }> {
+  const sss = signerObject();
   const account = readSssAccount();
-  if (account === null || typeof window.SSS?.setTransactionByPayload !== 'function' || typeof window.SSS?.requestSignCosignatureTransaction !== 'function') {
+  if (externalSigner() === 'kusabit') throw new SssError('cosign_unsupported');
+  if (account === null || typeof sss?.setTransactionByPayload !== 'function' || typeof sss?.requestSignCosignatureTransaction !== 'function') {
     throw new SssError('not_ready');
   }
   const expected = input.expectedPublicKey.toUpperCase();
@@ -154,8 +179,8 @@ export async function cosignWithSss(input: {
   const hash = input.aggregateHash.toUpperCase();
   let res: { signature?: unknown; signerPublicKey?: unknown; parentHash?: unknown } | null;
   try {
-    window.SSS.setTransactionByPayload(input.payload.toUpperCase());
-    res = (await window.SSS.requestSignCosignatureTransaction()) as typeof res;
+    sss.setTransactionByPayload(input.payload.toUpperCase());
+    res = (await sss.requestSignCosignatureTransaction()) as typeof res;
   } catch (e) {
     throw new SssError('rejected', (e as Error)?.message);
   }

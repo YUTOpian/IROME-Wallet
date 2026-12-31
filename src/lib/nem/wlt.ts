@@ -6,7 +6,7 @@
 // The private key of the primary account is sealed with a password the same way nem-sdk does it:
 //   key = Keccak-256 applied 20 times to the UTF-8 password (the result of one round is the input of the next)
 //   cipher text = AES-256-CBC (PKCS#7) of the 32 private-key bytes, with a random 16-byte IV
-// network is 104 (mainnet) or -104 (testnet); the official wallet also knows 96 (mijin), which IROME does not.
+// network is 104 (mainnet) or -104 (testnet); the official wallet also knows 96 (mijin), which Symne does not.
 //
 // Everything here is a pure function: nothing is stored or uploaded. See docs/FEATURES.md (ウォレットファイル).
 import { keccak_256 } from '@noble/hashes/sha3.js';
@@ -125,7 +125,7 @@ export function parseWlt(text: string): ParsedWlt {
   if (typeof wallet.name !== 'string' || account == null || typeof account !== 'object') throw new Error('invalid_wlt');
   const { algo, address, network } = account;
   if (typeof address !== 'string' || typeof network !== 'number') throw new Error('invalid_wlt');
-  // Hardware wallets (trezor / ledger) hold no key in the file.
+  // Hardware wallets (trezor and the like) hold no key in the file.
   if (algo !== 'pass:enc' && algo !== 'pass:bip32' && algo !== 'pass:6k') throw new Error('unsupported_wlt');
   const networkByte = NETWORK_BYTE[network];
   if (networkByte === undefined) throw new Error('unsupported_wlt');

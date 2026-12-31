@@ -1,10 +1,10 @@
 // Symbol DNS: ノードへの問い合わせと、レコードの登録（しくみは lib/symbol/dns.ts の先頭）。NEM 版は lib/nem/dnsApi.ts。
+import { externalSigner } from '../sss';
 import { generateNamespaceId } from 'symbol-sdk/symbol';
-import { signWithLedger } from '../ledger/session';
 import { signWithSss } from '../sss';
 import { buildNemDnsMessage } from '../nem/dns';
 import { TX_TYPE_TRANSFER } from './constants';
-import { addressBytesToString, addressFromPublicKey, bytesToHex, decodeAddress, hexToBytes, keyPairFromPrivateKey, normalizeAddress, verifySignature } from './crypto';
+import { addressBytesToString, addressFromPublicKey, bytesToHex, decodeAddress, hexToBytes, keyPairFromPrivateKey, normalizeAddress } from './crypto';
 import { getNetworkConfig } from './network';
 import { SymbolSendError, announceSigned, networkTimeMs, nodeRequest, quoteFeesForSize } from './api';
 import { symbolMessageField } from './apostille';
@@ -160,10 +160,9 @@ export function quoteSymbolDnsFromMultisig(record: SymbolDnsRecord, cosignatureC
 export interface PublishSymbolDnsInput {
   namespace: string; // 正規化済み
   record: SymbolDnsRecord;
-  /** 署名するアカウントの鍵（マルチシグ名義なら、連署者としての自分）。Ledger なら privateKey は空文字にして ledgerIndex を入れる。 */
+  /** 署名するアカウントの鍵（マルチシグ名義なら、連署者としての自分）。 */
   privateKey: string;
   publicKey: string;
-  ledgerIndex?: number;
   /** SSS Extension のアカウントなら true（privateKey は空文字。署名は拡張が行う）。持ち主がマルチシグのときは使えない。 */
   sss?: boolean;
   /** ネームスペースの持ち主がマルチシグアカウントのとき、その公開鍵。このとき bonded と cosignatureCount も要る。 */
@@ -186,8 +185,8 @@ export async function publishSymbolDns(input: PublishSymbolDnsInput): Promise<{ 
   const field = symbolMessageField(bytes);
 
   if (input.multisigPublicKey !== undefined) {
-    // 鍵のないアカウント（Ledger / SSS）は、マルチシグのアグリゲートに署名できない。
-    if (input.ledgerIndex !== undefined || input.privateKey === '') throw new SymbolSendError('ledger_multisig_unsupported');
+    // 鍵のないアカウント（SSS）は、マルチシグのアグリゲートに署名できない。
+    if (input.privateKey === '' && externalSigner() !== 'kusabit') throw new SymbolSendError('sss_multisig_unsupported');
     const sent = await submitMultisig({
       privateKey: input.privateKey,
       publicKey: input.publicKey,
@@ -210,16 +209,9 @@ export async function publishSymbolDns(input: PublishSymbolDnsInput): Promise<{ 
     maxFee: fee,
     deadline,
   };
-  const ledgerIndex = input.ledgerIndex;
   const signed = input.sss
     ? await signTransferWith(
       (signingPayload, serializedTx) => signWithSss({ expectedPublicKey: input.publicKey, networkByte: cfg.networkByte, serializedTx, signingPayload }),
-      cfg.generationHash,
-      params,
-    )
-    : ledgerIndex !== undefined
-    ? await signTransferWith(
-      (payload) => signWithLedger('symbol', ledgerIndex, input.publicKey, cfg.networkByte, payload, verifySignature),
       cfg.generationHash,
       params,
     )

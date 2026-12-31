@@ -433,3 +433,41 @@
   .optin-root .optin-confirm-modal-image-container { display: none; }
   .optin-root .optin-confirm-modal-body { padding: 1.5rem; }
 }
+
+/* ---- スマホ幅（事前・事後オプトイン共通） ------------------------------------ */
+@media (max-width: 767px) {
+  .optin-root .container { padding: 0 16px; }
+  .optin-root .row { margin: 0; }
+  .optin-root [class*="col-"] { padding: 0; }
+  .optin-root h1 { font-size: 26px; line-height: 1.25; }
+  .optin-root p, .optin-root h4, .optin-root h4 p { font-size: 15px; line-height: 1.65; }
+  .optin-root .container-div { margin: 12px 0 20px; }
+  .optin-root .container-div .col-md-12 img { height: 44px; margin-right: 14px; }
+  .optin-root .mt-4 { margin-top: 1.5rem; }
+  .optin-root .mt-2 { margin-top: 1rem; }
+  /* はじめの画面: 固定位置をやめて上から順に並べる（小さい画面でも重ならず、スクロールできる） */
+  .optin-root .welcome-page { position: static; margin-left: 0 !important; margin-right: 0; }
+  .optin-root .row.welcome-page { padding: 12vh 0 24px; }
+  /* 長いボタン名は折り返す */
+  .optin-root .btn { white-space: normal; }
+  .optin-root .symbol-button { max-width: 100%; padding: 14px 20px; }
+  .optin-root .symbol-button__block { padding: 14px 4px; font-size: 13px; }
+  /* 「戻る」と「次へ」は横に並べる */
+  .optin-root .row:has(> [class*="col-"] > .symbol-button__block) { display: flex; gap: 12px; align-items: stretch; }
+  .optin-root .row:has(> [class*="col-"] > .symbol-button__block)::after { display: none; }
+  .optin-root .row:has(> [class*="col-"] > .symbol-button__block) > [class*="col-"] { flex: 1; min-width: 0; padding: 0 !important; }
+  .optin-root .row:has(> [class*="col-"] > .symbol-button__block) > [class*="col-"]:empty { display: none; }
+  .optin-root .symbol-button__block { float: none !important; height: 100%; }
+  /* 値の欄は幅いっぱい。コピーのアイコンがある欄は、同じ行の右に置く */
+  .optin-root .optin-label-form { width: 100%; font-size: 14px; }
+  .optin-root .optin-label-form:has(+ .clipboard-icon) { width: calc(100% - 40px); vertical-align: middle; }
+  .optin-root .clipboard-icon { width: 30px; margin-left: 10px; }
+  .optin-root.post-optin .optin-label-form, .optin-root.post-optin .optin-label-form-white { padding: 10px 14px; }
+  .optin-root .inputGroupSymbol label { padding: 14px 60px 14px 14px; word-break: break-all; }
+  .optin-root .inputGroupSymbol label::after, .optin-root .inputGroupSymbol input { right: 14px; }
+  /* 16px 未満だと iOS は入力時に画面を拡大する */
+  .optin-root .form-control, .optin-root .catapultOptin-page .formFloat input { font-size: 16px; }
+  .optin-root .input-group .form-control { height: 44px; }
+  .optin-root .catapultOptin-page h2 { font-size: 22px; }
+  .optin-root .catapultOptin-page .helper { text-align: left; padding: 0 0 12px; }
+}

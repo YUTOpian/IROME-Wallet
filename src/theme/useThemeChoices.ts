@@ -4,7 +4,7 @@ import type { ThemeMode } from '../store/appStore';
 import { isOnboardingPath } from './designScope';
 import type { ChainKey } from '../lib/chain';
 
-// The themes a person can pick from (設定 > テーマ, the start screen, the profile screen): the five built-in ones (色目 first, as it is the default; then 宵, さくら, Symbolダーク, NEMホワイト),
+// The themes a person can pick from (設定 > テーマ, the start screen, the profile screen): the five built-in ones (宵 first, as it is the default; then さくら, 色目, Symbolダーク, NEMホワイト),
 // then every saved カスタムテーマ by name. A choice is a plain string: 'dark' | 'light' | 'blossom' | 'tomatina' | 'irome' | 'yoi' | 'custom:<id>'.
 //
 // テーマの設定は2か所ある:
@@ -12,7 +12,7 @@ import type { ChainKey } from '../lib/chain';
 //     プロファイルが自分のテーマを持っていなければ、プロファイルの中もこれに合わせる。
 //   ・プロファイルのテーマ（profileThemes）… そのプロファイルを開いている間だけ使う。Symbol・NEM 共通のもの（キー = profileKey）と、
 //     チェーンごとのもの（キー = `<profileKey>#symbol` / `<profileKey>#nem`）がある。そのチェーンを開いているときは、チェーンごとのものが先、無ければ共通のもの。
-const BUILTIN: ThemeMode[] = ['irome', 'yoi', 'blossom', 'tomatina', 'dark', 'light']; // 順番: 色目（初期テーマ）、宵、さくら、トマティーナ、Symbolダーク、NEMホワイト
+const BUILTIN: ThemeMode[] = ['yoi', 'blossom', 'irome', 'tomatina', 'dark', 'light']; // 順番: 宵（初期テーマ）、さくら、色目、トマティーナ、Symbolダーク、NEMホワイト
 
 export function useThemeChoices(): { code: string; label: string }[] {
   const { t } = useTranslation();

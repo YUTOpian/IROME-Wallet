@@ -17,7 +17,7 @@ interface AppToolBarProps {
   // from the bottom nav, where a redundant back arrow at the top just adds noise.
   showBack?: boolean;
   // Optional override for the back arrow's color (a CSS color, e.g. a hex string) - for
-  // screens that want a colour other than the IROME bar's own. Omit to keep the default look.
+  // screens that want a colour other than the Symne bar's own. Omit to keep the default look.
   backColor?: string;
 }
 
@@ -40,7 +40,7 @@ export default function AppToolBar({ title, back, actions, onBack, showBack = tr
   };
 
   return (
-    <AppBar position="sticky" color="default" elevation={1}>
+    <AppBar position="sticky" color="default" elevation={1} sx={{ top: 'var(--node-bar-height, 0px)' }}>
       <Toolbar>
         {showBack && (
           <IconButton onClick={backTo} edge="start" aria-label="back" sx={backColor ? { color: backColor } : undefined}>

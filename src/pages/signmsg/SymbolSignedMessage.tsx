@@ -1,12 +1,15 @@
 import { useState } from 'react';
+import ButtonTabs from '../../components/ButtonTabs';
 import type { ReactNode } from 'react';
-import { Alert, Box, Button, Collapse, Tab, Tabs, Typography } from '@mui/material';
+import { Alert, Box, Button, Collapse, MenuItem, Typography } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { useTranslation } from 'react-i18next';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import PasswordDialog from '../../components/PasswordDialog';
 import QrTextPanel from '../../components/QrTextPanel';
 import { WalletsHelper } from '../../lib/storage';
+import { kusabitSignMessage } from '../../lib/kusabit';
+import { externalSigner } from '../../lib/sss';
 import { addressFromPublicKey, bytesToHex, hexToBytes, isValidAddress, normalizeAddress, prettyAddress, signData, verifySignature } from '../../lib/symbol/crypto';
 import { getNetworkConfig } from '../../lib/symbol/network';
 import {
@@ -14,7 +17,8 @@ import {
 } from '../../lib/symbol/signedMessage';
 import DesktopPage, { EmptyPanel, FormStack, TwoColumns } from '../../components/DesktopPage';
 import { Field, SectionCard, ValueBox } from '../multisig/parts';
-import { useSigningAccounts } from '../offline/signingAccounts';
+import { accountLabel, useSigningAccounts } from '../offline/signingAccounts';
+import TextField from '../../components/TextField';
 import { clampToBytes } from '../../lib/textBytes';
 
 // 「署名付きメッセージ」(Symbol): a text is signed with an account's key, and anyone with the text, the public key and the
@@ -44,8 +48,10 @@ function Result({ label, children, pre = false }: { label: string; children?: Re
 // --- 作成 ----------------------------------------------------------------------------------------------
 function SignPanel() {
   const { t } = useTranslation();
-  // The Symbol Ledger app signs transactions, not arbitrary bytes, so Ledger accounts are not offered.
-  const { signer } = useSigningAccounts('symbol', { noLedger: true, activeAccountOnly: true });
+  const { accounts, signerId, setSignerId, signer: keySigner, activeWallet } = useSigningAccounts('symbol');
+  // Kusabit Wallet のプロファイルは、秘密鍵の代わりに Kusabit Wallet に署名を頼む。
+  const kusabit = activeWallet?.sss === true && externalSigner() === 'kusabit';
+  const signer = kusabit ? activeWallet : keySigner;
   const [message, setMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -55,6 +61,22 @@ function SignPanel() {
   const bytes = symbolMessageBytes(message).length;
   const tooLong = bytes > SYMBOL_SIGNED_MESSAGE_MAX_BYTES;
   const canSign = signer !== null && message !== '' && !tooLong && !busy;
+
+  const signWithKusabit = async () => {
+    if (signer === null) return;
+    setBusy(true);
+    try {
+      const publicKey = signer.publicKey.toUpperCase();
+      const signed = await kusabitSignMessage(message, t('kusabit_menu.signmsg'), publicKey);
+      if (!verifySignature(publicKey, symbolMessageBytes(signed.message), hexToBytes(signed.signature))) throw new Error('the signature did not verify');
+      setResult({ ...signed, publicKey, address: signer.address, share: buildSymbolSignedMessage({ ...signed, publicKey }) });
+    } catch (e) {
+      console.error('Failed to sign the message', e);
+      setErrorMessage(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const onPassed = async (password: string) => {
     if (signer === null) return;
@@ -87,9 +109,14 @@ function SignPanel() {
         <SectionCard>
           <Alert severity="warning" sx={{ mb: 1.5 }}>{t('signmsg.warning')}</Alert>
           <FormStack label={t('signmsg.signer')}>
-            {signer
-              ? <ValueBox>{signer.address}</ValueBox>
-              : <Alert severity="error">{t('signmsg.symbol_signer_none')}</Alert>}
+            {kusabit && signer ? <ValueBox>{signer.address}</ValueBox> : signer ? (
+              <>
+                <TextField select fullWidth value={signerId} disabled={busy} onChange={(e) => { setSignerId(e.target.value); setResult(null); }} sx={{ mb: 1 }} slotProps={{ htmlInput: { 'aria-label': t('signmsg.signer') } }}>
+                  {accounts.map((w) => <MenuItem key={w.id} value={w.id}>{accountLabel(w, t('wallet.account_imported'))}</MenuItem>)}
+                </TextField>
+                <ValueBox>{signer.address}</ValueBox>
+              </>
+            ) : <Alert severity="error">{t('signmsg.symbol_signer_none')}</Alert>}
           </FormStack>
           <FormStack label={t('signmsg.message')} hint={t('signmsg.message_hint')}>
             <Field
@@ -102,7 +129,7 @@ function SignPanel() {
               helperText={tooLong ? t('signmsg.message_too_long', { max: SYMBOL_SIGNED_MESSAGE_MAX_BYTES }) : ''}
             />
           </FormStack>
-          <Button variant="contained" color="primary" disabled={!canSign} onClick={() => setShowPassword(true)} startIcon={<LockOutlinedIcon />} sx={{ mt: 1.5 }}>
+          <Button variant="contained" color="primary" disabled={!canSign} onClick={() => { if (kusabit) void signWithKusabit(); else setShowPassword(true); }} startIcon={<LockOutlinedIcon />} sx={{ mt: 1.5 }}>
             {busy ? t('signmsg.signing') : t('signmsg.sign_button')}
           </Button>
         </SectionCard>
@@ -131,7 +158,7 @@ function SignPanel() {
           </SectionCard>
         )}
       </Box>
-      <PasswordDialog open={showPassword} mode="check" popup onClose={() => setShowPassword(false)} onPass={(password) => { setShowPassword(false); void onPassed(password); }} />
+      <PasswordDialog open={showPassword} mode="check" profileKey={signer?.profileKey} popup onClose={() => setShowPassword(false)} onPass={(password) => { setShowPassword(false); void onPassed(password); }} />
       <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
     </TwoColumns>
   );
@@ -303,10 +330,7 @@ export default function SymbolSignedMessage() {
       title={tab === 'sign' ? t('signmsg.create_title') : t('signmsg.verify_title')}
       about={t('signmsg.about')}
       tabs={(
-        <Tabs value={tab} onChange={(_, v: TabKey) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
-          <Tab value="sign" label={t('signmsg.tab_sign')} />
-          <Tab value="verify" label={t('signmsg.tab_verify')} />
-        </Tabs>
+        <ButtonTabs<TabKey> value={tab} onChange={setTab} items={[{ value: 'sign', label: t('signmsg.tab_sign') }, { value: 'verify', label: t('signmsg.tab_verify') }]} />
       )}
     >
       {tab === 'sign' ? <SignPanel /> : <VerifyPanel />}

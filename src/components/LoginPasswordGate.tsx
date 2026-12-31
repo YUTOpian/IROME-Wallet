@@ -23,8 +23,10 @@ const UNGATED_PATHS = new Set([
   '/wallet/backup',
   '/wallet/new',
   '/wallet/watch',
-  '/wallet/ledger',
-  '/wallet/sss',
+  // 税計算は、プロファイルを使わない（入力したアドレスの履歴を読むだけ）。
+  '/tax',
+  // 署名付きメッセージも同じ。署名するときに、選んだアカウントのパスワードを求める。
+  '/signed-message',
   '/wallet/creation/name',
   '/wallet/creation/mnemonic',
   '/wallet/creation/accounts',
@@ -51,7 +53,7 @@ const UNGATED_PATHS = new Set([
  * 入力済みかどうかはメモリ上だけで持つ（loginLock）。ログアウトで消え、ページを読み込み直しても消える。
  * ポップアップの外を押す・戻る・「パスワードを忘れた／プロファイル選択へ」・入力ミスの上限のときは、プロファイル選択画面へ移る（パスワードは通らない）。
  * スタート画面・プロファイル選択画面では何も求めない（プロファイルを選ぶときに求める）。
- * 閲覧用・Ledger・SSS のプロファイル（守る鍵が無い）では何もしない。
+ * 閲覧用・SSS のプロファイル（守る鍵が無い）では何もしない。
  */
 export default function LoginPasswordGate({ children }: { children: ReactNode }) {
   const location = useLocation();

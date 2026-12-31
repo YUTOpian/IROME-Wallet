@@ -37,9 +37,9 @@ function presetOf(auto: OfficialAutoFound | undefined) {
 }
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-// Symbol 公式ウォレットのプロファイル（localStorage の profiles / accounts）を読み込んで、IROME のプロファイルにする。
+// Symbol 公式ウォレットのプロファイル（localStorage の profiles / accounts）を読み込んで、Symne のプロファイルにする。
 // 1) データを貼り付ける／ファイルを選ぶ／（同じ場所にあれば）このブラウザから探す  2) プロファイルを選んで公式のパスワードで開く
-// 3) 内容を確認して読み込む（公式のパスワードが IROME の条件に合わないときは、新しいパスワードを決める）。
+// 3) 内容を確認して読み込む（公式のパスワードが Symne の条件に合わないときは、新しいパスワードを決める）。
 export default function OfficialProfileImportDialog({ open, onClose, auto }: { open: boolean; onClose: () => void; auto?: OfficialAutoFound }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -63,8 +63,8 @@ export default function OfficialProfileImportDialog({ open, onClose, auto }: { o
   const [busy, setBusy] = useState(false);
   // 「今後は聞かない」のチェック。入れて閉じる（キャンセル・読み込み後など）と、このプロファイルは次から聞かない。
   const [neverAsk, setNeverAsk] = useState(false);
-  // このブラウザ（IROME と同じアドレス）にある、まだ IROME に無い公式ウォレットのプロファイル。
-  // IROME から削除したものも、ブラウザに残っていれば、ここにまた出る。
+  // このブラウザ（Symne と同じアドレス）にある、まだ Symne に無い公式ウォレットのプロファイル。
+  // Symne から削除したものも、ブラウザに残っていれば、ここにまた出る。
   const [here, setHere] = useState<OfficialFound | null>(null);
 
   useEffect(() => {
@@ -200,9 +200,8 @@ export default function OfficialProfileImportDialog({ open, onClose, auto }: { o
     ? {
         derived: opened.accounts.filter((a) => a.kind === 'derived').length,
         imported: opened.accounts.filter((a) => a.kind === 'imported').length,
-        ledger: opened.accounts.filter((a) => a.kind === 'ledger').length,
       }
-    : { derived: 0, imported: 0, ledger: 0 };
+    : { derived: 0, imported: 0 };
   const keepsMnemonic = opened !== null && opened.mnemonic !== null && counts.derived > 0;
   const wrongNetwork = opened !== null && opened.network !== null && opened.network !== getNetwork();
 
@@ -275,7 +274,7 @@ export default function OfficialProfileImportDialog({ open, onClose, auto }: { o
         {step === 'confirm' && opened && (
           <>
             <Typography sx={{ fontWeight: 700, mb: 1 }}>{opened.profileName}</Typography>
-            <Typography sx={{ fontSize: 16 }}>{t('wallet.official_import_summary', { derived: counts.derived, imported: counts.imported, ledger: counts.ledger })}</Typography>
+            <Typography sx={{ fontSize: 16 }}>{t('wallet.official_import_summary', { derived: counts.derived, imported: counts.imported })}</Typography>
             {keepsMnemonic && <Typography sx={{ fontSize: 15, color: 'text.secondary', mt: 1 }}>{t('wallet.official_import_summary_mnemonic')}</Typography>}
             {opened.mnemonic !== null && !keepsMnemonic && <Alert severity="info" sx={{ mt: 2 }}>{t('wallet.official_import_mnemonic_dropped')}</Alert>}
             {opened.mnemonicUnreadable && <Alert severity="warning" sx={{ mt: 2 }}>{t('wallet.official_import_mnemonic_unreadable')}</Alert>}

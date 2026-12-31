@@ -748,7 +748,7 @@ export function MetadataEditor({ embedded = false, lockedType, initialTargetId, 
       </Box>
     </Box>
   );
-  // 画面として開いたとき（ポップアップの中ではないとき）は、IROME模様と重ならないよう、白いカードの中に入れる。
+  // 画面として開いたとき（ポップアップの中ではないとき）は、Symne模様と重ならないよう、白いカードの中に入れる。
   if (embedded) return formBody;
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>

@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Snackbar } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { WalletsHelper } from '../lib/storage';
-import { isSssAutoAdd, SSS_NETWORK_MISMATCH_EVENT } from '../lib/sss';
+import { externalSigner, isSssAutoAdd, SSS_NETWORK_MISMATCH_EVENT } from '../lib/sss';
 import { sssFollow } from '../lib/sssFollow';
+import { followKusabitAccount } from '../lib/kusabitFollow';
 import { NETWORKS } from '../lib/symbol/constants';
 import type { SymbolNetwork } from '../lib/symbol/constants';
 import type { SssAccount } from '../lib/sss';
@@ -18,7 +19,7 @@ import SwipeDismiss from './SwipeDismiss';
 function quietRoute(): boolean {
   const path = window.location.hash.replace(/^#/, '').split('?')[0];
   if (path === '' || path === '/' || path === '/welcome') return true;
-  return path.startsWith('/wallet/') && path !== '/wallet/select';
+  return path.startsWith('/wallet/');
 }
 
 const SETTLE_MS = 1500;
@@ -52,7 +53,7 @@ export default function SssLinkWatcher() {
     WalletsHelper.getActiveAny().then((w) => {
       if (cancelled || !w?.sss) return;
       const st = useAppStore.getState();
-      const r = sssFollow({ sssNetwork: account.network, appNetwork: st.network, appChain: st.chain, profile: w, sssNetworkJustChanged: false });
+      const r = sssFollow({ sssNetwork: account.network, appNetwork: st.network, appChain: st.chain, profile: { sss: true }, sssNetworkJustChanged: false, canUseNem: externalSigner() === 'kusabit' });
       if (r.network) st.setNetwork(r.network);
       if (r.switchChainToSymbol) st.setChain('symbol');
     }).catch((e) => console.error('SssLinkWatcher: failed to follow the SSS network', e));
@@ -97,13 +98,35 @@ export default function SssLinkWatcher() {
     return () => { cancelled = true; };
   }, [sssNetwork]);
 
+  // Kusabit Wallet: アカウントを切り替えたら、そのアカウントのプロファイルに切り替える（無ければ作る）。
+  // 切り替えるのは Kusabit のプロファイルだけ。チェーンは変えない。
+  const bumpAccountRev = useAppStore((s) => s.bumpAccountRev);
+  const setActiveProfileKey = useAppStore((s) => s.setActiveProfileKey);
+  useEffect(() => {
+    if (!account || externalSigner() !== 'kusabit') return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      followKusabitAccount(account.name || t('sss.default_name'), account.publicKey)
+        .then((wallet) => {
+          if (cancelled || !wallet) return;
+          setActiveProfileKey(wallet.profileKey);
+          // 送金の確認や取引の詳細は前のアカウントの内容なので、ホームに戻る。
+          if (/^#\/(send|transaction)/.test(window.location.hash)) window.location.hash = '#/top';
+          bumpAccountRev();
+        })
+        .catch((e) => console.error('SssLinkWatcher: failed to follow the Kusabit account', e));
+    }, SETTLE_MS);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [publicKey]);
+
   // SSS で選んだアカウントがまだプロファイルに無ければ追加する流れ。
   // - SSS でネットワークを切り替えると、SSS のアカウントが別のネットワークのものに変わる。これは「新しいアカウントを足した」のではないので、
   //   プロファイルは作らず、聞きもしない（切り替わったところを、安定した値どうしの比べで見つける）。
   // - 切り替えの途中（公開鍵とネットワークが別々のタイミングで変わる）の値は、数えない。値が落ち着いて 1.5 秒たってから確かめる。
   const stableNetwork = useRef<number | null>(null);
   useEffect(() => {
-    if (!account) return;
+    if (!account || externalSigner() === 'kusabit') return; // Kusabit は上で切り替える（聞かない）
     const acc = account;
     let cancelled = false;
     const timer = window.setTimeout(() => {

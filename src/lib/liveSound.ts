@@ -11,7 +11,7 @@ import type { ChainKey } from './chain';
 
 /**
  * 通知音の種類（表示名は i18n の settings.live_sound_theme_*）。
- * 'default' = 「IROME チャイム」（IROME の標準の音。保存済みの設定との互換のため、キーは default のまま）、
+ * 'default' = 「Symne チャイム」（Symne の標準の音。保存済みの設定との互換のため、キーは default のまま）、
  * 'soft' = 「ソフトベル」（やわらかい低めのベル）、
  * 'classic' = 「クラシック」（これまでの音。公式 Symbol Desktop Wallet 1.2.0 の ding.ogg、Apache-2.0）。
  * 'tomatina' = 「トマティーナ」（started = トマトを投げる音、confirmed = トマトを投げつけられた音。スペインのトマト投げ祭りにちなむ）。
@@ -156,7 +156,7 @@ export function playLiveSound(theme: LiveSoundTheme, kind: 'started' | 'confirme
 const PREVIEW_PAUSE_MS = 250;
 
 export function previewLiveSound(theme: LiveSoundTheme, chain: ChainKey = 'symbol'): void {
-  // 「IROME チャイム」は、以前の間合い（開始の0.9秒後に承認）のまま。音の後ろのほうは余韻なので、鳴り終わりを待つと間延びする。
+  // 「Symne チャイム」は、以前の間合い（開始の0.9秒後に承認）のまま。音の後ろのほうは余韻なので、鳴り終わりを待つと間延びする。
   if (theme === 'default') {
     playLiveSound(theme, 'started', chain);
     window.setTimeout(() => playLiveSound(theme, 'confirmed', chain), 900);

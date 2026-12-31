@@ -210,7 +210,7 @@ export default function SocialMetadataEditor({ embedded = false, account, onClos
 
   return (
     <Box sx={rootSx}>
-      {!embedded && <BackButton onBack={onBack} back="/account" />}
+      {!embedded && <BackButton onBack={onBack} back="/top" />}
       <Box sx={{ flexGrow: 1, width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left', maxWidth: 640, mx: 'auto' }}>
         {!embedded && <Typography component="div" sx={{ fontWeight: 'bold', fontSize: '1.3rem', mb: 2 }}><LabelWithHint label={t('social.title')} hint={t('social.lead')} /></Typography>}
 

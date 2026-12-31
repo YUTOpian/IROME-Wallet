@@ -1,17 +1,21 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
-import BackButton from './components/BackButton';
-import { createHashRouter, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { createHashRouter, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Box, CircularProgress } from '@mui/material';
 import PlaceholderPage from './pages/PlaceholderPage';
 import PasswordExposureGuard from './components/PasswordExposureGuard';
+import { getChain } from './lib/chain';
+import KusabitMenuBack from './components/KusabitMenuBack';
+import PurposeGate from './components/PurposeGate';
+import PurposeAddressCard from './components/PurposeAddressCard';
 import LoginPasswordGate from './components/LoginPasswordGate';
 import MenuShell from './components/MenuShell';
 import RouteError from './components/RouteError';
 import { WalletsHelper } from './lib/storage';
 import { useAppStore } from './store/appStore';
 import { getStartupTarget } from './lib/startupSetting';
-import { useLedgerProfile, useNoKey, useSssProfile, useWatchOnly } from './hooks/useWatchOnly';
+import { externalSigner } from './lib/sss';
+import { useNoKey, useSssProfile, useWatchOnly } from './hooks/useWatchOnly';
 
 // Every real screen is loaded via React.lazy() so the initial JS bundle only contains the
 // app shell (router, theme, i18n bootstrap) — each route's code is fetched on first visit
@@ -25,14 +29,13 @@ const WalletCreationAccounts = lazy(() => import('./pages/wallet/WalletCreationA
 const WalletLoginAccounts = lazy(() => import('./pages/wallet/WalletLoginAccounts'));
 const WalletLoginName = lazy(() => import('./pages/wallet/WalletLoginName'));
 const WalletLoginEnd = lazy(() => import('./pages/wallet/WalletLoginEnd'));
-const WalletNew = lazy(() => import('./pages/wallet/WalletNew'));
 const WalletWatchNew = lazy(() => import('./pages/wallet/WalletWatchNew'));
-const WalletLedgerNew = lazy(() => import('./pages/wallet/WalletLedgerNew'));
-const WalletSssNew = lazy(() => import('./pages/wallet/WalletSssNew'));
+const KusabitMenu = lazy(() => import('./pages/wallet/KusabitMenu'));
 const WalletSelect = lazy(() => import('./pages/wallet/WalletSelect'));
 const AccountPage = lazy(() => import('./pages/account/AccountPage'));
-const Welcome = lazy(() => import('./pages/Welcome'));
 const Top = lazy(() => import('./pages/top/Top'));
+const PurposeSend = lazy(() => import('./pages/wallet/PurposeSend'));
+const PurposeMosaics = lazy(() => import('./pages/wallet/PurposeMosaics'));
 const SendConfirmation = lazy(() => import('./pages/send/SendConfirmation'));
 const TransactionDetail = lazy(() => import('./pages/transaction/TransactionDetail'));
 const SymbolTransactionDetail = lazy(() => import('./pages/transaction/SymbolTransactionDetail'));
@@ -41,6 +44,7 @@ const WalletBackupCaution = lazy(() => import('./pages/wallet/WalletBackupCautio
 const WalletBackup = lazy(() => import('./pages/wallet/WalletBackup'));
 const SettingsTop = lazy(() => import('./pages/settings/SettingsTop'));
 const Links = lazy(() => import('./pages/links/Links'));
+const FeaturesPage = lazy(() => import('./pages/features/FeaturesPage'));
 const WalletPasswordRequired = lazy(() => import('./pages/wallet/WalletPasswordRequired'));
 const MosaicList = lazy(() => import('./pages/mosaic/MosaicList'));
 const NamespaceList = lazy(() => import('./pages/namespace/NamespaceList'));
@@ -52,18 +56,17 @@ const NemMultisigConvert = lazy(() => import('./pages/nem/NemMultisigConvert'));
 const NemMultisigSend = lazy(() => import('./pages/nem/NemMultisigSend'));
 const NemHarvest = lazy(() => import('./pages/nem/NemHarvest'));
 const NemMultisigHarvest = lazy(() => import('./pages/nem/NemMultisigHarvest'));
-const ServiceHub = lazy(() => import('./pages/service/ServiceHub'));
 const TaxPage = lazy(() => import('./pages/tax/TaxPage'));
 const OptinPage = lazy(() => import('./pages/optin/OptinPage'));
 const PostOptinPage = lazy(() => import('./pages/optin/PostOptinPage'));
 const ApostillePage = lazy(() => import('./pages/apostille/ApostillePage'));
 const NemMonster = lazy(() => import('./pages/nem/NemMonster'));
-const NemSignedMessage = lazy(() => import('./pages/nem/NemSignedMessage'));
-const SymbolSignedMessage = lazy(() => import('./pages/signmsg/SymbolSignedMessage'));
+const SignedMessagePage = lazy(() => import('./pages/signmsg/SignedMessagePage'));
 const NemVotingList = lazy(() => import('./pages/nem/NemVotingList'));
 const NemVotingDetail = lazy(() => import('./pages/nem/NemVotingDetail'));
 const NemVotingCreate = lazy(() => import('./pages/nem/NemVotingCreate'));
 const ConsolePage = lazy(() => import('./pages/console/ConsolePage'));
+const DiagnosticsPage = lazy(() => import('./pages/settings/DiagnosticsPage'));
 const SymbolVotingList = lazy(() => import('./pages/voting/SymbolVotingList'));
 const SymbolVotingDetail = lazy(() => import('./pages/voting/SymbolVotingDetail'));
 const SymbolVotingCreate = lazy(() => import('./pages/voting/SymbolVotingCreate'));
@@ -126,12 +129,11 @@ function ByChain({ symbol, nem }: { symbol: ReactElement; nem: ReactElement }) {
   return chain === 'nem' ? nem : symbol;
 }
 
-// A service's screen gets a 「戻る」 to the 「サービス」 tiles above it.
-function ServiceFrame({ children }: { children: ReactElement }) {
-  const navigate = useNavigate();
+// DAO・アポスティーユ・投票・コンソール・NEMonster はサービスではなくプロファイルの用途なので、「戻る」は置かない。
+function HomeFrame({ children }: { children: ReactElement }) {
   return (
     <>
-      <BackButton onBack={() => navigate('/service')} back="/service" />
+      <PurposeAddressCard />
       {children}
     </>
   );
@@ -159,17 +161,14 @@ function NotMijin({ children }: { children: ReactElement }) {
 
 // 閲覧用プロファイル（アドレスだけ）では使えない画面：署名・送信・作成・設定など、秘密鍵が要るもの。
 // メニューにも出さないが、アドレスを直接開かれても Home に戻す。
-// Ledger のプロファイルは、秘密鍵をパスワードで開いて署名する画面は使えない。`ledgerOk` を付けた画面
-// （Ledger で署名できるもの）だけ開く。それ以外は Home に戻す（メニューにも出さない）。
-// SSS Extension のプロファイルも同じ扱いで、`sssOk` を付けた画面（SSS で署名できるもの：いまは送金）だけ開く。
-function KeyRequired({ children, ledgerOk = false, sssOk = false }: { children: ReactElement; ledgerOk?: boolean; sssOk?: boolean }) {
+// SSS Extension のプロファイルは、`sssOk` を付けた画面（SSS で署名できるもの：いまは送金）だけ開く。
+function KeyRequired({ children, sssOk = false }: { children: ReactElement; sssOk?: boolean }) {
   const watchOnly = useWatchOnly();
-  const ledger = useLedgerProfile();
   const sss = useSssProfile();
-  return watchOnly || (ledger && !ledgerOk) || (sss && !sssOk) ? <Navigate to="/top" replace /> : children;
+  return watchOnly || (sss && !sssOk) ? <Navigate to="/top" replace /> : children;
 }
 
-// NEM のハーベストは秘密鍵が要る（Ledger / SSS では使えない）: Ledger のプロファイルは Home に戻す。
+// NEM のハーベストは秘密鍵が要る（SSS では使えない）: 鍵の無いプロファイルは Home に戻す。
 function NemHarvestKeyed() {
   const noKey = useNoKey();
   return noKey ? <Navigate to="/top" replace /> : <NemHarvest />;
@@ -189,15 +188,24 @@ function ToHomeHistory() {
   return <Navigate to="/top" replace />;
 }
 
+// Kusabit Wallet の中で作れるのは、NEM のニーモニックのプロファイルだけ（Symbol は Kusabit のアカウントを使う）。
+function NotInKusabit({ children }: { children: ReactElement }) {
+  return externalSigner() === 'kusabit' ? <Navigate to="/wallet/select" replace /> : children;
+}
+
+function NemOnlyInKusabit({ children }: { children: ReactElement }) {
+  return externalSigner() === 'kusabit' && getChain() !== 'nem' ? <Navigate to="/wallet/select" replace /> : children;
+}
+
 function withGuard(element: ReactElement): ReactElement {
-  return <PasswordExposureGuard><LoginPasswordGate>{element}</LoginPasswordGate></PasswordExposureGuard>;
+  return <PasswordExposureGuard><LoginPasswordGate><PurposeGate><><KusabitMenuBack />{element}</></PurposeGate></LoginPasswordGate></PasswordExposureGuard>;
 }
 
 // 起動時の振り分け:
-// - アプリを開いたとき（ページを読み込んだ最初の1回）は、ウォレットが登録済みでも、必ず /welcome（ウェルカム画面）から始める。
+// - アプリを開いたとき（ページを読み込んだ最初の1回）は、ウォレットが登録済みでも、/wallet/select（ウェルカムを兼ねたプロファイル選択）から始める。
 //   ブラウザに前のプロファイルが残っていても、いきなりホームやNEMの設定画面などから始まらないようにする。
-//   ウェルカム画面の GET STARTED からプロファイル選択（/wallet/select）へ進む。
-// - そのあとアプリの中で「/」に戻ったときは、アクティブなウォレットがあれば /top（ホーム）、なければ /welcome。
+// - そのあとアプリの中で「/」に戻ったときは、アクティブなウォレットがあれば /top（ホーム）、なければ /wallet/select。
+// - 以前のウェルカム画面の URL（/welcome）は、/wallet/select へ移す。
 let launchPending = true;
 // 最初から /top など別の画面を直接開いたときは、起動時の振り分けの対象外（あとで /welcome に来ても、そのまま表示する）。
 try {
@@ -207,22 +215,19 @@ try {
   // window が無い環境（テストなど）では何もしない。
 }
 
-// 起動時の行き先を決める。設定（kasane.startup）が 'welcome'、または使えるプロファイルが無いときは /welcome。
+// 起動時の行き先を決める。設定（kasane.startup）が 'last' で、アクティブなプロファイルがあればホーム。それ以外はプロファイル選択。
 async function resolveLaunchTarget(): Promise<string> {
-  const pref = getStartupTarget();
-  if (pref === 'welcome') return '/welcome';
+  if (getStartupTarget() !== 'last') return '/wallet/select';
   try {
-    // プロファイル選択は、プロファイルが1件でもあれば開ける（アクティブでなくてよい）。ホームは、アクティブなプロファイルが要る。
-    const usable = pref === 'select' ? await WalletsHelper.hasAny() : (await WalletsHelper.getActiveAny()) !== null;
-    return usable ? (pref === 'select' ? '/wallet/select' : '/top') : '/welcome';
+    return (await WalletsHelper.getActiveAny()) !== null ? '/top' : '/wallet/select';
   } catch (e) {
     console.error('Failed to open the startup screen on launch', e);
-    return '/welcome';
+    return '/wallet/select';
   }
 }
 
 // 最初に開かれたのが /welcome・/wallet/select・/top（例: index.html#/welcome で開いた、保存したブックマーク）でも、
-// 起動時の設定（スタート画面／プロファイル選択／ホームから始める）を守る。アプリの中でこれらの画面に来たときは、そのまま表示する。
+// 起動時の設定（プロファイル選択／ホームから始める）を守る。アプリの中でこれらの画面に来たときは、そのまま表示する。
 function LaunchGate({ self, children }: { self: string; children: ReactElement }) {
   // 画面（/top・/wallet/select・/welcome）が変わっても React が同じ部品を使い回し、前の画面の判定が残って元の画面へ戻されないように、画面ごとに別の部品にする。
   return <LaunchGateInner key={self} self={self}>{children}</LaunchGateInner>;
@@ -256,7 +261,7 @@ function RootRedirect() {
   useEffect(() => {
     let cancelled = false;
     if (isLaunch) {
-      // 既定は、必ずウェルカム画面から。設定でプロファイル選択かホームを選んでいて、使えるプロファイルがあるときだけ、そこへ直接入る。
+      // 既定は、プロファイル選択画面から。設定でホームを選んでいて、使えるプロファイルがあるときだけ、そこへ直接入る。
       // パスワード入力を求める設定のプロファイルは、ホームの前に LoginPasswordGate が入力を求める。
       resolveLaunchTarget().then((t) => {
         if (!cancelled) setTarget(t);
@@ -269,12 +274,12 @@ function RootRedirect() {
       try {
         // Any chain's active account counts (the selected chain may not be set up for the profile yet).
         const activeWallet = await WalletsHelper.getActiveAny();
-        if (!cancelled) setTarget(activeWallet ? '/top' : '/welcome');
+        if (!cancelled) setTarget(activeWallet ? '/top' : '/wallet/select');
       } catch (e) {
         // ストレージの読み込みに失敗した場合（初期化がまだ済んでいない、ドライバが
-        // 使えない等）でもここで固まらないように、安全側の /welcome にフォールバックする。
+        // 使えない等）でもここで固まらないように、安全側の /wallet/select にフォールバックする。
         console.error('Failed to determine active wallet', e);
-        if (!cancelled) setTarget('/welcome');
+        if (!cancelled) setTarget('/wallet/select');
       }
     })();
     return () => {
@@ -294,43 +299,46 @@ function RootRedirect() {
 // 404 while screens are ported one at a time — replace an entry's element with the real
 // component as each screen gets built.
 const routeDefs: { path: string; name: string; element?: ReactElement }[] = [
-  { path: '/welcome', name: 'Welcome', element: <LaunchGate self="/welcome"><Welcome /></LaunchGate> },
+  { path: '/welcome', name: 'Welcome', element: <LaunchGate self="/welcome"><Navigate to="/wallet/select" replace /></LaunchGate> },
   { path: '/top', name: 'Top', element: <LaunchGate self="/top"><Top /></LaunchGate> },
   { path: '/transaction/list', name: 'TransactionList', element: <ToHomeHistory /> },
   { path: '/transaction/view', name: 'TransactionView', element: <SymbolOnly><SymbolTransactionDetail /></SymbolOnly> },
   { path: '/transaction/detail', name: 'TransactionDetail', element: <TransactionDetail /> },
   { path: '/wallet/select', name: 'WalletSelect', element: <LaunchGate self="/wallet/select"><WalletSelect /></LaunchGate> },
-  { path: '/wallet/new', name: 'WalletNew', element: <WalletNew /> },
-  { path: '/wallet/watch', name: 'WalletWatchNew', element: <WalletWatchNew /> },
-  { path: '/wallet/ledger', name: 'WalletLedgerNew', element: <WalletLedgerNew /> },
-  { path: '/wallet/sss', name: 'WalletSssNew', element: <WalletSssNew /> },
+  { path: '/wallet/kusabit', name: 'KusabitMenu', element: <KusabitMenu /> },
+  // 追加画面は廃止（プロファイル選択のパネルに置き換えた）。古い URL は選択画面へ戻す。
+  { path: '/wallet/new', name: 'WalletNewRedirect', element: <Navigate to="/wallet/select" replace /> },
+  { path: '/wallet/watch', name: 'WalletWatchNew', element: <NotInKusabit><WalletWatchNew /></NotInKusabit> },
   { path: '/account', name: 'AccountPage', element: <AccountPage /> },
   // Old name of the screen (bookmarks, the iOS home-screen app's saved screen).
-  { path: '/wallet/switch', name: 'WalletSwitch', element: <Navigate to="/account" replace /> },
-  { path: '/wallet/creation/name', name: 'WalletCreationName', element: <WalletCreationName /> },
-  { path: '/wallet/creation/mnemonic', name: 'WalletCreationMnemonic', element: <WalletCreationMnemonic /> },
-  { path: '/wallet/creation/accounts', name: 'WalletCreationAccounts', element: <WalletCreationAccounts /> },
-  { path: '/wallet/creation/new', name: 'WalletCreationNew', element: <WalletCreationNew /> },
-  { path: '/wallet/creation/end', name: 'WalletCreationEnd', element: <WalletCreationEnd /> },
-  { path: '/wallet/login/import', name: 'WalletLoginImport', element: <WalletLoginImport /> },
-  { path: '/wallet/login/accounts', name: 'WalletLoginAccounts', element: <WalletLoginAccounts /> },
-  { path: '/wallet/login/name', name: 'WalletLoginName', element: <WalletLoginName /> },
-  { path: '/wallet/login/end', name: 'WalletLoginEnd', element: <WalletLoginEnd /> },
+  { path: '/wallet/switch', name: 'WalletSwitch', element: <Navigate to="/top" replace /> },
+  { path: '/wallet/creation/name', name: 'WalletCreationName', element: <NemOnlyInKusabit><WalletCreationName /></NemOnlyInKusabit> },
+  { path: '/wallet/creation/mnemonic', name: 'WalletCreationMnemonic', element: <NemOnlyInKusabit><WalletCreationMnemonic /></NemOnlyInKusabit> },
+  { path: '/wallet/creation/accounts', name: 'WalletCreationAccounts', element: <NemOnlyInKusabit><WalletCreationAccounts /></NemOnlyInKusabit> },
+  { path: '/wallet/creation/new', name: 'WalletCreationNew', element: <NemOnlyInKusabit><WalletCreationNew /></NemOnlyInKusabit> },
+  { path: '/wallet/creation/end', name: 'WalletCreationEnd', element: <NemOnlyInKusabit><WalletCreationEnd /></NemOnlyInKusabit> },
+  { path: '/wallet/login/import', name: 'WalletLoginImport', element: <NemOnlyInKusabit><WalletLoginImport /></NemOnlyInKusabit> },
+  { path: '/wallet/login/accounts', name: 'WalletLoginAccounts', element: <NemOnlyInKusabit><WalletLoginAccounts /></NemOnlyInKusabit> },
+  { path: '/wallet/login/name', name: 'WalletLoginName', element: <NemOnlyInKusabit><WalletLoginName /></NemOnlyInKusabit> },
+  { path: '/wallet/login/end', name: 'WalletLoginEnd', element: <NemOnlyInKusabit><WalletLoginEnd /></NemOnlyInKusabit> },
   { path: '/wallet/settings', name: 'WalletSettings', element: <WalletSettings /> },
   { path: '/wallet/backup_caution', name: 'WalletBackupCaution', element: <KeyRequired><WalletBackupCaution /></KeyRequired> },
   { path: '/wallet/backup', name: 'WalletBackup', element: <KeyRequired><WalletBackup /></KeyRequired> },
   { path: '/wallet/password-required', name: 'WalletPasswordRequired', element: <WalletPasswordRequired /> },
-  { path: '/send/confirmation', name: 'SendConfirmation', element: <KeyRequired ledgerOk sssOk><SendConfirmation /></KeyRequired> },
+  { path: '/wallet/mosaics', name: 'PurposeMosaics', element: <PurposeMosaics /> },
+  { path: '/wallet/send', name: 'PurposeSend', element: <KeyRequired sssOk><PurposeSend /></KeyRequired> },
+  { path: '/send/confirmation', name: 'SendConfirmation', element: <KeyRequired sssOk><SendConfirmation /></KeyRequired> },
   { path: '/links', name: 'Links', element: <Links /> },
+  { path: '/features', name: 'Features', element: <FeaturesPage /> },
   // 旧アドレス（/about）で開いたときは、リンク集へ。
   { path: '/about', name: 'AboutOld', element: <Navigate to="/links" replace /> },
   { path: '/settings/top', name: 'SettingsTop', element: <SettingsTop /> },
-  // 診断コンソールは、サービスの「コンソール」の「診断ログ」タブになった。古いアドレス（ブックマーク）は、そのタブを開く。
-  { path: '/settings/diagnostics', name: 'Diagnostics', element: <Navigate to="/console?tab=diagnostics" replace /> },
-  // QRコードのインポート（署名・連署のQR、アドレス・請求書のQR）: Symbol only, and not for view-only / Ledger profiles (they cannot sign).
+  // 診断ログ（設定から開く）。コンソールのプロファイルでは、コンソールの「診断ログ」タブでも見られる。
+  { path: '/settings/diagnostics', name: 'Diagnostics', element: <DiagnosticsPage /> },
+  // QRコードのインポート（署名・連署のQR、アドレス・請求書のQR）: Symbol only, and not for view-only profiles (they cannot sign).
   // It is a popup from the icon at the right end of the Home ribbon row now; the old address just opens 設定.
   { path: '/settings/import-qr', name: 'ImportQr', element: <Navigate to="/settings/top" replace /> },
-  // マイ連絡先は「アカウント」画面のタブになった。古いアドレス（ブックマーク、iOSのホーム画面アプリの保存画面）は、そのタブを開く（?pick=1 は送金先の選択）。
+  // マイ連絡先は「アドレス帳」画面（/account）。古いアドレス（ブックマーク、iOSのホーム画面アプリの保存画面）は、そこを開く（?pick=1 は送金先の選択）。
   { path: '/addressbook', name: 'AddressBook', element: <AddressBookRedirect /> },
   { path: '/mosaic', name: 'MosaicList', element: <ByChain symbol={<MosaicList />} nem={<NemMosaicList />} /> },
   // The same screen as /mosaic with the 作成 tab open (only its lower part is the form), on both chains.
@@ -363,7 +371,7 @@ const routeDefs: { path: string; name: string; element?: ReactElement }[] = [
   { path: '/multisig/harvest', name: 'NemMultisigHarvest', element: <KeyRequired><NemOnly><NemMultisigHarvest /></NemOnly></KeyRequired> },
   { path: '/multisig/send', name: 'MultisigSend', element: <KeyRequired sssOk><ByChain symbol={<MultisigSend />} nem={<NemMultisigSend />} /></KeyRequired> },
   { path: '/aggregate', name: 'AggregatePage', element: <KeyRequired sssOk><SymbolOnly><AggregatePage /></SymbolOnly></KeyRequired> },
-  { path: '/signqr', name: 'SignQr', element: <KeyRequired><SignQrPage /></KeyRequired> },
+  { path: '/signqr', name: 'SignQr', element: <KeyRequired sssOk><SignQrPage /></KeyRequired> },
   // オフライントランザクション: opened from the profile-selection screen, so it does not depend on the selected
   // chain or on the active profile (the screen has its own chain switch and account picker).
   { path: '/offline', name: 'OfflineHub', element: <Navigate to="/offline/sign" replace /> },
@@ -373,26 +381,27 @@ const routeDefs: { path: string; name: string; element?: ReactElement }[] = [
   { path: '/offline/import', name: 'OfflineImport', element: <OfflineImportPage /> },
   // Old address of the screen (it used to be an item of the Symbol menu).
   { path: '/offline-sign', name: 'OfflineSignOld', element: <Navigate to="/offline/sign" replace /> },
-  { path: '/harvest', name: 'HarvestSettings', element: <KeyRequired ledgerOk sssOk><NotMijin><ByChain symbol={<HarvestSettings />} nem={<NemHarvestKeyed />} /></NotMijin></KeyRequired> },
-  // 「サービス」: NEM has the SuperNode Program, Apostille, DNS, NEMonster, Voting ...; Symbol has Apostille, DNS and NEMonster. 閲覧用・Ledger のプロファイルにはアポスティーユだけを出す（ServiceHub が絞る）。
-  { path: '/service', name: 'ServiceHub', element: <NotMijin><ServiceHub /></NotMijin> },
-  // Symbol 事前オプトインの体験（デモ）。全画面で自前の「閉じる」を持つので ServiceFrame は付けない。
+  { path: '/harvest', name: 'HarvestSettings', element: <KeyRequired sssOk><NotMijin><ByChain symbol={<HarvestSettings />} nem={<NemHarvestKeyed />} /></NotMijin></KeyRequired> },
+  // 旧「サービス」画面のアドレス（ブックマーク）は、ホームへ。
+  { path: '/service', name: 'ServiceOld', element: <Navigate to="/top" replace /> },
+  // Symbol 事前オプトインの体験（デモ）。全画面で自前の「閉じる」を持つので 戻るボタンは付けない。
   { path: '/optin', name: 'OptinPage', element: <KeyRequired><NemMainnetOnly><OptinPage /></NemMainnetOnly></KeyRequired> },
   { path: '/post-optin', name: 'PostOptinPage', element: <KeyRequired><NemMainnetOnly><PostOptinPage /></NemMainnetOnly></KeyRequired> },
-  { path: '/supernode', name: 'SupernodePage', element: <KeyRequired><NemOnly><ServiceFrame><SupernodePage /></ServiceFrame></NemOnly></KeyRequired> },
-  // アポスティーユ: 監査・履歴・エクスプローラーは鍵が要らないので、閲覧用・Ledger・SSS のプロファイルでも開ける（作成は鍵のあるプロファイルだけ。画面が絞る）。
-  { path: '/apostille', name: 'ApostillePage', element: <ServiceFrame><ApostillePage /></ServiceFrame> },
-  // 確定申告（税計算）: 日本語のときの NEM / Symbol メインネットだけ（画面の中でも確かめる）。閲覧用・Ledger・SSS でも使える（履歴を読むだけ）。
-  { path: '/tax', name: 'Tax', element: <NotMijin><ServiceFrame><TaxPage /></ServiceFrame></NotMijin> },
-  { path: '/signed-message', name: 'SignedMessage', element: <KeyRequired><NotMijin><ServiceFrame><ByChain symbol={<SymbolSignedMessage />} nem={<NemSignedMessage />} /></ServiceFrame></NotMijin></KeyRequired> },
-  { path: '/nemonster', name: 'NemMonster', element: <KeyRequired sssOk><NotMijin><ServiceFrame><NemMonster /></ServiceFrame></NotMijin></KeyRequired> },
+  { path: '/supernode', name: 'SupernodePage', element: <KeyRequired><NemOnly><SupernodePage /></NemOnly></KeyRequired> },
+  // アポスティーユ: 監査・履歴・エクスプローラーは鍵が要らないので、閲覧用・SSS のプロファイルでも開ける（作成は鍵のあるプロファイルだけ。画面が絞る）。
+  { path: '/apostille', name: 'ApostillePage', element: <HomeFrame><ApostillePage /></HomeFrame> },
+  // 確定申告（税計算）: プロファイルは要らない。アドレスを入力して計算する（日本語のときだけ。画面の中で確かめる）。
+  { path: '/tax', name: 'Tax', element: <TaxPage /> },
+  // 署名付きメッセージ: プロファイルは要らない（プロファイル選択画面の上部のボタンから開く）。
+  { path: '/signed-message', name: 'SignedMessage', element: <SignedMessagePage /> },
+  { path: '/nemonster', name: 'NemMonster', element: <KeyRequired sssOk><NotMijin><HomeFrame><NemMonster /></HomeFrame></NotMijin></KeyRequired> },
   // コンソール (Symbol / NEM): コードを、ウォレットのアカウントで動かす。
-  { path: '/console', name: 'ConsolePage', element: <KeyRequired sssOk><ServiceFrame><ConsolePage /></ServiceFrame></KeyRequired> },
-  { path: '/voting', name: 'NemVotingList', element: <KeyRequired sssOk><NotMijin><ServiceFrame><ByChain symbol={<SymbolVotingList />} nem={<NemVotingList />} /></ServiceFrame></NotMijin></KeyRequired> },
+  { path: '/console', name: 'ConsolePage', element: <KeyRequired sssOk><HomeFrame><ConsolePage /></HomeFrame></KeyRequired> },
+  { path: '/voting', name: 'NemVotingList', element: <KeyRequired sssOk><NotMijin><HomeFrame><ByChain symbol={<SymbolVotingList />} nem={<NemVotingList />} /></HomeFrame></NotMijin></KeyRequired> },
   { path: '/voting/create', name: 'NemVotingCreate', element: <KeyRequired sssOk><NotMijin><ByChain symbol={<SymbolVotingCreate />} nem={<NemVotingCreate />} /></NotMijin></KeyRequired> },
   { path: '/voting/poll/:address', name: 'NemVotingDetail', element: <KeyRequired sssOk><NotMijin><ByChain symbol={<SymbolVotingDetail />} nem={<NemVotingDetail />} /></NotMijin></KeyRequired> },
-  // DAO: 一覧・作成・開いた DAO（?id=<公開鍵>&tab=…）。Symbol 版（symbol_book_v3_demo_dao の移植）は、秘密鍵をパスワードで開いて署名するプロファイルと SSS Extension のプロファイル（閲覧用 / Ledger は不可）。NEM には DAO は無い（Symbol のみ。NEM では /top へ戻す）。
-  { path: '/dao', name: 'DaoTop', element: <KeyRequired sssOk><NotMijin><SymbolOnly><ServiceFrame><DaoTop /></ServiceFrame></SymbolOnly></NotMijin></KeyRequired> },
+  // DAO: 一覧・作成・開いた DAO（?id=<公開鍵>&tab=…）。Symbol 版（symbol_book_v3_demo_dao の移植）は、秘密鍵をパスワードで開いて署名するプロファイルと SSS Extension のプロファイル（閲覧用は不可）。NEM には DAO は無い（Symbol のみ。NEM では /top へ戻す）。
+  { path: '/dao', name: 'DaoTop', element: <KeyRequired sssOk><NotMijin><SymbolOnly><HomeFrame><DaoTop /></HomeFrame></SymbolOnly></NotMijin></KeyRequired> },
   { path: '/dao/create', name: 'DaoCreate', element: <KeyRequired sssOk><NotMijin><SymbolOnly><DaoCreate /></SymbolOnly></NotMijin></KeyRequired> },
   { path: '/dao/view', name: 'DaoView', element: <KeyRequired sssOk><NotMijin><SymbolOnly><DaoFrame /></SymbolOnly></NotMijin></KeyRequired> },
 ];

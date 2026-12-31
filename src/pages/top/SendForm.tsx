@@ -15,12 +15,12 @@ import TransactionUriCard from './TransactionUriCard';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import { useTrust } from '../../hooks/useAddressBook';
 import { displayName } from '../../lib/addressBook';
-import { recipientInputAllowed } from '../../lib/ledgerGuard';
-import { useLedgerProfile } from '../../hooks/useWatchOnly';
 import QrImageButton from '../../components/QrImageButton';
 import Scan from './Scan';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import RecipientInfoSheet from '../../components/RecipientInfoSheet';
 import RecipientInfoCard from './RecipientInfoCard';
-import { ContactQuickPick } from './SendSidePanel';
 import { applyScannedText, networkOfAddress, scanFailureMessage } from '../../lib/applyScanned';
 import NetworkMismatchDialog from '../../components/NetworkMismatchDialog';
 import type { SymbolNetwork } from '../../lib/symbol/constants';
@@ -114,11 +114,14 @@ function AssetSelect({ selected, fallbackSymbol, options, loading, disabled, onC
 
 // 「送る」: Home の送信リボンを押すと下に展開される入力画面。送るモザイクの選択、送信先アドレス、
 // 金額、任意のメッセージ、手数料の表示までをこの1画面で行う。進むと /send/confirmation へ。
-export default function SendForm() {
+// hideContacts: 連絡先の選択（アカウント画面へ移る）を開けない画面で使うとき。
+export default function SendForm({ hideContacts = false }: { hideContacts?: boolean }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
   // 広い画面（PC）だけ、フォームの右側に「送信先の情報／連絡先」と「送信内容のまとめ」を並べる。狭い画面は今までどおり1列。
   const wide = useMediaQuery((th: Theme) => th.breakpoints.up('lg'));
+  // 広い画面で「送信先の情報」を右の空きに出しているか。
+  const [infoOpen, setInfoOpen] = useState(false);
   const network = useAppStore((s) => s.network);
   const chain = useAppStore((s) => s.chain);
   const isNem = chain === 'nem';
@@ -208,8 +211,6 @@ export default function SendForm() {
   const availableAtomic = selected?.amount ?? 0n;
   const xymAtomic = assets[0]?.amount ?? 0n;
 
-  // Ledger のプロファイル：複数モザイクの同時送金と、ネームスペース名・公開鍵での宛先は使えない（lib/ledgerGuard.ts）。
-  const ledger = useLedgerProfile();
   // Further mosaics sent together with the main one (Symbol and NEM). Each line has its own balance and divisibility.
   const extras = sendExtraMosaics;
   // A transfer loaded from a transaction URI that carried no mosaic (Symbol): no mosaic and no amount are asked for or added.
@@ -225,7 +226,7 @@ export default function SendForm() {
   const mainId = (selected?.id ?? (sendMosaicId || nativeAssetId())).toUpperCase();
   const usedIds = new Set([mainId, ...extras.map((l) => l.id.toUpperCase())]);
   const unusedHeld = assets.filter((o) => o.amount > 0n && !usedIds.has(o.id.toUpperCase()));
-  const canAddMosaic = !ledger && !loadingAssets && unusedHeld.length > 0 && extras.length + 1 < MAX_MOSAICS_PER_SEND;
+  const canAddMosaic = !loadingAssets && unusedHeld.length > 0 && extras.length + 1 < MAX_MOSAICS_PER_SEND;
   const addExtra = () => {
     const next = unusedHeld[0];
     if (next) setSendExtraMosaics([...extras, { id: isNem ? next.id : next.id.toUpperCase(), amount: '' }]);
@@ -240,9 +241,7 @@ export default function SendForm() {
   const typedAddress = normalizeChainAddress(address);
   const typedAddressValid = isValidChainAddress(typedAddress, activeNetworkByte());
   const recipientInput: RecipientInput = !isNem && !typedAddressValid ? classifyRecipientInput(address) : { kind: 'other' };
-  // Ledger: the name / key is not looked up (the node's answer would decide where the money goes); only an address is taken.
-  const ledgerNoLookup = !recipientInputAllowed(ledger, recipientInput.kind === 'alias' || recipientInput.kind === 'publicKey' ? recipientInput.kind : 'other');
-  const lookupKey = ledgerNoLookup ? '' : recipientInput.kind === 'alias' ? `a:${recipientInput.name}` : recipientInput.kind === 'publicKey' ? `k:${recipientInput.publicKey}` : '';
+  const lookupKey = recipientInput.kind === 'alias' ? `a:${recipientInput.name}` : recipientInput.kind === 'publicKey' ? `k:${recipientInput.publicKey}` : '';
   // 'loading' while looked up; the lookup it belongs to is kept so a stale answer is never used for other text.
   const [resolution, setResolution] = useState<{ key: string; result: RecipientResolution | 'loading' | 'failed' } | null>(null);
   const resolved = lookupKey !== '' && resolution?.key === lookupKey ? resolution.result : null;
@@ -254,9 +253,7 @@ export default function SendForm() {
   const { trust: recipientTrust, entry: recipientContact } = useTrust(addressValid ? normalizedAddress : '');
   const lookupPending = lookupKey !== '' && (resolved === null || resolved === 'loading');
   let addressError = '';
-  if (ledgerNoLookup && address.trim().length > 0) {
-    addressError = t('ledger.guard_address_only');
-  } else if (lookupKey !== '' && resolved !== null && resolved !== 'loading') {
+  if (lookupKey !== '' && resolved !== null && resolved !== 'loading') {
     // The alias / key was understood but could not be used.
     addressError = resolved === 'failed' ? t('send.alias_lookup_failed') : resolved.ok ? '' : t(`send.alias_${resolved.reason}`);
   } else if (lookupKey === '' && address.trim().length > 0 && !addressValid) {
@@ -387,9 +384,7 @@ export default function SendForm() {
   // While the recipient's public key is still being looked up, an encrypted send has to wait: going on
   // now would send the message in the clear.
   const waitingForKey = sendEncrypt && recipient === 'loading';
-  // Ledger: a leftover draft with more than one mosaic cannot be sent (the screen of the device cannot show them all).
-  const ledgerMulti = ledger && !noMosaics && extras.length > 0;
-  const canGo = addressValid && (noMosaics || amountAtomic !== null) && !overBalance && !loadingAssets && !messageTooLong && !waitingForKey && extrasOk && !ledgerMulti;
+  const canGo = addressValid && (noMosaics || amountAtomic !== null) && !overBalance && !loadingAssets && !messageTooLong && !waitingForKey && extrasOk;
 
   // Fee. Symbol: re-quoted (debounced) whenever the message changes; it depends only on the
   // transaction size. NEM: a fixed formula of the amount sent and the message length.
@@ -607,43 +602,71 @@ export default function SendForm() {
       ? `${fees[speed]} ${CURRENCY_SYMBOL}`
       : t('send.fee_estimate_unavailable');
 
-  const onPickContact = (picked: string) => { setAddress(picked); setReceiverAddress(picked); };
+
+  const infoCaution = ownMatch
+    ? t(ownMatch.active ? 'send.recipient_is_self_title' : 'send.recipient_is_own_other_title')
+    : recipient && recipient !== 'loading' && !recipient.exists ? t('send.newbie_caution_title') : '';
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
         {/* Recipient. */}
         {/* 「送信先」の行の、画面の右端に「トランザクションURIをインポート」。 */}
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1 }}>
-          <Typography sx={{ fontWeight: 'bold' }}>{t('send.destination')}</Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 1 }}>
+          <Typography sx={{ fontWeight: 'bold', whiteSpace: 'nowrap' }}>{t('send.destination')}</Typography>
           {!isNem && (
-            <Button variant="outlined" size="small" startIcon={<LinkIcon />} onClick={() => setUriOpen(true)}>{t('home.import_uri_ribbon')}</Button>
+            <Button variant="outlined" size="small" startIcon={<LinkIcon />} onClick={() => setUriOpen(true)} sx={{ ml: 'auto', whiteSpace: 'nowrap', letterSpacing: { xs: 0, sm: undefined } }}>{t('home.import_uri_ribbon')}</Button>
           )}
         </Box>
         {/* 「送信先」の見出しの行より下は、広い画面でも入力部分を横に伸ばしすぎない（640pxまで。ボタンの行もこの幅の右端）。
-            広い画面（lg 以上）では、その右に空いた場所へ「送信先の情報／連絡先」と「送信内容のまとめ」を置く。 */}
+            広い画面（lg 以上）では、その右に空いた場所へ「送信先の情報」をボタンで表示する（狭い画面は引き出しで開く）。 */}
         <Box sx={{ display: 'grid', gridTemplateColumns: wide ? 'minmax(0, 640px) minmax(280px, 1fr)' : 'minmax(0, 1fr)', columnGap: 6, alignItems: 'start' }}>
         <Box sx={{ minWidth: 0, maxWidth: 640 }}>
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
+        {/* スマホ幅では、入力欄を1行いっぱいにして、アイコンは下の行の右に並べる。 */}
+        <Box sx={{ display: 'flex', flexWrap: { xs: 'wrap', sm: 'nowrap' }, alignItems: 'flex-start', gap: 0.5 }}>
           <TextField
             id="address"
             placeholder={t('send.input_address')}
             value={address}
             onChange={(e) => { setAddress(e.target.value); setReceiverAddress(e.target.value); }}
             fullWidth
+            sx={{ flexBasis: { xs: '100%', sm: 'auto' }, minWidth: 0 }}
             error={addressError !== ''}
             helperText={addressError || resolvedNote || (!isNem ? t('send.input_address_hint') : undefined)}
             slotProps={{ formHelperText: { sx: { wordBreak: 'break-all' } }, htmlInput: { 'aria-label': t('send.input_address'), autoComplete: 'off', autoCapitalize: 'none', spellCheck: false } }}
             
           />
-          <IconButton onClick={() => navigate('/account?tab=addressbook&pick=1')} aria-label={t('addressbook.pick_title')} color="primary" sx={{ mt: 0.75 }}>
-            <PeopleAltOutlinedIcon />
-          </IconButton>
-          <IconButton onClick={() => setScanOpen(true)} aria-label={t('home.scan')} color="primary" sx={{ mt: 0.75 }}>
-            <CameraAltOutlinedIcon />
-          </IconButton>
-          <QrImageButton iconOnly onDecoded={(text) => { void onImageDecoded(text); }} onNotFound={() => setErrorMessage(t('signqr.image_not_found'))} sx={{ mt: 0.75 }} />
+          <Box sx={{ display: 'flex', flexDirection: 'column', ml: 'auto', flexShrink: 0 }}>
+          <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end' }}>
+            {!hideContacts && (
+              <IconButton onClick={() => navigate('/account?tab=addressbook&pick=1')} aria-label={t('addressbook.pick_title')} color="primary" sx={{ mt: 0.75 }}>
+                <PeopleAltOutlinedIcon />
+              </IconButton>
+            )}
+            <IconButton onClick={() => setScanOpen(true)} aria-label={t('home.scan')} color="primary" sx={{ mt: 0.75 }}>
+              <CameraAltOutlinedIcon />
+            </IconButton>
+            <QrImageButton iconOnly onDecoded={(text) => { void onImageDecoded(text); }} onNotFound={() => setErrorMessage(t('signqr.image_not_found'))} sx={{ mt: 0.75 }} />
+          </Box>
+            {/* アイコンの下。広い画面では、押すと右の空きに「送信先の情報」を出す（もう一度押すと閉じる）。注意がある相手は色を変える。 */}
+            {wide && addressValid && (
+              <Button
+                size="small"
+                variant={infoOpen ? 'contained' : 'outlined'}
+                color={infoCaution ? 'warning' : 'primary'}
+                startIcon={infoCaution ? <WarningAmberIcon /> : <InfoOutlinedIcon />}
+                onClick={() => setInfoOpen((v) => !v)}
+                aria-expanded={infoOpen}
+                sx={{ mt: 0.5, whiteSpace: 'nowrap' }}
+              >
+                {t('send.recipient_info_title')}
+              </Button>
+            )}
+          </Box>
         </Box>
+        {wide && addressValid && infoCaution && (
+          <Typography variant="body2" sx={{ mt: 0.5, color: 'warning.main', fontWeight: 700 }}>{infoCaution}</Typography>
+        )}
 
         {addressValid && recipientContact && recipientTrust !== 'black' && (
           <Typography variant="body2" sx={{ mt: 0.5, color: 'success.main' }}>
@@ -655,7 +678,7 @@ export default function SendForm() {
         )}
 
         {/* What the chain knows about the recipient (shown once the address is valid). */}
-        {!wide && addressValid && <RecipientInfoCard address={normalizedAddress} recipient={recipient} history={history} ownMatch={ownMatch} />}
+        {!wide && addressValid && <RecipientInfoSheet address={normalizedAddress} recipient={recipient} history={history} ownMatch={ownMatch} />}
 
         {/* Loaded from a transaction URI with no mosaic: it is sent exactly so, with no mosaic and no amount. */}
         {noMosaics && (
@@ -754,9 +777,6 @@ export default function SendForm() {
         ))}
         <Box sx={{ mt: 1.5 }}>
           <Button size="small" startIcon={<AddIcon />} disabled={!canAddMosaic} onClick={addExtra}>{t('send.add_mosaic')}</Button>
-          {ledger && (
-            <Typography sx={{ color: ledgerMulti ? 'error.main' : 'text.secondary', fontSize: 14 }}>{t(ledgerMulti ? 'ledger.guard_multi_blocked' : 'ledger.guard_single_mosaic')}</Typography>
-          )}
           {extras.length + 1 >= MAX_MOSAICS_PER_SEND && (
             <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>{t('send.mosaic_limit', { count: MAX_MOSAICS_PER_SEND })}</Typography>
           )}
@@ -842,10 +862,8 @@ export default function SendForm() {
         </Box>
         </Box>
         {wide && (
-          <Box sx={{ minWidth: 0, maxWidth: 420, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {addressValid
-              ? <Box sx={{ '& > *': { mt: '0 !important' } }}><RecipientInfoCard address={normalizedAddress} recipient={recipient} history={history} ownMatch={ownMatch} /></Box>
-              : <ContactQuickPick onPick={onPickContact} />}
+          <Box sx={{ minWidth: 0, maxWidth: 480, '& > :first-of-type': { mt: 0 } }}>
+            {infoOpen && addressValid && <RecipientInfoCard address={normalizedAddress} recipient={recipient} history={history} ownMatch={ownMatch} />}
           </Box>
         )}
         </Box>
@@ -895,7 +913,7 @@ export default function SendForm() {
 
       {/* The scanner only mounts while open, so the camera is off otherwise. */}
       <Dialog fullScreen open={scanOpen} onClose={() => setScanOpen(false)}>
-        <AppBar position="sticky" color="default" elevation={1}>
+        <AppBar position="sticky" color="default" elevation={1} sx={{ top: 'var(--node-bar-height, 0px)' }}>
           <Toolbar>
             <IconButton edge="start" onClick={() => setScanOpen(false)} aria-label={t('common.close')}>
               <CloseIcon />

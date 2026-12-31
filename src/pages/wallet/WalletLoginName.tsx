@@ -9,6 +9,7 @@ import IromeStage from '../../components/irome/IromeStage';
 import { MIN_PASSWORD_LENGTH, passwordProblem } from '../../lib/passwordPolicy';
 import { getImportDraft, setImportDraft } from '../../lib/pendingImport';
 import ChainPicker from '../../components/ChainPicker';
+import { fitChoice } from '../../lib/profilePurpose';
 import { useAppStore } from '../../store/appStore';
 import type { ChainChoice } from '../../lib/chain';
 
@@ -23,7 +24,7 @@ export default function WalletLoginName() {
   const setAppNetwork = useAppStore((s) => s.setNetwork);
   const draft = getImportDraft();
   // インポートしたプロファイルで最初に開くチェーンとネットワーク（Symbol / NEM × メインネット / テストネット）。
-  const [selected, setSelected] = useState<ChainChoice>({ chain: draft?.chain ?? currentChain, network: draft?.network ?? currentNetwork });
+  const [selected, setSelected] = useState<ChainChoice>(() => fitChoice({ chain: draft?.chain ?? currentChain, network: draft?.network ?? currentNetwork }));
   const [name, setName] = useState(draft?.name ?? '');
   const [indexZeroName, setIndexZeroName] = useState(draft?.indexZeroName ?? '');
   const [password, setPassword] = useState(draft?.password ?? '');
@@ -77,7 +78,7 @@ export default function WalletLoginName() {
   );
 
   return (
-    <IromeStage onBack={() => navigate('/wallet/new', { replace: true })} back="/wallet/new" title={t('wallet.login_name_title')} maxWidth={440} panel>
+    <IromeStage onBack={() => navigate('/wallet/select', { replace: true })} back="/wallet/select" title={t('wallet.login_name_title')} maxWidth={440} panel>
       <Box component="form" onSubmit={onSubmit} noValidate sx={{ width: '100%' }}>
         <Box sx={{ mt: 3 }}>
           <ChainPicker value={selected} onChange={setSelected} />

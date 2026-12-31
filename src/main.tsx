@@ -39,7 +39,7 @@ document.documentElement.dataset.ui = Environment.isMobile() ? 'mobile' : 'deskt
   setCustomNode('mijin', customNodes.mijin ?? '');
 }
 
-// Builds the IROME MUI theme from the dark / white choice in 設定 > テーマ and the selected chain
+// Builds the Symne MUI theme from the dark / white choice in 設定 > テーマ and the selected chain
 // (Symbol / NEM) and the network (mijin v2 has its own look), all persisted in the app store,
 // and mirrors it onto <html> so index.css, the browser's colour-scheme (scrollbars, form
 // controls) and the mobile browser chrome (theme-color) follow it too.
@@ -112,8 +112,8 @@ function ThemedApp() {
   );
 }
 
-// プロファイルが1つも無い状態で、はじめて起動したとき（この端末でプロファイルを持ったことが無いとき）は、保存されているテーマに関わらず、必ず「色目」にする。
-// 前に選んだ Symbolダークなどが残っていても、はじめての画面は色目で出す。最初の画面を描く前に確かめる。
+// プロファイルが1つも無い状態で、はじめて起動したとき（この端末でプロファイルを持ったことが無いとき）は、保存されているテーマに関わらず、必ず「宵」にする。
+// 前に選んだ Symbolダークなどが残っていても、はじめての画面は宵で出す。最初の画面を描く前に確かめる。
 // 保存データが読めないときは、アプリが開かなくならないよう、短い待ちで諦めてそのまま開く。
 async function applyFirstRunTheme() {
   try {
@@ -126,7 +126,7 @@ async function applyFirstRunTheme() {
     // すべて削除したあとの起動は対象外（前にプロファイルを持ったことがあれば、選んでいたテーマのまま）。
     if (hasSeenProfile()) return;
     const { themeMode, setThemeMode } = useAppStore.getState();
-    if (themeMode !== 'irome') setThemeMode('irome');
+    if (themeMode !== 'yoi') setThemeMode('yoi');
   } catch (e) {
     console.error('Failed to check for saved profiles', e);
   }

@@ -6,7 +6,7 @@ import { SectionCard, mono } from '../multisig/parts';
 import { useDao } from './daoUi';
 
 // 「自動連署ボット」の案内（管理者だけに出す）。ボットはこのウォレットの画面からは動かせない。
-// サーバーで IROME Wallet を動かしているとき、同じサーバーでコマンドを実行して動かす（詳しくは docs/DAO.md）。
+// サーバーで Symne Wallet を動かしているとき、同じサーバーでコマンドを実行して動かす（詳しくは docs/DAO.md）。
 // この画面でできるのは、ボット用アカウントを管理者（連署者）に加えるところまで。ボットが動いているかは、ここでは分からない。
 export default function DaoBotGuide({ onAddAdmin }: { onAddAdmin: () => void }) {
   const { t } = useTranslation();

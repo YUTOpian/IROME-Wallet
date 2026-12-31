@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import ButtonTabs from '../../components/ButtonTabs';
 import type { ReactNode } from 'react';
-import { Alert, Box, Button, Collapse, Tab, Tabs, Typography } from '@mui/material';
+import { Alert, Box, Button, Collapse, MenuItem, Typography } from '@mui/material';
 import OptionSelect, { OptionItem } from '../../components/OptionSelect';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,8 @@ import {
 } from '../../lib/nem/signedMessage';
 import DesktopPage, { EmptyPanel, FormStack, TwoColumns } from '../../components/DesktopPage';
 import { Field, SectionCard, ValueBox } from '../multisig/parts';
-import { useSigningAccounts } from '../offline/signingAccounts';
+import { accountLabel, useSigningAccounts } from '../offline/signingAccounts';
+import TextField from '../../components/TextField';
 import { clampToBytes } from '../../lib/textBytes';
 
 // 「署名付きメッセージ」(NEM): a text is signed with an account's key, and anyone with the text, the public key and the
@@ -48,7 +50,7 @@ function Result({ label, children, pre = false }: { label: string; children?: Re
 // --- 作成 ----------------------------------------------------------------------------------------------
 function SignPanel() {
   const { t } = useTranslation();
-  const { signer } = useSigningAccounts('nem', { activeAccountOnly: true });
+  const { accounts, signerId, setSignerId, signer } = useSigningAccounts('nem');
   const [message, setMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -98,9 +100,14 @@ function SignPanel() {
         <SectionCard>
           <Alert severity="warning" sx={{ mb: 1.5 }}>{t('signmsg.warning')}</Alert>
           <FormStack label={t('signmsg.signer')}>
-            {signer
-              ? <ValueBox>{signer.address}</ValueBox>
-              : <Alert severity="error">{t('offline.nem_sender_none')}</Alert>}
+            {signer ? (
+              <>
+                <TextField select fullWidth value={signerId} disabled={busy} onChange={(e) => { setSignerId(e.target.value); setResult(null); }} sx={{ mb: 1 }} slotProps={{ htmlInput: { 'aria-label': t('signmsg.signer') } }}>
+                  {accounts.map((w) => <MenuItem key={w.id} value={w.id}>{accountLabel(w, t('wallet.account_imported'))}</MenuItem>)}
+                </TextField>
+                <ValueBox>{signer.address}</ValueBox>
+              </>
+            ) : <Alert severity="error">{t('offline.nem_sender_none')}</Alert>}
           </FormStack>
           <FormStack label={t('signmsg.message')} hint={t('signmsg.message_hint')}>
             <Field
@@ -136,7 +143,7 @@ function SignPanel() {
                 aria-label={t('signmsg.signed_title')}
                 sx={{ mb: 1 }}
               >
-                <OptionItem value="kasane" sx={{ textTransform: 'none', px: 2 }}>IROME</OptionItem>
+                <OptionItem value="kasane" sx={{ textTransform: 'none', px: 2 }}>Symne</OptionItem>
                 <OptionItem value="nanowallet" sx={{ textTransform: 'none', px: 2 }}>NanoWallet</OptionItem>
               </OptionSelect>
               <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.5 }}>{format === 'kasane' ? t('signmsg.share_hint') : t('signmsg.share_nano_hint')}</Typography>
@@ -154,7 +161,7 @@ function SignPanel() {
           </SectionCard>
         )}
       </Box>
-      <PasswordDialog open={showPassword} mode="check" popup onClose={() => setShowPassword(false)} onPass={(password) => { setShowPassword(false); void onPassed(password); }} />
+      <PasswordDialog open={showPassword} mode="check" profileKey={signer?.profileKey} popup onClose={() => setShowPassword(false)} onPass={(password) => { setShowPassword(false); void onPassed(password); }} />
       <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
     </TwoColumns>
   );
@@ -189,7 +196,7 @@ function VerifyPanel() {
   const edit = (apply: () => void) => { apply(); setVerdict(null); setChecked(null); };
 
   const check = (msg: string, pk: string, sig: string) => {
-    // Text as IROME signs it (UTF-8), or as NanoWallet encodes it (emoji and other characters outside the BMP differ).
+    // Text as Symne signs it (UTF-8), or as NanoWallet encodes it (emoji and other characters outside the BMP differ).
     let matched: 'utf8' | 'nanowallet' | null = null;
     try { matched = verifyNemText(pk, msg, sig); } catch { matched = null; }
     const derived = nemAddressFromPublicKey(pk, cfg.networkByte);
@@ -314,10 +321,7 @@ export default function NemSignedMessage() {
       title={tab === 'sign' ? t('signmsg.create_title') : t('signmsg.verify_title')}
       about={t('signmsg.about')}
       tabs={(
-        <Tabs value={tab} onChange={(_, v: TabKey) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
-          <Tab value="sign" label={t('signmsg.tab_sign')} />
-          <Tab value="verify" label={t('signmsg.tab_verify')} />
-        </Tabs>
+        <ButtonTabs<TabKey> value={tab} onChange={setTab} items={[{ value: 'sign', label: t('signmsg.tab_sign') }, { value: 'verify', label: t('signmsg.tab_verify') }]} />
       )}
     >
       {tab === 'sign' ? <SignPanel /> : <VerifyPanel />}

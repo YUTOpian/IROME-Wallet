@@ -1,4 +1,4 @@
-// Reads what other Symbol tools hand over, so it can be used in 「署名・連署QR」 / 「オフライン連署」 like IROME's own QR:
+// Reads what other Symbol tools hand over, so it can be used in 「署名・連署QR」 / 「オフライン連署」 like Symne's own QR:
 //   - a serialized transaction as plain hex (symbol-cli's "Payload", symbol-sdk's `tx.serialize()`, a REST payload),
 //     with or without 0x, spaces or line breaks, or pasted together with its "Payload:" label
 //   - JSON that holds it: `{"payload":"<hex>"}` (the REST announce body; symbol-cli / SDK / wallet exports also
@@ -110,7 +110,7 @@ export function parseExternalPayload(text: string): ParsedIromeQr | null {
   return null;
 }
 
-/** IROME's own QR / JSON first, then what other Symbol tools produce. */
+/** Symne's own QR / JSON first, then what other Symbol tools produce. */
 export function parseAnyInput(text: string): ParsedIromeQr | null {
   return parseIromeQr(text) ?? parseExternalPayload(text);
 }

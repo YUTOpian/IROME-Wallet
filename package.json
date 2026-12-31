@@ -1,8 +1,8 @@
 {
-  "name": "irome-wallet",
+  "name": "symne-wallet",
   "private": true,
   "version": "0.0.0",
-  "description": "IROME Wallet — Symbol / NEM 対応のブラウザウォレット（単一HTMLで動く）",
+  "description": "Symne Wallet — Symbol / NEM 対応のブラウザウォレット（単一HTMLで動く）",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -21,6 +21,7 @@
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
+    "@kusabist/catapult-client": "0.1.0",
     "@mui/icons-material": "^9.3.1",
     "@mui/material": "^9.3.1",
     "@noble/ciphers": "^2.4.0",

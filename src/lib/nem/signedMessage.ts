@@ -5,7 +5,7 @@
 // このファイルは SDK を使わない（形式の検査と、共有用 JSON の組み立て・読み取りだけ）。署名と検証そのものは
 // lib/nem/crypto.ts の signNemData / verifyNemSignature。
 //
-// 共有用のテキスト（QR にもできる）は IROME の封筒に入れた JSON:
+// 共有用のテキスト（QR にもできる）は Symne の封筒に入れた JSON:
 //   { "kasane": 1, "kind": "nem_signed_message", "data": { "message": "...", "publicKey": "<64 hex>", "signature": "<128 hex>" } }
 // 他のツールが出す `{"message","publicKey","signature"}` だけの JSON も読める。
 //
@@ -102,7 +102,7 @@ export function buildNemSignedMessage(m: NemSignedMessage): string {
 
 /**
  * NanoWallet と同じ形式の共有 JSON: { message: <署名したバイト列の16進>, signer: <公開鍵>, signature: <署名> }。
- * bytes は署名したバイト列（IROME なら UTF-8、NanoWallet 式なら nemNanoMessageBytes）。これを 16 進にして message に入れるので、
+ * bytes は署名したバイト列（Symne なら UTF-8、NanoWallet 式なら nemNanoMessageBytes）。これを 16 進にして message に入れるので、
  * NanoWallet 側は署名をそのまま検証できる。
  */
 export function buildNanoWalletSignedMessage(m: { publicKey: string; signature: string }, bytes: Uint8Array): string {
@@ -111,7 +111,7 @@ export function buildNanoWalletSignedMessage(m: { publicKey: string; signature: 
 }
 
 /**
- * IROME の封筒、`{"message","publicKey","signature"}`、または NanoWallet の `{"message"(16進),"signer","signature"}`。
+ * Symne の封筒、`{"message","publicKey","signature"}`、または NanoWallet の `{"message"(16進),"signer","signature"}`。
  * どれでもなければ null。NanoWallet 形式（`publicKey` がなく `signer` がある）で message が 16 進なら、文章に戻して返す。
  */
 export function parseNemSignedMessage(text: string): NemSignedMessage | null {
