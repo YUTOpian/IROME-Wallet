@@ -135,9 +135,9 @@ export default function PasswordDialog({ open, mode = 'check', profileKey, onClo
     setCheckingSss(true);
     (async () => {
       const key = await resolveProfileKey();
-      const isSss = (await WalletsHelper.gets()).some((w) => w.profileKey === key && w.sss);
+      const members = (await WalletsHelper.gets()).filter((w) => w.profileKey === key);
       if (cancelled) return;
-      if (isSss) {
+      if (members.some((w) => w.sss)) {
         closeView('');
       }
       setCheckingSss(false);

@@ -5,6 +5,7 @@ import { markBackupDone } from '../../lib/onboarding';
 import { clearPendingImport, getPendingImport } from '../../lib/pendingImport';
 import { getPendingProfile, saveProfile } from '../../lib/pendingProfile';
 import { markLoginUnlocked } from '../../lib/loginLock';
+import { finishNewPurpose } from '../../lib/profilePurpose';
 import { useAppStore } from '../../store/appStore';
 import SafeStorageNotice from '../../components/SafeStorageNotice';
 
@@ -43,7 +44,9 @@ export default function WalletLoginEnd() {
       // 取り込んだばかりで、パスワードはいま入力した。起動設定が「前回のプロファイル」でも、ホームでもう一度は求めない。
       // この「パスワード入力済み」はログアウトで消える。ログアウト後にプロファイル選択で選ぶときは、取り込んだばかりでもパスワードを求める。
       if (profileKey) markLoginUnlocked(profileKey);
-      navigate('/top', { replace: true });
+      if (profileKey) useAppStore.getState().setActiveProfileKey(profileKey);
+      const app = useAppStore.getState();
+      navigate(finishNewPurpose(profileKey, pending?.chain ?? app.chain, pending?.network ?? app.network), { replace: true });
     }}
   />;
 }

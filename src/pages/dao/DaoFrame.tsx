@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Tab, Tabs, Typography } from '@mui/material';
+import ButtonTabs from '../../components/ButtonTabs';
+import { Alert, Box, Typography } from '@mui/material';
 import { SectionCard, mono } from '../multisig/parts';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -14,18 +15,21 @@ import { fetchCosignerGraph } from '../../lib/symbol/multisigApi';
 import { planApproval } from '../../lib/symbol/multisigTree';
 import { useAppStore } from '../../store/appStore';
 import DaoExchange from './DaoExchange';
+import DaoMembers from './DaoMembers';
+import DaoMissions from './DaoMissions';
 import DaoGovernance from './DaoGovernance';
 import DaoHome from './DaoHome';
 import DaoLimited from './DaoLimited';
 import DaoMosaics from './DaoMosaics';
 import DaoNamespaces from './DaoNamespaces';
 import DaoSettings from './DaoSettings';
+import DaoZeroXymNotice from './DaoZeroXymNotice';
 import DaoWallet from './DaoWallet';
 import { daoPath, rememberDao } from './DaoTop';
 import { DaoCtx, LoadingBox, useActor } from './daoUi';
 import type { DaoContext } from './daoUi';
 
-const MEMBER_TABS = ['home', 'governance', 'exchange', 'limited'] as const;
+const MEMBER_TABS = ['home', 'member', 'mission', 'governance', 'exchange', 'limited'] as const;
 const ADMIN_TABS = ['settings', 'reward', 'point', 'wallet', 'namespace'] as const;
 type Tab = (typeof MEMBER_TABS)[number] | (typeof ADMIN_TABS)[number];
 
@@ -107,11 +111,12 @@ export default function DaoFrame() {
         {ctx && entered && (
           <>
             <Typography sx={{ fontSize: '1.4rem', fontWeight: 400 }}>{ctx.dao.name || t('dao.unnamed')}</Typography>
-            <Tabs value={tab} onChange={(_, v: Tab) => navigate(daoPath(ctx.dao.id, v), { replace: true })} variant="scrollable" scrollButtons="auto" sx={{ mb: 2 }}>
-              {tabs.map((k) => <Tab key={k} value={k} label={t(`dao.tab_${k}`)} />)}
-            </Tabs>
+            <ButtonTabs value={tab} onChange={(v: Tab) => navigate(daoPath(ctx.dao.id, v), { replace: true })} items={tabs.map((k) => ({ value: k, label: t(`dao.tab_${k}`) }))} />
+            {ctx.isAdmin && ctx.dao.feePayer === 'admin' && tab !== 'settings' && <DaoZeroXymNotice dao={ctx.dao} onOpen={() => navigate(daoPath(ctx.dao.id, 'settings'), { replace: true })} />}
             <DaoCtx.Provider value={ctx}>
               {tab === 'home' && <DaoHome />}
+              {tab === 'member' && <DaoMembers />}
+              {tab === 'mission' && <DaoMissions />}
               {tab === 'governance' && <DaoGovernance />}
               {tab === 'exchange' && <DaoExchange />}
               {tab === 'limited' && <DaoLimited />}

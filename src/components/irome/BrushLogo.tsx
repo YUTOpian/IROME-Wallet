@@ -1,9 +1,9 @@
 import { useEffect, useId, useState } from 'react';
 import { Box, useTheme } from '@mui/material';
-import { IROME_BRUSH as IROME, WALLET_BRUSH as WALLET } from '../../lib/iromeBrushPaths';
+import { IROME_BRUSH as Symne, WALLET_BRUSH as WALLET } from '../../lib/iromeBrushPaths';
 
 // 習字（筆文字）風の文字。外部フォントは使わず（CSPがfont-srcを 'self' data: に絞っているため）、
-// 「IROME」は筆の運び（入り・太い腹・払い）をつけた線、「ようこそ」は読みやすい明朝体の輪郭を土台に、
+// 「Symne」は筆の運び（入り・太い腹・払い）をつけた線、「ようこそ」は読みやすい明朝体の輪郭を土台に、
 // 「I」は1やlと間違えないよう上下に横棒（うろこ）を付けた形を、SVGのパスとして埋め込み、
 // SVGフィルターで墨の縁のゆらぎとかすれを足している。色はテーマの wordmark 色に従う。
 
@@ -55,7 +55,7 @@ export function BrushYokoso({ height = 56, color }: { height?: number; color?: s
 }
 
 export function BrushIrome({ width, color }: { width: number; color: string }) {
-  return <BrushShapes paths={IROME} viewBox="-92 -14 946 178" width={width} height={(width * 178) / 946} label="IROME" color={color} wobble={12} />;
+  return <BrushShapes paths={Symne} viewBox="-10 0 517 170" width={width} height={(width * 170) / 517} label="Symne" color={color} wobble={0} />;
 }
 
 export function BrushWallet({ width, color }: { width: number; color: string }) {

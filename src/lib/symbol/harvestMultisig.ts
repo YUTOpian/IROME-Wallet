@@ -18,7 +18,7 @@ import type { HarvestLink, VotingKeyLink } from './tx';
 
 /** The wallet (a cosigner) that signs the aggregate and pays its fees. */
 export interface CosignerWallet {
-  privateKey: string; // '' for an SSS Extension / Ledger account (then `keyless` is set)
+  privateKey: string; // '' for an SSS Extension account (then `keyless` is set)
   keyless?: KeylessSigner;
   publicKey: string;
   address: string;

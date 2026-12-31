@@ -29,7 +29,7 @@ export default function TransactionDetail() {
   const [decrypted, setDecrypted] = useState<string | null>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [failed, setFailed] = useState('');
-  // Watch-only and Ledger profiles have no private key to decrypt with.
+  // Watch-only profiles have no private key to decrypt with.
   const noKey = useNoKey();
 
   useEffect(() => {

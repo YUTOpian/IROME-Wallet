@@ -174,8 +174,12 @@ export default function WalletBackup() {
     if ((mode === 'mnemonic' || noPhrase) && key) {
       try { markBackupDone((await getWallet())?.profileKey ?? ''); } catch { /* the reminder just stays */ }
     }
+    // 注意書きをポップアップで出して来たときは、履歴に注意画面が無いので1つだけ戻る。
+    const fromPopup = searchParams.get('from') === 'popup';
     if (Environment.isIos() && Environment.isInStandaloneMode()) {
-      navigate(back || `/wallet/settings?id=${id}`);
+      navigate(back || (fromPopup ? '/wallet/select' : `/wallet/settings?id=${id}`));
+    } else if (fromPopup) {
+      navigate(-1);
     } else {
       navigate(-2 as any);
     }
@@ -188,7 +192,7 @@ export default function WalletBackup() {
 
   return (
     <IromeStage
-      back={`/wallet/backup_caution?id=${id}${backParam}${modeParam}`}
+      back={searchParams.get('from') === 'popup' ? '/wallet/select' : `/wallet/backup_caution?id=${id}${backParam}${modeParam}`}
       title={mode === 'mnemonic' ? t('wallet.mnemonic_title') : t('wallet.private_key_backup_title')}
       maxWidth={560}
     >

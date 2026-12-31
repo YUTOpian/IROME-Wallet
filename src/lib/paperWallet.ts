@@ -1,8 +1,8 @@
-// IROME paper wallet: builds the printable card PDF (recovery phrase or private key + QR codes).
+// Symne paper wallet: builds the printable card PDF (recovery phrase or private key + QR codes).
 //
-// Layout: a landscape card with the same proportions as the official Symbol paper wallet (left: IROME mark on a
+// Layout: a landscape card with the same proportions as the official Symbol paper wallet (left: Symne mark on a
 // faint wave pattern, middle: two QR cards + the secret in text form, right: a dark band with the brush-written
-// IROME wordmark, "PAPER WALLET" and the chain / network). One page per sheet.
+// Symne wordmark, "PAPER WALLET" and the chain / network). One page per sheet.
 // (The A4 helpers below - header, footer, qrCard ... - are still used by the invoice PDF, lib/invoicePdf.ts.)
 //
 // This module is pure - it only lays out a page with pdf-lib from data the caller hands over
@@ -57,9 +57,9 @@ export interface PaperWalletInput {
   /** PNG of the Symbol contact QR / the NEM address QR. Default: `publicQrPng` for the sheet's own chain. */
   symbolQrPng?: Uint8Array;
   nemQrPng?: Uint8Array;
-  /** PNG of the IROME mark (transparent background). */
+  /** PNG of the Symne mark (transparent background). */
   markPng: Uint8Array;
-  /** PNGs of the Symbol / NEM logos: they replace the IROME mark in the top right of a private-key sheet of that chain. */
+  /** PNGs of the Symbol / NEM logos: they replace the Symne mark in the top right of a private-key sheet of that chain. */
   symbolLogoPng?: Uint8Array;
   nemLogoPng?: Uint8Array;
   createdAt: Date;
@@ -73,7 +73,7 @@ export interface PaperWalletInput {
   extraSheets?: PaperWalletInput[];
 }
 
-// ---- IROME palette (same values as theme/iromeTheme.ts) ----
+// ---- Symne palette (same values as theme/iromeTheme.ts) ----
 export const C = {
   coral: '#FA7268',
   pink: '#E58AAE',
@@ -159,7 +159,7 @@ export function box(page: PDFPage, x: number, top: number, w: number, h: number,
   });
 }
 
-/** Fills a rounded rectangle with the IROME gradient (horizontal) by clipping thin strips. */
+/** Fills a rounded rectangle with the Symne gradient (horizontal) by clipping thin strips. */
 export function gradientBox(page: PDFPage, x: number, top: number, w: number, h: number, radius: number, stops = GRADIENT) {
   const r = Math.min(radius, w / 2, h / 2);
   const k = r * 0.5523;
@@ -257,7 +257,7 @@ export function formatAddress(address: string): string {
   return address.replace(/-/g, '');
 }
 
-// The IROME wordmark: the brush-written "IROME" of the on-screen logo (components/irome/BrushLogo.tsx), filled.
+// The Symne wordmark: the brush-written "Symne" of the on-screen logo (components/irome/BrushLogo.tsx), filled.
 const BRUSH = IROME_BRUSH_VIEWBOX;
 /** Height / width of the wordmark. */
 export const WORDMARK_RATIO = BRUSH.h / BRUSH.w;
@@ -279,7 +279,7 @@ export function wordmarkVertical(page: PDFPage, left: number, bottomTop: number,
 }
 
 // ---- page sections ----
-/** The page header of every IROME PDF: dark card with the mark, wordmark, a subtitle and the chain / network pill. */
+/** The page header of every Symne PDF: dark card with the mark, wordmark, a subtitle and the chain / network pill. */
 export function drawHeader(page: PDFPage, mark: Awaited<ReturnType<PDFDocument['embedPng']>>, f: Fonts, subtitle: string, pillLabel: string) {
   const top = MARGIN;
   const h = HEADER_H;
@@ -347,7 +347,7 @@ export function detailRow(page: PDFPage, f: Fonts, top: number, label: string, v
 
 function restoreInfo(chain: PaperChain, kind: PaperKind, japanese = false): string[] {
   if (japanese) {
-    return ['Enter the words in order in a wallet that supports SIP-3939 (IROME ...). Wallets that only support BIP39 English words, such as the official Symbol Wallet, cannot restore this phrase. Check that the address matches this sheet.'];
+    return ['Enter the words in order in a wallet that supports SIP-3939 (Symne ...). Wallets that only support BIP39 English words, such as the official Symbol Wallet, cannot restore this phrase. Check that the address matches this sheet.'];
   }
   if (kind === 'key') {
     return chain === 'symbol'
@@ -355,17 +355,17 @@ function restoreInfo(chain: PaperChain, kind: PaperKind, japanese = false): stri
       : ['Import the private key in any NEM wallet, then check that the address matches this sheet.'];
   }
   return chain === 'symbol'
-    ? ['Enter the words in order in any Symbol wallet that supports BIP39 (IROME, Symbol Wallet ...). Wallets that read Symbol mnemonic QR codes can also scan the SECRET QR. Check that the address matches this sheet.']
+    ? ['Enter the words in order in any Symbol wallet that supports BIP39 (Symne, Symbol Wallet ...). Wallets that read Symbol mnemonic QR codes can also scan the SECRET QR. Check that the address matches this sheet.']
     : ['Enter the words in order in any NEM wallet that supports BIP39. NEM has no standard recovery-phrase QR, so none is printed. Check that the address matches this sheet.'];
 }
 
-/** The footer of every IROME PDF: gradient rule, generated-on-device note and the IROME tag. */
+/** The footer of every Symne PDF: gradient rule, generated-on-device note and the Symne tag. */
 export function drawFooter(page: PDFPage, f: Fonts, createdAt: Date) {
   const footerTop = page.getHeight() - MARGIN - 10;
   gradientBox(page, MARGIN, footerTop - 10, CONTENT_W, 2, 1, GRADIENT);
   const date = createdAt.toISOString().slice(0, 10);
-  text(page, `Generated locally on this device by IROME Wallet  -  ${date}`, MARGIN, footerTop, 7.6, f.regular, C.muted);
-  const tagline = 'IROME';
+  text(page, `Generated locally on this device by Symne Wallet  -  ${date}`, MARGIN, footerTop, 7.6, f.regular, C.muted);
+  const tagline = 'Symne';
   const tw = spacedWidth(tagline, 7.6, f.bold, 2.4);
   spaced(page, tagline, MARGIN + CONTENT_W - tw, footerTop, 7.6, f.bold, C.muted, 2.4);
 }
@@ -403,7 +403,7 @@ function clipRect(page: PDFPage, x: number, top: number, w: number, h: number) {
   page.pushOperators(pushGraphicsState(), moveTo(x, y0), lineTo(x + w, y0), lineTo(x + w, y0 + h), lineTo(x, y0 + h), closePath(), clip(), endPath());
 }
 
-/** Seigaiha (wave) scales, the pattern of the IROME mark, drawn faintly on the left of the card. */
+/** Seigaiha (wave) scales, the pattern of the Symne mark, drawn faintly on the left of the card. */
 function drawWaves(page: PDFPage, width: number) {
   const R = 22;
   clipRect(page, 0, 0, width, page.getHeight());
@@ -453,7 +453,7 @@ function drawCard(page: PDFPage, f: Fonts, input: PaperWalletInput, img: { mark:
   // background + left decoration
   page.drawRectangle({ x: 0, y: 0, width: CARD_W, height: H, color: hex(C.cream) });
   drawWaves(page, 196);
-  // the IROME mark, large, on the left
+  // the Symne mark, large, on the left
   const markW = 150;
   const markH = (markW * 984) / 1140;
   page.drawImage(img.mark, { x: 24, y: (H - markH) / 2, width: markW, height: markH });
@@ -540,7 +540,7 @@ function drawCard(page: PDFPage, f: Fonts, input: PaperWalletInput, img: { mark:
   page.drawRectangle({ x: CARD_BAND_X, y: 0, width: bandW, height: H, color: hex(C.stage) });
   verticalGradient(page, CARD_BAND_X, 0, 4, H);
   const bandCx = CARD_BAND_X + 4 + (bandW - 4) / 2;
-  // top right: the IROME mark, or on a private-key sheet the logo of its chain (fitted into a 62 x 56 box)
+  // top right: the Symne mark, or on a private-key sheet the logo of its chain (fitted into a 62 x 56 box)
   const logoScale = Math.min(62 / img.bandLogo.width, 56 / img.bandLogo.height);
   const logoW = img.bandLogo.width * logoScale;
   const logoH = img.bandLogo.height * logoScale;
@@ -560,9 +560,9 @@ export async function buildPaperWalletPdf(input: PaperWalletInput): Promise<Uint
   if (input.kind === 'key' && !input.privateKey) throw new Error('paper wallet: no private key');
 
   const pdf = await PDFDocument.create();
-  pdf.setTitle('IROME Paper Wallet');
-  pdf.setCreator('IROME Wallet');
-  pdf.setProducer('IROME Wallet');
+  pdf.setTitle('Symne Paper Wallet');
+  pdf.setCreator('Symne Wallet');
+  pdf.setProducer('Symne Wallet');
   pdf.setCreationDate(input.createdAt);
   pdf.setModificationDate(input.createdAt);
 

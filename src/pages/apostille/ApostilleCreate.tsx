@@ -9,22 +9,20 @@ import { useTranslation } from 'react-i18next';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import PasswordDialog from '../../components/PasswordDialog';
 import { WalletsHelper } from '../../lib/storage';
+import { externalSigner } from '../../lib/sss';
 import { APOSTILLE_CREATE_HASHINGS, APOSTILLE_HASHINGS, apostilleFileName } from '../../lib/nem/apostille';
 import type { ApostilleHashName } from '../../lib/nem/apostille';
 import { addApostilles, loadApostilles } from '../../lib/nem/apostilleStore';
 import { serializeNty } from '../../lib/nem/apostilleNty';
 import type { ApostilleRecord } from '../../lib/nem/apostilleNty';
 import { apostilleDriver } from '../../lib/apostilleChain';
-import { sendSymbolApostille, sendSymbolApostilleFromMultisig, quoteSymbolApostilleFromMultisig } from '../../lib/symbol/apostilleApi';
+import { sendSymbolApostilleFromMultisig, quoteSymbolApostilleFromMultisig } from '../../lib/symbol/apostilleApi';
 import { fetchAccountPublicKey, fetchCosignedAccounts, fetchCosignerGraph } from '../../lib/symbol/multisigApi';
 import type { CosignedAccount, MultisigCost } from '../../lib/symbol/multisigApi';
 import { planApproval } from '../../lib/symbol/multisigTree';
 import type { ApprovalPlan } from '../../lib/symbol/multisigTree';
-import { LedgerError } from '../../lib/ledger/framing';
-import { ensureLedgerConnected, ledgerErrorKey, preferredLedgerLink } from '../../lib/ledger/session';
 import { formatAtomic } from '../../lib/symbol/amount';
 import { CURRENCY_DIVISIBILITY, CURRENCY_SYMBOL } from '../../lib/symbol/constants';
-import UsbOutlinedIcon from '@mui/icons-material/UsbOutlined';
 import { useAppStore } from '../../store/appStore';
 import { drawApostilleCertificate } from '../../lib/apostilleCertificate';
 import { saveFile } from '../../lib/paperWalletExport';
@@ -89,11 +87,10 @@ export default function ApostilleCreate({ update, onCancelUpdate, onCreated }: P
   const network = useAppStore((st) => st.network);
   const driver = apostilleDriver(chain);
   const [feePerItem, setFeePerItem] = useState<bigint | null>(null);
-  // Symbol only. A Ledger account can send a public apostille (the device signs the transfer; it cannot sign the file's hash, which a signed apostille needs).
-  // A multisig account can send a public apostille too, as an aggregate that this wallet signs (the dedicated account of a signed one comes from a key the multisig account does not have).
-  const [ledgerWallet, setLedgerWallet] = useState(false);
-  const [ledgerIndex, setLedgerIndex] = useState<number | null>(null);
+  // Symbol only. A multisig account can send a public apostille, as an aggregate that this wallet signs (the dedicated account of a signed one comes from a key the multisig account does not have).
   const [walletAddress, setWalletAddress] = useState('');
+  // Kusabit Wallet は秘密鍵が無いので、公開アポスティーユだけを作れる。
+  const [kusabit, setKusabit] = useState(false);
   const [multisigAccounts, setMultisigAccounts] = useState<CosignedAccount[]>([]);
   const [from, setFrom] = useState(''); // '' = this account, otherwise a multisig account (address)
   const [fromKey, setFromKey] = useState<string | null>(null);
@@ -104,14 +101,13 @@ export default function ApostilleCreate({ update, onCancelUpdate, onCreated }: P
 
   useEffect(() => {
     let live = true;
-    setLedgerWallet(false);
-    setLedgerIndex(null);
     setMultisigAccounts([]);
     setFrom('');
     WalletsHelper.getActive().then(async (w) => {
       if (!live || !w) return;
       setWalletAddress(w.address);
-      if (w.ledger) { setLedgerWallet(true); setLedgerIndex(w.accountIndex ?? null); return; }
+      const external = w.sss === true && externalSigner() === 'kusabit';
+      setKusabit(external);
       if (w.watchOnly || chain !== 'symbol') return;
       try {
         const cosigned = await fetchCosignedAccounts(w.address);
@@ -123,8 +119,8 @@ export default function ApostilleCreate({ update, onCancelUpdate, onCreated }: P
     return () => { live = false; };
   }, [chain, network]);
 
-  // An update always sends a signed hash to the dedicated account it already has. A Ledger or multisig sender can only send a public apostille.
-  const publicOnly = ledgerWallet || fromMultisig;
+  // An update always sends a signed hash to the dedicated account it already has. A multisig sender can only send a public apostille.
+  const publicOnly = fromMultisig || kusabit;
   const effectiveType = publicOnly ? 'public' : update ? 'signed' : type;
   const hashing = APOSTILLE_HASHINGS[hashName];
   const signed = effectiveType === 'signed';
@@ -185,24 +181,16 @@ export default function ApostilleCreate({ update, onCancelUpdate, onCreated }: P
     if (fileInput.current) fileInput.current.value = '';
   };
 
-  // `password` = null for a Ledger account: the key stays in the device, which signs each transfer.
-  const execute = async (password: string | null) => {
+  const execute = async (password: string) => {
     setBusy(t('apostille.working'));
     setOutcomes(null);
     setZipFailed(false);
     try {
       const wallet = await WalletsHelper.getActive();
       if (!wallet) return;
-      let privateKey = '';
-      if (password !== null) {
-        const decrypted = await WalletsHelper.decryptKey(wallet.id, password);
-        if (decrypted == null) {
-          setError(t('wallet.invalid_key'));
-          return;
-        }
-        privateKey = decrypted;
-      } else if (ledgerIndex === null) {
-        setError(t('ledger.error_unknown'));
+      const privateKey = kusabit ? '' : await WalletsHelper.decryptKey(wallet.id, password);
+      if (privateKey == null) {
+        setError(t('wallet.invalid_key'));
         return;
       }
       // Who the apostille belongs to: the wallet, or the multisig account it is sent from.
@@ -220,9 +208,7 @@ export default function ApostilleCreate({ update, onCancelUpdate, onCreated }: P
           const recipient = !signed ? driver.sink() : update?.address ?? driver.dedicatedAddress(privateKey, item.name);
           let waiting = false;
           let sent: { hash: string };
-          if (password === null && ledgerIndex !== null) {
-            sent = await sendSymbolApostille({ privateKey: '', ledgerIndex, publicKey: wallet.publicKey, recipient, message: built.message });
-          } else if (fromMultisig) {
+          if (fromMultisig) {
             if (fromKey === null) throw new Error('multisig account has no public key');
             const out = await sendSymbolApostilleFromMultisig({
               privateKey, publicKey: wallet.publicKey, multisigPublicKey: fromKey, recipient, message: built.message,
@@ -251,10 +237,6 @@ export default function ApostilleCreate({ update, onCancelUpdate, onCreated }: P
             console.error('Failed to draw the apostille certificate', e);
           }
         } catch (e) {
-          if (e instanceof LedgerError) {
-            results.push({ name: item.name, ok: false, detail: t(ledgerErrorKey(e), { chain: 'Symbol' }) });
-            continue;
-          }
           const c = driver.classifyError(e);
           results.push({ name: item.name, ok: false, detail: `${t(`apostille.error_${c.kind}`, { context: driver.context })} (${c.detail})` });
         }
@@ -289,23 +271,6 @@ export default function ApostilleCreate({ update, onCancelUpdate, onCreated }: P
 
   const onPassed = (password: string) => execute(password);
 
-  // Ledger: the device can only be chosen right after a click, so connect first (before anything is awaited), then sign.
-  const onLedger = async () => {
-    const link = preferredLedgerLink();
-    if (link === null) { setError(t('ledger.error_unsupported_browser')); return; }
-    try {
-      await ensureLedgerConnected(link);
-    } catch (e) {
-      if (e instanceof LedgerError) {
-        if (e.kind !== 'no_device') setError(t(ledgerErrorKey(e), { chain: 'Symbol' }));
-      } else {
-        setError(e instanceof Error ? e.message : String(e));
-      }
-      return;
-    }
-    await execute(null);
-  };
-
   return (
     <Box sx={{ textAlign: 'left' }}>
       {update && (
@@ -317,7 +282,7 @@ export default function ApostilleCreate({ update, onCancelUpdate, onCreated }: P
       {/* Wide screens: how to make it on the left (type, hash, tags), what to make it of on the right (files / text, fee, send). One column on a phone. */}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: { md: 4 }, alignItems: 'start' }}>
         <SectionCard>
-          {isSymbol && multisigAccounts.length > 0 && !ledgerWallet && (
+          {isSymbol && multisigAccounts.length > 0 && (
             <FormStack label={t('apostille.from_label')}>
               <Field select ariaLabel={t('apostille.from_label')} value={from} onChange={(e) => setFrom(e.target.value)}>
                 <MenuItem value="">{t('apostille.from_self')}</MenuItem>
@@ -327,7 +292,6 @@ export default function ApostilleCreate({ update, onCancelUpdate, onCreated }: P
               </Field>
             </FormStack>
           )}
-          {ledgerWallet && <Alert severity="info" sx={{ my: 1 }}>{t('apostille.public_only_ledger')}</Alert>}
           {fromMultisig && (
             <>
               <Alert severity="info" sx={{ my: 1 }}>{t('apostille.public_only_multisig')}</Alert>
@@ -336,6 +300,7 @@ export default function ApostilleCreate({ update, onCancelUpdate, onCreated }: P
             </>
           )}
           {updateBlocked && <Alert severity="warning" sx={{ my: 1 }}>{t('apostille.update_not_available')}</Alert>}
+          {kusabit && <Alert severity="info" sx={{ my: 1 }}>{t('kusabit_menu.apostille_public_only')}</Alert>}
           {!update && !publicOnly && (
             <FormStack label={t('apostille.type_label')} hint={t(type === 'signed' ? 'apostille.type_signed_hint' : 'apostille.type_public_hint')}>
               <Field select ariaLabel={t('apostille.type_label')} value={type} onChange={(e) => { if (e.target.value === 'public' || e.target.value === 'signed') setType(e.target.value); }}>
@@ -409,10 +374,10 @@ export default function ApostilleCreate({ update, onCancelUpdate, onCreated }: P
             <Button
               variant="contained" color="primary" sx={{ mt: 2 }}
               disabled={!canSend}
-              startIcon={busy ? <CircularProgress size={18} color="inherit" /> : ledgerWallet ? <UsbOutlinedIcon /> : <LockOutlinedIcon />}
-              onClick={() => { if (ledgerWallet) void onLedger(); else setPasswordOpen(true); }}
+              startIcon={busy ? <CircularProgress size={18} color="inherit" /> : <LockOutlinedIcon />}
+              onClick={() => { if (kusabit) void execute(''); else setPasswordOpen(true); }}
             >
-              {busy || (ledgerWallet ? t('ledger.sign_button') : t('apostille.submit', { count: candidates.length }))}
+              {busy || t('apostille.submit', { count: candidates.length })}
             </Button>
           </SectionCard>
         </Box>

@@ -44,7 +44,7 @@ body:
     id: profile
     attributes:
       label: プロファイルの種類
-      options: [秘密鍵, SSS Extension, Ledger, 閲覧用（アドレスのみ）, 不明]
+      options: [秘密鍵, SSS Extension, 閲覧用（アドレスのみ）, 不明]
   - type: input
     id: env
     attributes:

@@ -4,9 +4,10 @@
 // 安全のための検算（これが通らなければ、連署はしない）:
 //   ① 組み立てた内側のトランザクションのハッシュ（transactionsHash）が、JSON の値と同じ。
 //   ② 組み立てたアグリゲート全体のハッシュが、ノードが言うハッシュ（連署する対象）と同じ。
+// 画面に出す内容も、署名の直前の確認も、この検算を通ったものだけを使う（署名の方法が秘密鍵でも SSS でも同じ）。
 // ハッシュは中身のすべてを含むので、1か所でも読み違えたら一致しない。つまり、この2つが一致したバイト列は、ノードにある
 // アグリゲートと同じもの。一致しないもの・対応していない種類を含むものは、PartialRebuildError で止める。
-import { PublicKey } from 'symbol-sdk';
+import { Hash256, PublicKey } from 'symbol-sdk';
 import { SymbolFacade, models } from 'symbol-sdk/symbol';
 import { bytesToHex, facadeFor } from './crypto';
 
@@ -67,6 +68,34 @@ export interface RestEmbedded {
   sourceAddress?: string;
   amount?: string;
   mosaic?: { id?: string; mosaicId?: string; amount: string };
+  network?: number;
+  // namespace / alias
+  registrationType?: number;
+  parentId?: string;
+  name?: string;
+  namespaceId?: string;
+  address?: string;
+  aliasAction?: number;
+  // key links
+  linkedPublicKey?: string;
+  linkAction?: number;
+  startEpoch?: number;
+  endEpoch?: number;
+  // locks
+  hash?: string;
+  secret?: string;
+  proof?: string;
+  hashAlgorithm?: number;
+  // restrictions
+  restrictionFlags?: number | string;
+  restrictionAdditions?: Array<string | number>;
+  restrictionDeletions?: Array<string | number>;
+  referenceMosaicId?: string;
+  restrictionKey?: string;
+  previousRestrictionValue?: string;
+  newRestrictionValue?: string;
+  previousRestrictionType?: number;
+  newRestrictionType?: number;
 }
 
 const TX = {
@@ -78,6 +107,21 @@ const TX = {
   MOSAIC_DEFINITION: 0x414d,
   MOSAIC_SUPPLY_CHANGE: 0x424d,
   MOSAIC_SUPPLY_REVOCATION: 0x434d,
+  NAMESPACE_REGISTRATION: 0x414e,
+  ADDRESS_ALIAS: 0x424e,
+  MOSAIC_ALIAS: 0x434e,
+  ACCOUNT_KEY_LINK: 0x414c,
+  NODE_KEY_LINK: 0x424c,
+  VRF_KEY_LINK: 0x4243,
+  VOTING_KEY_LINK: 0x4143,
+  HASH_LOCK: 0x4148,
+  SECRET_LOCK: 0x4152,
+  SECRET_PROOF: 0x4252,
+  MOSAIC_GLOBAL_RESTRICTION: 0x4151,
+  MOSAIC_ADDRESS_RESTRICTION: 0x4251,
+  ACCOUNT_ADDRESS_RESTRICTION: 0x4150,
+  ACCOUNT_MOSAIC_RESTRICTION: 0x4250,
+  ACCOUNT_OPERATION_RESTRICTION: 0x4350,
 } as const;
 
 const need = <T>(v: T | undefined | null, what: string): T => {
@@ -188,6 +232,114 @@ function embeddedFromRest(facade: SymbolFacade, t: RestEmbedded) {
         mosaic: { mosaicId: idBig(mosaicId, 'mosaicId'), amount: big(amount, 'amount') },
       });
     }
+    case TX.NAMESPACE_REGISTRATION: {
+      const child = need(t.registrationType, 'registrationType') === 1;
+      return facade.transactionFactory.createEmbedded({
+        type: 'namespace_registration_transaction_v1',
+        signerPublicKey,
+        registrationType: child ? models.NamespaceRegistrationType.CHILD : models.NamespaceRegistrationType.ROOT,
+        ...(child ? { parentId: new models.NamespaceId(idBig(t.parentId, 'parentId')) } : { duration: new models.BlockDuration(big(t.duration, 'duration')) }),
+        name: hexBytes(t.name, 'name'),
+      });
+    }
+    case TX.ADDRESS_ALIAS:
+      return facade.transactionFactory.createEmbedded({
+        type: 'address_alias_transaction_v1',
+        signerPublicKey,
+        namespaceId: new models.NamespaceId(idBig(t.namespaceId, 'namespaceId')),
+        address: addr(t.address, 'address'),
+        aliasAction: need(t.aliasAction, 'aliasAction'),
+      });
+    case TX.MOSAIC_ALIAS:
+      return facade.transactionFactory.createEmbedded({
+        type: 'mosaic_alias_transaction_v1',
+        signerPublicKey,
+        namespaceId: new models.NamespaceId(idBig(t.namespaceId, 'namespaceId')),
+        mosaicId: new models.MosaicId(idBig(t.mosaicId, 'mosaicId')),
+        aliasAction: need(t.aliasAction, 'aliasAction'),
+      });
+    case TX.ACCOUNT_KEY_LINK:
+    case TX.NODE_KEY_LINK:
+    case TX.VRF_KEY_LINK:
+      return facade.transactionFactory.createEmbedded({
+        type: t.type === TX.ACCOUNT_KEY_LINK ? 'account_key_link_transaction_v1' : t.type === TX.NODE_KEY_LINK ? 'node_key_link_transaction_v1' : 'vrf_key_link_transaction_v1',
+        signerPublicKey,
+        linkedPublicKey: need(t.linkedPublicKey, 'linkedPublicKey'),
+        linkAction: need(t.linkAction, 'linkAction'),
+      });
+    case TX.VOTING_KEY_LINK:
+      return facade.transactionFactory.createEmbedded({
+        type: 'voting_key_link_transaction_v1',
+        signerPublicKey,
+        linkedPublicKey: need(t.linkedPublicKey, 'linkedPublicKey'),
+        startEpoch: new models.FinalizationEpoch(need(t.startEpoch, 'startEpoch')),
+        endEpoch: new models.FinalizationEpoch(need(t.endEpoch, 'endEpoch')),
+        linkAction: need(t.linkAction, 'linkAction'),
+      });
+    case TX.HASH_LOCK:
+      return facade.transactionFactory.createEmbedded({
+        type: 'hash_lock_transaction_v1',
+        signerPublicKey,
+        mosaic: { mosaicId: idBig(t.mosaicId, 'mosaicId'), amount: big(t.amount, 'amount') },
+        duration: new models.BlockDuration(big(t.duration, 'duration')),
+        hash: new Hash256(need(t.hash, 'hash')),
+      });
+    case TX.SECRET_LOCK:
+      return facade.transactionFactory.createEmbedded({
+        type: 'secret_lock_transaction_v1',
+        signerPublicKey,
+        recipientAddress: addr(t.recipientAddress, 'recipientAddress'),
+        secret: new Hash256(need(t.secret, 'secret')),
+        mosaic: { mosaicId: idBig(t.mosaicId, 'mosaicId'), amount: big(t.amount, 'amount') },
+        duration: new models.BlockDuration(big(t.duration, 'duration')),
+        hashAlgorithm: need(t.hashAlgorithm, 'hashAlgorithm'),
+      });
+    case TX.SECRET_PROOF:
+      return facade.transactionFactory.createEmbedded({
+        type: 'secret_proof_transaction_v1',
+        signerPublicKey,
+        recipientAddress: addr(t.recipientAddress, 'recipientAddress'),
+        secret: new Hash256(need(t.secret, 'secret')),
+        hashAlgorithm: need(t.hashAlgorithm, 'hashAlgorithm'),
+        proof: hexBytes(t.proof, 'proof'),
+      });
+    case TX.MOSAIC_GLOBAL_RESTRICTION:
+      return facade.transactionFactory.createEmbedded({
+        type: 'mosaic_global_restriction_transaction_v1',
+        signerPublicKey,
+        mosaicId: new models.UnresolvedMosaicId(idBig(t.mosaicId, 'mosaicId')),
+        referenceMosaicId: new models.UnresolvedMosaicId(idBig(t.referenceMosaicId, 'referenceMosaicId')),
+        restrictionKey: big(t.restrictionKey, 'restrictionKey'),
+        previousRestrictionValue: big(t.previousRestrictionValue, 'previousRestrictionValue'),
+        newRestrictionValue: big(t.newRestrictionValue, 'newRestrictionValue'),
+        previousRestrictionType: need(t.previousRestrictionType, 'previousRestrictionType'),
+        newRestrictionType: need(t.newRestrictionType, 'newRestrictionType'),
+      });
+    case TX.MOSAIC_ADDRESS_RESTRICTION:
+      return facade.transactionFactory.createEmbedded({
+        type: 'mosaic_address_restriction_transaction_v1',
+        signerPublicKey,
+        mosaicId: new models.UnresolvedMosaicId(idBig(t.mosaicId, 'mosaicId')),
+        restrictionKey: big(t.restrictionKey, 'restrictionKey'),
+        previousRestrictionValue: big(t.previousRestrictionValue, 'previousRestrictionValue'),
+        newRestrictionValue: big(t.newRestrictionValue, 'newRestrictionValue'),
+        targetAddress: addr(t.targetAddress, 'targetAddress'),
+      });
+    case TX.ACCOUNT_ADDRESS_RESTRICTION:
+    case TX.ACCOUNT_MOSAIC_RESTRICTION:
+    case TX.ACCOUNT_OPERATION_RESTRICTION: {
+      const value = (v: string | number) => (t.type === TX.ACCOUNT_ADDRESS_RESTRICTION
+        ? addr(String(v), 'restriction address')
+        : t.type === TX.ACCOUNT_MOSAIC_RESTRICTION ? new models.UnresolvedMosaicId(idBig(String(v), 'restriction mosaic')) : Number(v));
+      return facade.transactionFactory.createEmbedded({
+        type: t.type === TX.ACCOUNT_ADDRESS_RESTRICTION ? 'account_address_restriction_transaction_v1'
+          : t.type === TX.ACCOUNT_MOSAIC_RESTRICTION ? 'account_mosaic_restriction_transaction_v1' : 'account_operation_restriction_transaction_v1',
+        signerPublicKey,
+        restrictionFlags: new models.AccountRestrictionFlags(Number(need(t.restrictionFlags, 'restrictionFlags'))),
+        restrictionAdditions: (t.restrictionAdditions ?? []).map(value),
+        restrictionDeletions: (t.restrictionDeletions ?? []).map(value),
+      });
+    }
     default:
       throw new PartialRebuildError('unsupported_type', `0x${t.type.toString(16)}`);
   }
@@ -204,6 +356,10 @@ export function rebuildPartialPayload(raw: RestPartialAggregate, networkByte: nu
   if (!tx || !Array.isArray(tx.transactions) || tx.transactions.length === 0) throw new PartialRebuildError('bad_json', 'transactions');
   if (tx.network !== networkByte) throw new PartialRebuildError('bad_json', 'network');
   const facade = facadeFor(networkByte);
+  // 内側の network はハッシュに入らない形で画面（アドレス表示）に使うので、ここで食い違いを弾く。
+  if (tx.transactions.some((e) => e.transaction.network !== undefined && e.transaction.network !== networkByte)) {
+    throw new PartialRebuildError('bad_json', 'embedded network');
+  }
   const embedded = tx.transactions.map((e) => embeddedFromRest(facade, e.transaction));
   const transactionsHash = SymbolFacade.hashEmbeddedTransactions(embedded);
   if (tx.transactionsHash && tx.transactionsHash.toUpperCase() !== transactionsHash.toString().toUpperCase()) {

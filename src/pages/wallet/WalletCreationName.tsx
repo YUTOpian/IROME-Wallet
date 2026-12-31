@@ -13,6 +13,7 @@ import type { MnemonicKind } from '../../lib/symbol/hd';
 import OptionSelect, { OptionItem } from '../../components/OptionSelect';
 import { getPendingCreation, setPendingCreation } from '../../lib/pendingCreation';
 import ChainPicker from '../../components/ChainPicker';
+import { fitChoice } from '../../lib/profilePurpose';
 import { useAppStore } from '../../store/appStore';
 import type { ChainChoice } from '../../lib/chain';
 
@@ -27,7 +28,7 @@ export default function WalletCreationName() {
   // 新しいプロファイルで最初に開くチェーンとネットワーク（Symbol / NEM × メインネット / テストネット）。次の画面に進むときにアプリの現在のものにする。
   // ニーモニック画面から戻ってきたときは、入力済みの内容をそのまま表示する（まだ端末には保存していない）。
   const draft = getPendingCreation();
-  const [selected, setSelected] = useState<ChainChoice>({ chain: draft?.chain ?? currentChain, network: draft?.network ?? currentNetwork });
+  const [selected, setSelected] = useState<ChainChoice>(() => fitChoice({ chain: draft?.chain ?? currentChain, network: draft?.network ?? currentNetwork }));
   // ニーモニックの方式。既定は BIP-39。SIP-3939（日本語ワードリスト）は、表示言語が日本語のときだけ選べる。
   const [kindChoice, setKindChoice] = useState<MnemonicKind>(draft?.mnemonicKind ?? 'bip39');
   // SIP-3939 を選ぶときは、よく考えずに選ばないよう、確認ダイアログ（チェック必須）を通す。
@@ -122,7 +123,7 @@ export default function WalletCreationName() {
   );
 
   return (
-    <IromeStage onBack={() => navigate('/wallet/new', { replace: true })} back="/wallet/new" title={t('wallet.name_title')} maxWidth={440} panel>
+    <IromeStage onBack={() => navigate('/wallet/select', { replace: true })} back="/wallet/select" title={t('wallet.name_title')} maxWidth={440} panel>
       <Box component="form" onSubmit={createWallet} noValidate sx={{ width: '100%' }}>
         <Box sx={{ mt: 3 }}>
           <ChainPicker value={selected} onChange={setSelected} />

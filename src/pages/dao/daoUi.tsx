@@ -58,13 +58,15 @@ export const LoadingBox = () => <Box sx={{ display: 'flex', justifyContent: 'cen
 export interface Prepared {
   plans: DaoPlan[];
   rows: ConfirmRow[];
+  /** plan の spend が DAO への入金でないときの、確認画面の見出し。 */
+  spendLabel?: string;
   /** 既定（plans[0] を送る）と違う送り方をするとき（分割して送る配布・回収、複数回の投票作成）。何回目まで送れたかは onProgress に伝える。 */
   execute?: (privateKey: string, keyless?: KeylessSigner, onProgress?: BatchProgress) => Promise<DaoSubmitResult>;
   /** 分割して送るとき、1 回に入れる件数（途中で止まったときに「先頭から何件は送信済み」と伝えるのに使う）。 */
   unit?: number;
 }
 
-const KNOWN_ERRORS = ['too_many_items', 'no_holders', 'invalid_signer', 'not_renewable', 'invalid_days', 'fee_unavailable', 'vote_token_short', 'invalid_deadline', 'too_many_options'];
+const KNOWN_ERRORS = ['too_many_items', 'no_holders', 'invalid_signer', 'not_renewable', 'invalid_days', 'fee_unavailable', 'vote_token_short', 'dao_short', 'invalid_deadline', 'too_many_options'];
 
 /**
  * 「確認へ」ボタン → 見積もりと残高の確認 → 確認画面（パスワード）→ 送信、までを受け持つ。フォームは children に置き、
@@ -78,6 +80,7 @@ export function DaoAction({ children, label, disabled, prepare, onSent }: {
   onSent: () => void;
 }) {
   const { t } = useTranslation();
+  const ctx = useContext(DaoCtx); // DAO の作成画面では null
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState<{ prepared: Prepared; rows: ConfirmRow[] } | null>(null);
@@ -107,7 +110,7 @@ export function DaoAction({ children, label, disabled, prepare, onSent }: {
       const rows: ConfirmRow[] = [
         ...prepared.rows,
         ...(batches > 1 ? [{ label: t('dao.row_batches_label'), value: `${t('dao.row_batches', { count: batches })}${wallet.sss ? `\n${t('dao.row_batches_sss', { count: batches })}` : ''}` }] : []),
-        ...(spend > 0n ? [{ label: t('dao.cost_deposit'), value: xymText(spend), cost: true }] : []),
+        ...(spend > 0n ? [{ label: prepared.spendLabel ?? t('dao.cost_deposit'), value: xymText(spend), cost: true }] : []),
         { label: t('dao.cost_fee'), value: xymText(fee), cost: true },
         ...(lock > 0n ? [{ label: t('dao.cost_lock'), value: `${xymText(lock)}\n${t('dao.cost_lock_note')}`, cost: true }] : []),
         ...(bonded ? [{ label: t('dao.cost_cosign'), value: `${t('dao.cost_cosign_value', { count: Math.max(...quotes.map((q) => q.cosignatures)) })}${bondedCount > 1 ? `\n${t('dao.cost_cosign_batches', { count: bondedCount })}` : ''}` }] : []),
@@ -169,9 +172,11 @@ export function DaoAction({ children, label, disabled, prepare, onSent }: {
   return (
     <Box>
       {children}
+      {ctx?.dao.feePayer === 'admin' && !ctx.isAdmin && <Alert severity="info" sx={{ mt: 1.5 }}>{t('dao.fee_member_note')}</Alert>}
       {error && <Alert severity="error" sx={{ mt: 1.5, whiteSpace: 'pre-wrap' }}>{error}</Alert>}
-      <Box sx={{ mt: 2 }}>
-        <Button variant="contained" color="primary" size="large" fullWidth disabled={disabled || busy} onClick={next} sx={{ py: 1.25 }}>
+      {/* スマホは横いっぱい、広い画面は中央に 320px。 */}
+      <Box sx={{ mt: 2, display: 'flex', justifyContent: 'center' }}>
+        <Button variant="contained" color="primary" size="large" disabled={disabled || busy} onClick={next} sx={{ py: 1.25, width: { xs: '100%', sm: 320 } }}>
           {busy ? <CircularProgress size={24} /> : label}
         </Button>
       </Box>

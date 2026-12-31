@@ -1,8 +1,95 @@
+## 変更: ノード選択パネルに全ノードを出すようにした
+- Symbol は NodeWatch の全ノード（https の API ノード）を一覧にする。取れないときは予備のノードだけを出して知らせる。メインネット／テストネットの切り替えボタンはパネルから外した。
+- 変更: `src/lib/symbol/nodeDirectory.ts`（新規）・`src/components/NodeMenu.tsx`・`src/i18n/messages.json`・`dev-tests/node-directory.test.ts`。
+
+## 変更: 「ノード管理」の画面を廃止し、ノード選択パネルにまとめた
+- 上のバーと設定のどちらからも同じパネルが出る。公開ノードの一覧（接続できないものは薄く表示）、登録ノードの削除、自動切り替え、mijin の設定もここで行う。
+- 変更: `src/components/NodeMenu.tsx`・`src/hooks/useNodeStatus.ts`（新規）ほか。`SymbolNodeDialog.tsx`・`NemNodeDialog.tsx` は削除。
+
+## 変更: 上のバーの「接続ノード」「設定」「ログアウト」を、下に出るメニューにした
+- 接続ノードは、下に出るパネルでメインネット／テストネットの切り替え、接続中のノードの確認、ノードの追加と選択ができる（一覧には応答のよい公開ノードも出る）。削除・テストは「ノード管理」から。
+- スマホの下のバーの「設定」「ログアウト」は変えていない。
+- 変更: `src/components/NodeBar.tsx`・`NodeMenu.tsx`（新規）・`TopActions.tsx`・`src/pages/settings/SettingsTop.tsx`。
+
+## 変更: ロゴのマークを「三筆の輪」にした
+- 紫・緑・赤の3本の筆の線が輪になるマークに変えた（画面・ブラウザのタブ・ホーム画面のアイコン・PDF）。「Symne」「WALLET」の文字は変えていない。
+- 変更: `src/components/irome/IromeLogo.tsx`・`src/assets/irome_mark.png`・`index.html`。
+
+## 追加: DAO の会員に手数料用の XYM をまとめて配れるようにした
+- 「DAO設定」の「会員に手数料用の XYM を配る」。ガバナンストークンの保有者から選んで、1 人あたりの同じ額を送る（100 件ずつ、最大 1000 人）。
+- 送り元は自分のウォレットか DAO アカウント。残高 0 の会員は最初から選択され、ほかの会員も選べる。手数料の負担が「DAO管理者」で残高 0 の会員がいると、管理者の画面に知らせる。
+- 変更: `src/pages/dao/DaoFundMembers.tsx`（新規）・`src/lib/dao/daoActions.ts` ほか。
+
+## 追加: DAO の会員の手数料を「本人」か「DAO管理者（後で返金）」か設定できるようにした
+- 「DAO設定」の「手数料の負担」で切り替える（DAO のメタデータ key 10）。既定は本人。
+- サーバーが無いので、会員がいったん支払い、管理者のウォレットから後で返す。ミッションの承認では同じアグリゲートで返し、ほかは「DAO設定」の返金一覧から返す。
+- 対象: 設定後の、ガバナンストークンを持つ会員（管理者を除く）の完了申請・交換申請（ハッシュロックの手数料を含む）・投票・SNS ID とテーマの保存。
+- 返した取引のハッシュは DAO の署名で記録し、二重に返さない。
+- 変更: `src/lib/dao/daoRefund.ts`（新規）・`src/pages/dao/DaoFeeSettings.tsx`（新規）ほか。
+
+## 追加: DAO の管理者がミッションを削除・早期に締め切れるようにした
+- ミッションを選ぶと、管理者には「締め切る」「削除する」が出る。どちらも確認画面とパスワードを経て、DAO の署名でチェーンに記録する（手数料がかかる）。
+- 締め切り: 新しい申請を受け付けない。締め切り前に届いた申請は承認できる。
+- 削除: 一覧と承認待ちから消える。チェーンの記録と送ったポイントはそのまま残る。
+- 変更: `src/lib/dao/daoMissions.ts`・`src/pages/dao/DaoMissions.tsx`・`src/i18n/messages.json`・`dev-tests/dao-mission.test.ts`。
+
+## 変更: サイドメニューのオプトインを「Symbol事前オプトイン」と「Symbol事後オプトイン」に分けた
+- NEM メインネットのサイドメニューに2項目を並べ、それぞれ `/optin`・`/post-optin` を直接開く。事前／事後を選ぶポップアップは廃止。
+- 変更: `NavigationDrawer.tsx`・`src/i18n/`（`home.nav_optin`）。`OptinChoiceDialog.tsx` は削除。
+
+## 変更: 上のバーにプロファイルの種類を表示した
+- ウォレット / DAO / アポスティーユ / 投票 / コンソール / NEMonster を、プロファイル名の左（狭い画面は上）に出す。
+- Kusabit のプロファイルは、開いている画面の種類を出す。
+- 変更: `src/components/AccountSwitcher.tsx`・`src/i18n/`（`home.kind_wallet`）。
+
+## 修正: サイドメニューの「スーパーノードプログラム」が途中で切れていた
+- 原因: メニュー名が折り返さない設定で、幅に入らない分が隠れていた。
+- 対応: 幅に入らない名前は2行にする。日本語の「スーパーノードプログラム」は「スーパーノード／プログラム」で折り返す。
+- 変更: `src/components/NavigationDrawer.tsx`・`src/i18n/messages.json`。
+
 ## 変更: 「Symbolオプトイン」と「Symbol事後オプトイン」を1枚のタイルにまとめ、押すと事前／事後を選ぶポップアップを出す
 - 要望: オプトインの2つの項目を1つにまとめ、「Symbolオプトイン」を押したら、ポップアップで事前オプトインか事後オプトインかを選ばせたい。
 - 対応: サービス画面（NEM メインネット）のタイルを1枚にした。押すとポップアップが開き、「事前オプトイン」（`/optin`）か「事後オプトイン」（`/post-optin`）を選ぶと、それぞれの画面へ進む。ポップアップの外を押すと閉じる。各画面の中身・ルート・パスワードを聞く場所は変えていない。
 - 文言: `service.optin_desc_all`（タイルの説明）、`optin_choose_title` / `optin_choose_pre` / `optin_choose_post`（ポップアップ）を ja / en に追加。選択肢の説明は、これまでの `optin_desc` / `post_optin_desc` を使う。`home.nav_post_optin` は使わなくなった（残してある）。
 - 変更: `src/pages/service/ServiceHub.tsx`・`src/i18n/messages.json`。
+
+## 変更: DAO / アポスティーユのプロファイルはサイドメニューを廃止し、設定とログアウトを右上に置いた
+- サイドメニュー（モバイルは下のナビゲーション）を出さない。上のバーの右端に、設定とログアウトのボタン。
+- 設定画面には「戻る」を出し、DAO / アポスティーユへ戻る。
+- 変更: `MenuShell.tsx`・`NodeBar.tsx`・`PurposeActions.tsx`（新規）・`NavigationDrawer.tsx`。
+
+## 修正: DAO / アポスティーユのプロファイルでは、その画面だけを使えるようにした
+- それぞれの画面・設定・プロファイルの画面・オフライントランザクション以外は開かない（`components/PurposeGate.tsx`）。チェーン・ネットワークは固定。
+- サイドメニューは、その画面・設定・ログアウトだけ。「戻る」はプロファイル選択へ。
+- 手数料を受け取れるように、アドレスとコピーボタンを画面の上に出した。
+
+## 変更: 「新規プロファイル」を ウォレット作成 / DAO作成 / アポスティーユ の3つにした
+- ウォレット作成はポップアップで 新規作成・インポート・閲覧用、DAO とアポスティーユは 新規作成・インポート を選ぶ。
+- DAO は Symbol のメインネット / テストネット、アポスティーユは NEM・Symbol のメインネット / テストネット。完了するとその画面へ進み、次に選んだときも同じ画面を開く（用途は `lib/profilePurpose.ts` でこの端末に保存）。
+- サービス画面から DAO とアポスティーユを外した。用途のプロファイルには、サイドメニューに戻る項目を出す。
+
+## 変更: プロファイル選択の「オフライントランザクション」を「免責事項」の右に移した
+- 対応: 右上の枠線ボタンをやめ、「言語」「色目」「免責事項」と同じ列・同じ色と形のボタンにした。押したときの動作は変えていない。
+- 変更: `src/pages/wallet/WalletSelect.tsx`。
+
+## 修正: プロファイル選択の案内文と「言語」「色目」「免責事項」の間が空きすぎていた
+- 原因: 案内文の欄が2行分の高さを確保していたことと、ボタン列の上余白。
+- 対応: 欄の最低の高さを1行分にし、ボタン列の上余白を12pxにした。
+- 変更: `src/pages/wallet/WalletSelect.tsx`。
+
+## 変更: プロファイル選択の「言語」「色目」「免責事項」を、案内文のすぐ下に移した
+- 対応: カード一覧の下から、案内文と一覧の間に移した。ボタンの動作は変えていない。
+- 変更: `src/pages/wallet/WalletSelect.tsx`。
+
+## 変更: プロファイル選択の先頭を「SSS Extension」にし、新規プロファイルの作成からは外した
+- 要望: 最初に表示するプロファイルを SSS Extension にし、押したら接続中なら画面を移し、未接続なら接続を促す。新規作成の SSS Extension は廃止。
+- 対応: 一覧の先頭に常に SSS Extension のカードを置いた。接続中なら、そのアカウントのプロファイル（無ければ作る）でホームへ進む。SSS のプロファイルは個別のカードには並べない（歯車は、SSS で選んでいるアカウントの分を先頭のカードに出す）。`/wallet/sss` の画面は削除し、自動追加の切り替えはプロファイルの設定へ移した。
+- 変更: `WalletSelect.tsx`・`WalletNew.tsx`・`WalletSettings.tsx`・`router.tsx`・`LoginPasswordGate.tsx`・`SssLinkWatcher.tsx`・`i18n`。`WalletSssNew.tsx` は削除。
+
+## 修正: SSS Extension のプロファイルで「テストXYMを返還」ができなかった
+- 原因: 返還の画面が、SSS のプロファイルにもパスワードを求めていた（SSS のプロファイルには秘密鍵もパスワードも無い）。
+- 対応: ボタンを押すと、SSS Extension に署名を頼んで送る。拒否などの理由は画面に出す。
+- 確認: `dev-tests/testnet-return-sss.test.ts`（通信と SSS は模擬）。実際の SSS Extension での動作は未確認。
 
 ## 変更: 投票鍵（Voting Key）を、リモートキーなどと同じ線で囲んだ枠に入れた
 - 要望: 投票鍵（Voting Key）のところも、リモートキーの図のように枠で囲めないか。
@@ -113,7 +200,7 @@
 ## 追加: 新しいプロファイルを秘密鍵からインポートできる／秘密鍵のプロファイルはインデックスの追加不可／バックアップとペーパーウォレット
 - 要望: 新しいプロファイルのインポートがニーモニックフレーズだけだったので、秘密鍵からもインポートしたい。秘密鍵から作ったプロファイルでは、アカウント追加を使えないようにしたい。バックアップのペーパーウォレットも、そのプロファイルでちゃんと使えるようにしたい。
 - 対応（インポート）: インポート画面に「ニーモニックフレーズ / 秘密鍵」の切り替えを付けた。秘密鍵は64桁の16進数で入力する（QRコードの読み取りにも対応: ペーパーウォレットの秘密鍵QR、または16進数だけのQR）。チェーンとネットワークは、これまでどおり画面上の選択タイルで選ぶ。そのあとはキーストアと同じ流れ（プロファイル名とパスワード → 安全な保管の確認 → 完了）で、アカウント1つだけのプロファイルになる。同じ鍵が端末にすでにあれば作らない。
-- 対応（アカウント追加）: ニーモニックを持たないプロファイル（秘密鍵・キーストアから作ったもの。閲覧用・Ledger・SSS は含まない）にはインデックス番号が無いので、インデックスの「アカウントの追加」は出さない（アカウント画面は説明文、ホームの一覧は説明文と「秘密鍵のインポート」ボタン）。秘密鍵のインポートは、これまでどおり追加できる（`Wallets.isKeyProfile`）。
+- 対応（アカウント追加）: ニーモニックを持たないプロファイル（秘密鍵・キーストアから作ったもの。閲覧用・SSS は含まない）にはインデックス番号が無いので、インデックスの「アカウントの追加」は出さない（アカウント画面は説明文、ホームの一覧は説明文と「秘密鍵のインポート」ボタン）。秘密鍵のインポートは、これまでどおり追加できる（`Wallets.isKeyProfile`）。
 - 対応（バックアップ・ペーパーウォレット）: ニーモニックのないプロファイルでバックアップを開くと、これまでは「ニーモニックはありません」と出るだけで、秘密鍵にもペーパーウォレットにも進めない経路があった（ホームの案内・設定のバックアップ）。今は、どの入口からでも、そのプロファイルの秘密鍵の画面（秘密鍵の表示・ペーパーウォレット・キーストア・公式ウォレット用の書き出し）が開く。注意書きも秘密鍵用になる。秘密鍵を見て「完了」を押すと、ニーモニックのときと同じく「バックアップ済み」になり、ホームの催促が止まる。ペーパーウォレット自体は、秘密鍵のカード（Symbol と NEM のアドレス、秘密鍵QR）を、選んだネットワークで作る。
 - 既存テストの直し: `account-hide-delete.test.ts`・`account-purge.test.ts` は、ニーモニックのないプロファイルに秘密鍵を足していたので、ニーモニックつきのプロファイルに直した。新しい制限は `dev-tests/key-profile.test.ts`。
 - 変更: `src/pages/wallet/WalletLoginImport.tsx`・`WalletLoginName.tsx`・`WalletBackup.tsx`・`WalletBackupCaution.tsx`、`src/pages/account/AccountPage.tsx`、`src/pages/top/Home.tsx`、`src/pages/optin/OptinPage.tsx`、`src/lib/wallet.ts`・`storage.ts`・`pendingImport.ts`、`src/i18n/messages.json`（ja・en。zh・ko・ru は未翻訳のあいだ en が出る）。
@@ -193,7 +280,7 @@
 
 ## 変更: ホームの「アカウントの追加」を、アカウント画面へ移動せず、一覧の下に次のインデックスを足す動きにした
 - 要望: 名前の「∨」で開くマイアカウントの一覧で「アカウントの追加」を押したとき、アドレス（アカウント）画面へ移動するのではなく、次のインデックス番号のアカウントを一覧の下に追加してほしい。
-- 対応: ボタンを押すと、一覧を開いたまま、次のインデックスのアカウントを下に1つ足す（追加した行が見えるよう一番下へスクロールし、「インデックス N を追加しました」と出す）。作成時に導出済みの分（非表示のもの）が残っていればいちばん若いインデックスを表示し、使い切っていればウォレットのパスワードを確認して、次のインデックスをリカバリーフレーズから導出する（アカウント画面の「アカウントの追加」と同じ処理）。リカバリーフレーズを持たないプロファイル（秘密鍵・Ledger）では、アカウント画面と同じ案内を出す。閲覧用プロファイルだけは、これまでどおりアカウント画面へ移動する。
+- 対応: ボタンを押すと、一覧を開いたまま、次のインデックスのアカウントを下に1つ足す（追加した行が見えるよう一番下へスクロールし、「インデックス N を追加しました」と出す）。作成時に導出済みの分（非表示のもの）が残っていればいちばん若いインデックスを表示し、使い切っていればウォレットのパスワードを確認して、次のインデックスをリカバリーフレーズから導出する（アカウント画面の「アカウントの追加」と同じ処理）。リカバリーフレーズを持たないプロファイル（秘密鍵）では、アカウント画面と同じ案内を出す。閲覧用プロファイルだけは、これまでどおりアカウント画面へ移動する。
 - 変更: `src/pages/top/Home.tsx`。
 - 確認: `tsc --noEmit` は通った。ブラウザでの見た目・動作は**未確認**。
 
@@ -204,24 +291,12 @@
 - 削除: `src/pages/node/`・`src/lib/node/`・`src/server/node-agent/`・`src/store/nodeKeysStore.ts`・`src/store/nodeSettingsStore.ts`。変更: `router.tsx`・`pages/service/ServiceHub.tsx`・`pages/harvest/HarvestSettings.tsx`・`KeyLinkPanel.tsx`・`VotingKeyPanel.tsx`・`i18n`（5 ファイル）・`dev-tests/legacy-env.test.ts`（例に使っていた旧名を `DAO_BOT_PORT` に変更）。
 - 確認: 削除した部品への参照が残っていないことを検索で確認した。この環境には `node_modules` が無く通信もできないため、`tsc -b`・`vite build`・`npm test` は**未実行**。手元で `npm ci` のあと `npm run check` を実行してほしい。ブラウザでの見た目も**未確認**。
 
-## 追加: Ledger のプロファイルの送金ガード（初めての宛先・複数モザイク・名前宛て・ノード・署名直前の表示）
-- 要望: Ledger のプロファイルは資産としてのセキュリティを高めたいので、制限したほうがいい機能を制限する。
-- 対応（Symbol・NEM とも。Ledger 以外のプロファイルは変わらない）:
-  1. 初めての宛先（マイ連絡先にも自分のアカウントにも無い）: 確認画面で警告とアドレス全文を出し、チェックを入れるまで署名できない。設定「Ledgerの送金先を連絡先に限る」（既定オフ）をオンにすると、連絡先と自分のアカウント以外には送れない。
-  2. 複数モザイクの同時送金: Ledger では送れない（フォームで追加できない。確認画面・署名ボタンでも止める）。
-  3. ネームスペース名・公開鍵での宛先: Ledger では使えない（アドレスの直接入力だけ）。
-  5. 自分で選んだノード: 確認画面で警告し、チェックを求める。ノード管理（Symbol）にも注意を出す。
-  6. 署名の直前: Ledger の画面と見比べる案内と、宛先の先頭6文字・末尾6文字を、確認画面に出す。
-- 手数料の速度の上限は、今回はしていない。
-- 変更: `src/lib/ledgerGuard.ts`（新規）・`dev-tests/ledger-guard.test.ts`（新規）・`pages/send/SendConfirmation.tsx`・`pages/top/SendForm.tsx`・`pages/settings/SettingsTop.tsx`・`components/SymbolNodeDialog.tsx`・`store/appStore.ts`・`i18n`（`ledger.guard_*`、5言語）・`docs/FEATURES.md`。
-- 確認: 型チェック・ビルド・`npm test`（144本、うち新規1本）は通った。ブラウザでの見た目・実機の Ledger での動作は**未確認**。
-
 ## 変更: サービスの「DNS」を、ネームスペース画面の2つのタブに統合
 - 要望: サービスのDNS機能を、ネームスペース画面と統合する。「サブネームスペース作成」の右に「ネームスペース検索」、その右に「DNS設定」。「ネームスペース検索」はDNS画面の検索、「DNS設定」はDNS画面の設定。
 - 対応: ネームスペース画面（Symbol・NEM とも）のタブを「保有ネームスペース／ネームスペース作成／サブネームスペース作成／ネームスペース検索／DNS設定」にした。DNS画面にあった検索（`SearchPanel`）と設定（`ConfigurePanel`）を、そのままタブの中身にした（動き・文言は同じ。検索タブの上には検索の説明、設定タブの上には設定の説明を、どちらも青い枠で出す。文言は既存の `search_about` / `configure_about`）。単独のDNS画面（`SymbolDns` / `NemDns` のページ）は無くし、パネルだけ残した。
 - サービス: 「サービス」のタイルから「DNS」を外した。メニュー「サービス」の強調の対象からも `/dns` を外した（ネームスペースの強調になる）。
 - アドレス: 新しいアドレスは `/namespace/dns`（「ネームスペース検索」タブが開く。`?name=` で検索する名前を渡せる）。古い `/dns`（`?name=` つきも）は、そこへ転送する。
-- 表示の条件: 「DNS設定」は署名が要るので、閲覧用・Ledger のプロファイルには出さない（これまでの `/dns` と同じ）。「ネームスペース検索」は読むだけなので、閲覧用・Ledger でも使える（これまでは使えなかった）。mijin v2（Symbol）では、これまでどおり DNS を使えず、DNS のタブは出ない。
+- 表示の条件: 「DNS設定」は署名が要るので、閲覧用 のプロファイルには出さない（これまでの `/dns` と同じ）。「ネームスペース検索」は読むだけなので、閲覧用 でも使える（これまでは使えなかった）。mijin v2（Symbol）では、これまでどおり DNS を使えず、DNS のタブは出ない。
 - 変更: `pages/namespace/NamespaceList.tsx`・`pages/nem/NemNamespaceList.tsx`・`pages/dns/SymbolDns.tsx`・`pages/nem/NemDns.tsx`・`pages/service/ServiceHub.tsx`・`components/NavigationDrawer.tsx`・`router.tsx`・`i18n`（`namespace.tab_dns_search` / `namespace.tab_dns_config`、5言語）・`docs/FEATURES.md`。`home.nav_dns` と `service.dns_desc` は使わなくなったが、残してある。
 - 確認: 型チェック・ビルド・`npm test`（143本）は通った。ブラウザでの見た目・動作は**未確認**。
 
@@ -234,7 +309,7 @@
 
 ## 変更: パスワードは「プロファイルを選ぶたびに求める」に一本化し、設定「ログインのたびにパスワードを求める」を廃止
 - 要望: プロファイルを選ぶたびにパスワードを求める形式に一本化する。「ログインのたびにパスワードを求める」の項目（プロファイルの設定にあったオン／オフのカード）は廃止する。
-- 対応: プロファイル選択画面（`WalletSelect`）で、プロファイルを選ぶたびに、そのプロファイルのパスワードのポップアップを出す。通ると開く。ポップアップの外を押す・戻る・入力ミスの上限のときは、選ぶのをやめて一覧に残る。閲覧用・Ledger・SSS のプロファイル（守る鍵が無い）と、パスワードがまだ保存されていないプロファイル（開いたあとに `PasswordExposureGuard` が設定を求める）は、これまでどおり求めない。
+- 対応: プロファイル選択画面（`WalletSelect`）で、プロファイルを選ぶたびに、そのプロファイルのパスワードのポップアップを出す。通ると開く。ポップアップの外を押す・戻る・入力ミスの上限のときは、選ぶのをやめて一覧に残る。閲覧用・SSS のプロファイル（守る鍵が無い）と、パスワードがまだ保存されていないプロファイル（開いたあとに `PasswordExposureGuard` が設定を求める）は、これまでどおり求めない。
 - 起動時の画面の設定（設定「起動時の画面」）でプロファイル選択を飛ばして前回のプロファイルへ直接入るときは、`LoginPasswordGate` が、まだ入力していなければホームの前に求める（これまでは、廃止した設定をオンにしたプロファイルだけだった）。
 - 廃止: プロファイルの設定の「ログインのたびにパスワードを求める」カード、`localStorage` の `kasane.loginPassword.<profileKey>`（読み書きをやめた。残っている値は、プロファイルを削除したときに消える）、`wallet.login_password_label` / `_desc` / `_on` / `_off`（5言語）。
 - 変更: `pages/wallet/WalletSelect.tsx`・`pages/wallet/WalletSettings.tsx`・`components/LoginPasswordGate.tsx`・`lib/loginLock.ts`・`i18n/messages.json`・`zh.json`・`ko.json`・`ru.json`。
@@ -294,7 +369,6 @@
 ## 削除: NFTビューアー（サービス）
 - 要望: 保有モザイクで画像を表示できるようになり、役割が重なるので、NFTビューアーを削除したい。
 - 対応: 「サービス」の「NFTビューアー」のタイル・画面（`src/pages/nft/NftViewer.tsx`）・ルート `/nft-viewer`・文言（`home.nav_nftviewer`、`service.nftviewer_desc`、`nftviewer.*` のうち画面用のもの。5言語）を削除。画像の取り出し（`src/lib/symbol/nftImage.ts`）と、形式の名前（`nftviewer.kind_*`）は、保有モザイクとカスタムテーマが使うので残した。
-- Ledger のプロファイルは、サービスで使えたのが NFTビューアーだけだったので、メニューの「サービス」を出さなくした（`/service` を直接開かれたらホームへ戻す）。
 - 確認: ビルド・型チェックは**未確認**（この環境には依存パッケージが入っていない）。i18n の JSON は読み込めることを確認。
 
 ## 追加: 保有モザイクの「画像ありのみ」の絞り込み（Symbol）
@@ -354,7 +428,7 @@
 
 ## 変更: ペーパーウォレット — ニーモニック版の2枚目以降に、プロファイルで表示中のアカウントの秘密鍵を付けられるようにした
 - 要望: ニーモニック版のペーパーウォレットに、プロファイル内に表示されているアカウントの秘密鍵も、2枚目以降としてダウンロードできるようにしてほしい。
-- 対応: 枠の中に「表示中のアカウントの秘密鍵も、2枚目以降に付ける（N件）」のチェック（初期値はオン）を追加した。オンのとき、1枚目はこれまでどおりのニーモニック、2枚目以降は、プロファイルで非表示にしていない（かつ Ledger・SSS・閲覧用ではない）アカウントについて、インデックス順に、アカウントとチェーン（Symbol → NEM）ごとに1枚ずつ。各ページの左上に日付と並べて「INDEX n」（半角英数字の名前をつけていればその名前も）を印刷する。鍵はニーモニックから導出する（Symbol はメインネットなら 4343、テストネットなら画面が渡すコイン種別、NEM は共通）ので、選んだネットワークに合った鍵とアドレスになり、パスワードの再入力は要らない。Symbol のページには秘密鍵の QR とアドレスの QR、NEM のページにはアドレスの QR と「復元のしかた」。
+- 対応: 枠の中に「表示中のアカウントの秘密鍵も、2枚目以降に付ける（N件）」のチェック（初期値はオン）を追加した。オンのとき、1枚目はこれまでどおりのニーモニック、2枚目以降は、プロファイルで非表示にしていない（かつ SSS・閲覧用ではない）アカウントについて、インデックス順に、アカウントとチェーン（Symbol → NEM）ごとに1枚ずつ。各ページの左上に日付と並べて「INDEX n」（半角英数字の名前をつけていればその名前も）を印刷する。鍵はニーモニックから導出する（Symbol はメインネットなら 4343、テストネットなら画面が渡すコイン種別、NEM は共通）ので、選んだネットワークに合った鍵とアドレスになり、パスワードの再入力は要らない。Symbol のページには秘密鍵の QR とアドレスの QR、NEM のページにはアドレスの QR と「復元のしかた」。
 - 対象外: 秘密鍵から取り込んだアカウント（ニーモニックから導出できないもの）。それらは、アカウントごとの秘密鍵のバックアップ画面から取り出す。日本語のインデックス名は、用紙のフォントが対応していないため印刷しない（「INDEX n」のみ）。
 - 変更したファイル: `src/lib/paperWallet.ts`（`extraSheets`・`accountLabel`）・`src/lib/paperWalletExport.ts`・`src/components/PaperWalletButton.tsx`・`src/pages/wallet/WalletBackup.tsx`・`src/i18n/messages.json`・`dev-tests/paper-wallet.test.ts`。
 - **確認できていないこと**: ブラウザでの表示とダウンロード、印刷した QR を公式ウォレットで読み取れること、フルビルド（`paper-wallet.test.ts` は実行して全件通った）。
@@ -433,7 +507,7 @@
 - 対応: 一覧のダイアログをやめた。押すと、まだ表示していないシードアカウントのうち、いちばん若いインデックスを 1 つ表示して選択する。作成時に導出済みの 0〜9 を表示し終えたら、パスワードを確認して、次のインデックスをリカバリーフレーズからその場で導出して追加する（`WalletsHelper.addNextDerivedAccount`）。使われていない最小の番号を使い、途中が欠けていればそこから埋める。プロファイルが持つチェーン（Symbol / NEM）すべてに同じ番号で作り、テストネット用の鍵（コイン種別 1）を持つプロファイルはそれも導出する。
 - 上限: アプリ側の上限は設けていない（BIP32 の規格上は 2³¹−1 まで）。
 - パスワードが要る理由: 保存してあるリカバリーフレーズはパスワードで暗号化されており、鍵は公開鍵だけからは導出できないため。導出済みの 0〜9 だけが、パスワードなしで出せる。
-- 作れない場合: 秘密鍵・Ledger のプロファイルはリカバリーフレーズが無いため、新しい番号は作れない（理由を表示する）。
+- 作れない場合: 秘密鍵 のプロファイルはリカバリーフレーズが無いため、新しい番号は作れない（理由を表示する）。
 - 翻訳: `account.add_no_mnemonic`・`account.index_added`・`account.add_failed` を ja・en に追加。zh・ko・ru は英語で表示される。
 - 変更したファイル: `src/pages/account/AccountPage.tsx`・`src/lib/storage.ts`・`src/i18n/messages.json`。
 - **確認できていないこと**: `npm run check`（lint・テスト・ビルド）と実機での動作。この環境に `node_modules` が無く、構文の確認だけ行った。
@@ -796,7 +870,7 @@
   - `lib/symbol/qr.ts`: `ScannedPayment.noMosaics`（モザイク 0 件の取引で true）。
   - `lib/applyScanned.ts` → `store/appStore.ts`: 読み込みのたびに `sendNoMosaics` を設定（Symbol のみ。別のコードを読み込む・チェーンやネットワークを切り替える・送金後の片付けで false に戻る）。
   - `pages/top/SendForm.tsx`: `sendNoMosaics` のあいだは、モザイク・金額の欄の代わりに案内を出し、金額なしで「確認画面へ」に進める。案内の「モザイクも送る」で通常の入力に戻せる。手数料の見積もりもモザイク 0 件で出す。
-  - `pages/send/SendConfirmation.tsx`: モザイク 0 件・`allowNoMosaics: true` で署名（パスワード・Ledger・SSS・署名済みQRのどれも同じ）。見積もりもモザイク 0 件。
+  - `pages/send/SendConfirmation.tsx`: モザイク 0 件・`allowNoMosaics: true` で署名（パスワード・SSS・署名済みQRのどれも同じ）。見積もりもモザイク 0 件。
   - 翻訳 `send.no_mosaics_*`（ja・en・zh・ko・ru）、`dev-tests/transaction-uri.test.ts`（モザイク 0 件の旗、issue #1 のURIの読み取り）。
 - 範囲外: 「送金フォームで金額が空のままでも進める」（案C）は、手入力の意味づけが変わるので、この修正には含めていない。
 
@@ -818,7 +892,7 @@
 - アカウントのメタデータに、その人の SNS などの URL・名前・アイコン画像・ネームスペースを登録する機能。取引の相手が、URL の先でアドレスが載っているかを見て「誰のアドレスか」を確かめる補助（本人確認ではなく自己申告）。
 - 仕様: キーは文字列 `social_meta_data`（`generateMetadataKey` で 64bit のキーにする）、値は text/JSON `{ url, name, imageUrl, namespace }`。取得は誰でもできる（ノードへの REST 問い合わせ）。
 - S.M.D（実際に登録されているものを見る）: 「サービス」の「ソーシャルメタデータ」タイルを押すと「S.M.D」と「登録」の2択。S.M.D はポップアップではなく画面（`/social-directory`、「戻る」で「サービス」へ）で開く。ノードにキー `social_meta_data` で問い合わせて（`/metadata?scopedMetadataKey=…&metadataType=0`、100件ずつ新しい順に、最後のページまで。1ページの読み込みに失敗したときは3回までやり直す）、自己登録のものだけをアイコン＋名前の一覧にする。検索は名前・ネームスペース・URL・アドレス。1件を押すと詳細（アドレス・URL確認）。一覧のアイコンは同時6枚まで取得する。見たくない登録は、詳細の「非表示にする」で一覧から外せる（この端末のブラウザにだけ保存。ブロックチェーンの登録は消えない）。「非表示にした項目を表示」で薄く並べて見られ、そこから解除できる。詳細の「ホワイトリストに追加」「ブラックリストに追加」で、その登録（名前・URL・ネームスペース）を入れたマイ連絡先の追加ダイアログを、その区分で開く（名前・メモ・区分はダイアログで直せる。登録済みのアドレスは「登録済み」で押せない）。
-- 設定: 「サービス」の「ソーシャルメタデータ」タイル → 「登録」（Symbol・秘密鍵のプロファイルと SSS Extension）、「アカウント」画面の「メタデータ」欄のボタン（ダイアログ）、または `/social-metadata`。ImageUrl・URL・Name は必須、ネームスペースは任意。登録中の内容が初期値に入り、同じ内容なら更新できない。送信は既存のメタデータ付与と同じ（手数料のみ・パスワード確認・SSS / Ledger 対応）。
+- 設定: 「サービス」の「ソーシャルメタデータ」タイル → 「登録」（Symbol・秘密鍵のプロファイルと SSS Extension）、「アカウント」画面の「メタデータ」欄のボタン（ダイアログ）、または `/social-metadata`。ImageUrl・URL・Name は必須、ネームスペースは任意。登録中の内容が初期値に入り、同じ内容なら更新できない。送信は既存のメタデータ付与と同じ（手数料のみ・パスワード確認・SSS 対応）。
 - 表示: ①履歴の行（連絡先名の無い相手に、アイコン＋名前。押すと URL を開く確認）②取引の詳細（署名者・送り先）③送金フォームの「送信先の情報」。③の「URLを開く」は確認ダイアログで、アドレスとネームスペースを並べて見せてから新しいタブで開く。
 - 安全面: 使うのは「そのアドレス自身が付けた」メタデータだけ（`sourceAddress` = `targetAddress` で引く。他人が付けたものは無視）。URL は http(s) だけ（javascript: などは捨てる）。画像は CSP の `img-src` を広げず、fetch → 先頭バイトで PNG/JPEG/GIF/WebP と確かめて blob: にする（SVG は使わない・1MB まで・Cookie と Referer は付けない）。画像の自動読み込みは、マイ連絡先にいてブラックリストでない相手だけ（それ以外は頭文字の丸で、詳細では「アイコン画像を読み込む」を押したときだけ）。
 - 履歴向けの取得は同時4件までに絞り、5分キャッシュする。
@@ -895,7 +969,7 @@
 
 ## 修正: 閲覧用プロファイルの設定画面で、一瞬だけ通常プロファイルの設定が出る
 
-- `pages/wallet/WalletSettings.tsx`: 画面を開いた直後は、プロファイルの種類（閲覧用・Ledger・SSS）の読み込みが終わっておらず、`watchOnly` / `ledger` が既定の false のまま項目を描いていたため、閲覧用でも一瞬だけバックアップ・パスワード変更・ログイン時のパスワード・公式ウォレット用の書き出しが出ていた。読み込み（ニーモニックの有無とあわせて並行で）が終わるまで項目と「閲覧用」のバッジを出さないようにした（`loaded`）。`id` が変わったときの古い読み込み結果も捨てる
+- `pages/wallet/WalletSettings.tsx`: 画面を開いた直後は、プロファイルの種類（閲覧用・SSS）の読み込みが終わっておらず、`watchOnly` が既定の false のまま項目を描いていたため、閲覧用でも一瞬だけバックアップ・パスワード変更・ログイン時のパスワード・公式ウォレット用の書き出しが出ていた。読み込み（ニーモニックの有無とあわせて並行で）が終わるまで項目と「閲覧用」のバッジを出さないようにした（`loaded`）。`id` が変わったときの古い読み込み結果も捨てる
 - 確認したこと: 構文（esbuild）。**画面での動作・`tsc -b`・`vite build` は実行していない**
 
 ## 追加: 設定「起動時の画面」（スタート画面を飛ばしてプロファイル選択／ホームへ直接入る）
@@ -1031,7 +1105,7 @@
 - 確認していないこと: 実際の SSS Extension での動作（特に、設定変更や DAO のアグリゲートを拡張が表示・署名できるか）、画面の表示・操作。
 
 ## 追加: DAO を SSS Extension のプロファイルでも使えるようにする
-- サービスに DAO のタイルを出し、`/dao`・`/dao/create`・`/dao/view` を SSS のプロファイルにも開く（閲覧用 / Ledger は、これまでどおり不可）。
+- サービスに DAO のタイルを出し、`/dao`・`/dao/create`・`/dao/view` を SSS のプロファイルにも開く（閲覧用 は、これまでどおり不可）。
 - 署名と送信を、秘密鍵のほか SSS Extension でもできるようにした（`lib/dao/daoTx.ts` の `signDaoWith`、`submitDao` の `keyless`）。ハッシュロックの署名も同じ。確認画面（`daoUi.tsx`）と投票の作成（`DaoGovernance.tsx`）は、SSS のとき `keyless: { kind: 'sss' }` を渡す。SSS のエラーは、確認画面に利用者向けの文言で出す。
 - DAO の作成の連署（作ったばかりのアカウント）は、SSS の署名が入ったあとで付ける（`addTempCosignatures`）。署名の前に付けると、1回目と2回目で中身が変わり、送らずに止まるため。
 - 「DAO 設定」の管理者の追加・削除は、「マルチシグの設定変更」の画面へ移る。その画面も SSS で使えるようにした（次の項目）。
@@ -1147,9 +1221,9 @@
 - 確認していないこと: この環境には依存パッケージが無く、`tsc -b`・`vite build`・画面の表示は実行していない（検出ロジックだけ単体で型チェックと実行を確認）。Electron 系のアプリでの実機確認もしていない。
 
 ## 変更: プロファイル選択画面で、プロファイルの種類を見分けられるようにした
-- 各プロファイルのカードに、種類ごとのアイコンと、下端の種類ラベルを出す（`pages/wallet/WalletSelect.tsx`）。通常＝人のアイコン＋「通常」、Ledger＝USB のアイコン＋「Ledger」、SSS Extension＝拡張機能のアイコン＋「SSS Extension」、閲覧用＝目のアイコン＋「閲覧用 · チェーン名」（これまでどおり）。アイコンは新規作成画面（`WalletNew`）と同じもの。
-- 種類は、プロファイル内のアカウントのフラグで決める（閲覧用 → Ledger → SSS → 通常の順に判定）。
-- 文言: `wallet.kind_normal` / `kind_ledger` / `kind_sss`（ja・en・zh・ko・ru）。
+- 各プロファイルのカードに、種類ごとのアイコンと、下端の種類ラベルを出す（`pages/wallet/WalletSelect.tsx`）。通常＝人のアイコン＋「通常」、SSS Extension＝拡張機能のアイコン＋「SSS Extension」、閲覧用＝目のアイコン＋「閲覧用 · チェーン名」（これまでどおり）。アイコンは新規作成画面（`WalletNew`）と同じもの。
+- 種類は、プロファイル内のアカウントのフラグで決める（閲覧用 → SSS → 通常の順に判定）。
+- 文言: `wallet.kind_normal` / `kind_sss`（ja・en・zh・ko・ru）。
 - 確認していないこと: `tsc -b`・`vite build`・画面の見た目（依存パッケージを入れられないため）。
 
 ## 変更: ネットワークの選択から mijin をなくし、ノードの接続で mijin に切り替わるようにした
@@ -1200,8 +1274,7 @@
 ## 変更: 設定の「診断コンソール」を、サービスの「コンソール」に統合し、設定側は廃止した
 - コンソール画面（`pages/console/ConsolePage.tsx`）に「コード実行」と「診断ログ」の2つのタブを付けた。診断ログの中身は、設定にあった画面を `pages/console/DiagnosticsPanel.tsx` に移したもの（表示レベル・絞り込み・最新を追う・接続を確認・コピー・ファイルに保存・消去は、そのまま）。タブを切り替えても、コード実行の入力・出力・変数は消えない（隠すだけで作り直さない）。`?tab=diagnostics` で診断ログのタブを開く。
 - 設定の「診断コンソール」の項目と `pages/settings/DiagnosticsPage.tsx` を削除した。古いアドレス `/settings/diagnostics` は、コンソールの診断ログのタブへ移る。
-- Ledger のプロファイル: これまで設定から診断ログを見られたので、コンソールの画面も Ledger で開けるようにした。コード実行（署名できない）は出さず、診断ログだけ出す。サービスのタイルとメニューの「サービス」も、Ledger のとき（NEM を含む）コンソールが出る。メニューの「サービス」は、コンソールの画面でも選択中の表示になる。
-- 文言: `console.tab_run` / `console.tab_diag` / `console.ledger_diag_only` を ja・en に追加（zh・ko・ru は英語になる）。`settings.diag_caption`（設定の行の説明）は使わなくなったので全言語から削除。ログの画面の文言（`settings.diag_*`）は、そのまま使っている。
+- 文言: `console.tab_run` / `console.tab_diag` を ja・en に追加（zh・ko・ru は英語になる）。`settings.diag_caption`（設定の行の説明）は使わなくなったので全言語から削除。ログの画面の文言（`settings.diag_*`）は、そのまま使っている。
 - 確認できていないこと: この環境では依存パッケージを入れられず、型チェック・ビルド・画面での動作確認はしていない（JSON の構文だけ確認）。
 
 ## 変更: コンソールの黒い画面の高さを、右下の角をドラッグして変えられるようにした
@@ -1279,21 +1352,21 @@
 - 「使うアカウント」の選択を外した。コンソールは、ウォレットで選んでいるアカウントでそのまま動く（選び直しはウォレット側）。鍵を持つアカウントがないときだけ、画面に知らせる。
 - サンプルコードのコメントから、速習Symbol の章番号・「本と同じ」といった言い回しを外し、サンプル名（「署名とアナウンス」など）で前後を指すように書き直した（`lib/console/samples.ts`）。
 - **ウォレットのアカウントの名前を `alice` から `wallet` に変えた**（`wallet.address` / `wallet.signTransaction(tx)` / `wallet.messageEncoder()`、`walletKeyPair` / `walletAddress`）。`alice` `bob` などは、自分で作るアカウント用にあけた（`alice = facade.createAccount(...)` と書いても、ウォレットのアカウントは消えない）。サンプルも `wallet` に書き換えた。
-- コンソールの上に、`wallet` が誰か（名前とアドレス）を表示する。ウォレットで選んでいるアカウントがコンソールで使えない（閲覧用・Ledger・SSS など）ときは、代わりに使うアカウントをそう知らせる（`useSigningAccounts` が `activeWallet` も返す）。
+- コンソールの上に、`wallet` が誰か（名前とアドレス）を表示する。ウォレットで選んでいるアカウントがコンソールで使えない（閲覧用・SSS など）ときは、代わりに使うアカウントをそう知らせる（`useSigningAccounts` が `activeWallet` も返す）。
 - サンプルの選択欄の名前を、Symbol / NEM どちらも「サンプル」だけにした（`console.samples`。使わなくなった `console.account` と `console.samples_nem` は削除）。
 
 ## 追加: SSS Extension 連携（Symbol のみ）
-- 新規プロファイルに「SSS Extension」を追加（`/wallet/sss`）。**連携できていない（SSS が無い・このページが許可されていない）ときは、カードも画面も出さない**（`/wallet/sss` を直接開いても新規プロファイルの選択に戻す）。SSS で選んでいるアカウントの**公開鍵だけ**を読み、1アカウント＝1プロファイルとして登録する。秘密鍵・ニーモニック・パスワードは持たない（`Wallet.sss`、Ledger と同じ「鍵を持たない」扱い。`Wallet.keyless` で閲覧用・Ledger・SSS をまとめて判定）。
+- 新規プロファイルに「SSS Extension」を追加（`/wallet/sss`）。**連携できていない（SSS が無い・このページが許可されていない）ときは、カードも画面も出さない**（`/wallet/sss` を直接開いても新規プロファイルの選択に戻す）。SSS で選んでいるアカウントの**公開鍵だけ**を読み、1アカウント＝1プロファイルとして登録する。秘密鍵・ニーモニック・パスワードは持たない（`Wallet.sss`、「鍵を持たない」扱い。`Wallet.keyless` で閲覧用・SSS をまとめて判定）。
 - **リアルタイム追加**: SSS と連携できている（拡張が入っていて、このページが許可されている）とき、`window.SSS` を1秒ごと＋タブに戻ったとき・フォーカスが戻ったときに読み、SSS で切り替えたアカウントがまだプロファイルに無ければ、画面下に「追加して使う / 今はしない」を出す（`SssLinkWatcher`）。追加画面（`/wallet/sss`）の表示も、SSS で切り替えるとすぐ切り替わる。「確認せず自動で追加」（この端末のブラウザの設定）をオンにすると、聞かずに追加して知らせるだけ（使うアカウントは切り替えない）。ウェルカム・作成・読み込みの流れと、プロファイルが1つも無いうちは出さない。
-- **署名**: 送金（署名QRの書き出しを含む）に対応。トランザクションを作って SSS に渡し（`setTransactionByPayload` → `requestSign`）、返ってきた**署名だけ**を取り出して、こちらで作った内容に付け直す。付ける前に、その署名がこちらの内容に対するものかを検算し、合わなければ送らない（`lib/sss.ts` の `signWithSss`）。SSS で選んでいるアカウントやネットワークが、プロファイル・アプリと違うときは署名を頼まずに止める。暗号化メッセージは送れない（Ledger と同じ）。
+- **署名**: 送金（署名QRの書き出しを含む）に対応。トランザクションを作って SSS に渡し（`setTransactionByPayload` → `requestSign`）、返ってきた**署名だけ**を取り出して、こちらで作った内容に付け直す。付ける前に、その署名がこちらの内容に対するものかを検算し、合わなければ送らない（`lib/sss.ts` の `signWithSss`）。SSS で選んでいるアカウントやネットワークが、プロファイル・アプリと違うときは署名を頼まずに止める。暗号化メッセージは送れない。
 - **チェーン・ネットワークは SSS で決まる**: SSS のプロファイルを使っていて SSS と連携できている間は、アプリを Symbol にし、メインネット／テストネットも SSS で選んでいるアカウントに合わせる（SSS で切り替えると追いかける。`SssLinkWatcher`）。メニューのネットワーク切り替えと、設定の「ネットワーク」は選べない（閲覧用と同じく表示だけ）。SSS と連携できていないときは、固定せず従来どおり選べる。
 - **SSS で署名できる操作を増やした（手順1）**: モザイクの作成・供給量の変更・エイリアス、ネームスペースの取得・更新・エイリアス、自分のアカウントのメタデータ、自分のアカウントのアカウント制限。
   - 仕組み: 署名関数（`tx.ts` の `signXxx`）に秘密鍵として空文字を渡し、`withSigningOverride` の中だけ「署名する」を差し替える。`signViaSss`（`lib/symbol/sssSign.ts`）が、1回目で署名するバイト列と署名前のトランザクションを取り出し → SSS に署名を頼み、こちらの内容への署名かを検算 → 2回目で同じ関数をもう一度呼んで署名を付ける。1回目と2回目で署名以外が1バイトでも違えば、送らない。そのため `api.ts` では、署名関数に渡すパラメータ（モザイクのナンスなど）を呼ぶ前に確定させてある。
   - パスワードの確認（`PasswordDialog`）は、SSS のプロファイルでは出さずにそのまま通し、`WalletsHelper.decryptKey` は空文字を返す。各画面は今までのまま（確認 → 鍵を取る → 署名 → 送信）で動き、署名の所で SSS Extension の確認が出る。
-  - 画面: `useNoKey(sssOk)`（SSS で署名できる画面は true）、`KeyRequired sssOk`、`Wallet.noSigner`（閲覧用・Ledger だけ true）。メニューは、署名できないものだけ SSS のプロファイルで隠す。
+  - 画面: `useNoKey(sssOk)`（SSS で署名できる画面は true）、`KeyRequired sssOk`、`Wallet.noSigner`（閲覧用 だけ true）。メニューは、署名できないものだけ SSS のプロファイルで隠す。
   - まだ未対応（SSS のプロファイルでは出さない／止める）: 他のアカウントのメタデータ、マルチシグの代理でのアカウント制限、マルチシグ、アグリゲート、ハーベスト、DNS、アポスティーユ、コンソール、署名QRの読み込み。
   - テスト: `dev-tests/sss-sign.test.ts`（SSS 経由の署名が、秘密鍵で直接署名した結果と完全に同じになること、別のアカウント・別の鍵の署名・内容の変化で止まること）
-- 上の「手順1」以外の操作（マルチシグ・ハーベスト・DNS・アポスティーユ・コンソールなど）は、閲覧用・Ledger と同様に、SSS のプロファイルではメニューに出さず、直接開いても Home に戻す（`KeyRequired` の `sssOk` は送金確認だけ）。
+- 上の「手順1」以外の操作（マルチシグ・ハーベスト・DNS・アポスティーユ・コンソールなど）は、閲覧用 と同様に、SSS のプロファイルではメニューに出さず、直接開いても Home に戻す（`KeyRequired` の `sssOk` は送金確認だけ）。
 - 追加・変更したもの: `lib/sss.ts`、`hooks/useSssAccount.ts`、`components/SssLinkWatcher.tsx`、`pages/wallet/WalletSssNew.tsx`、`WalletsHelper.addSssProfile` / `hasSssProfile` / `isActiveSss`、`signTransferWith`（署名前のトランザクション全体も渡す）、`SendTransferInput.sss`、`useSssProfile`、文言 `sss.*`（ja・en。zh・ko・ru は英語にフォールバック）
 - テスト: `dev-tests/sss.test.ts`（状態・アカウント読み取り・署名の取り出しと検算・プロファイルの追加と重複・設定）
 - **確認できていないこと**: この環境には SDK・MUI などの依存が入っておらず、`tsc` もビルドも `dev-tests/sss.test.ts` の実行もしていない。変更したファイルの構文チェックと、`lib/sss.ts` の中核ロジック（状態判定・読み取り・署名の取り出し・検算・エラー）を偽の `window.SSS` と偽の署名検証で動かした16項目だけ確認した。実機（Chrome ＋ SSS Extension）で次を確かめること: ①SSS でアカウントを切り替えたとき `window.SSS.activePublicKey` が再読み込みなしで変わるか（変わらない版では、再読み込みで反映される）②`requestSign()` が返す `payload` の署名位置（先頭から8〜72バイト）③CSP（`script-src` がハッシュのみ）の下でも `window.SSS` が注入されるか、`file://` で開いた場合は拡張側でファイルURLへのアクセス許可が要る可能性 ④テストネットで送金できること
@@ -1310,7 +1383,7 @@
 - コードから見えるもの: `facade` / `NODE` / SDK のクラス（`PrivateKey`・`Address`・`models`・`generateMosaicId` など）/ `fetch`（http(s) のみ）/ `WebSocket`（ws(s) のみ）/ `setTimeout` / `console` / 一部の組み込み。`await import('…symbol-sdk…')` は同梱のSDKを返す（外のコードは読み込まない）。`window`・`document`・`localStorage`・`eval` は無い。
 - ウォレットで使っているアカウントは `walletKeyPair` / `walletAddress`。**秘密鍵はコードに渡さない**。`facade.signTransaction` / `cosignTransaction`（と `walletKeyPair.sign`）は、署名のたびに確認ダイアログ（トランザクションを読み直した内容・危険警告・パスワード）を挟む。SDK が署名するバイト列は、鍵の代わりのダミーに受け取らせて取り出し、承認後に署名を差し込む。自分で作った鍵（`new KeyPair(PrivateKey.random())`）は確認なしで署名される。
 - 守り: `constructor` / `__proto__` などへのアクセス禁止、組み込み・SDKのクラスとプロトタイプは書き込み禁止（プロトタイプ汚染で、あとから署名処理を差し替えられないように）、コードに渡す `SymbolFacade` は専用の新しいインスタンス（ウォレット本体のキャッシュ済みのものは渡さない）。長い処理は一定の歩数ごとに他へ譲り、「停止」で止まる。
-- 対応しない構文: なし（`class`・`import`・ジェネレータ・`export`・`with` は対応済み。上の「変更: コンソールの構文」）。同期コールバック（`Array.map` など）の中では署名待ち・`await` はできない。Ledger のアカウント・ウォレットの鍵での暗号化メッセージ（`MessageEncoder`）は使えない。
+- 対応しない構文: なし（`class`・`import`・ジェネレータ・`export`・`with` は対応済み。上の「変更: コンソールの構文」）。同期コールバック（`Array.map` など）の中では署名待ち・`await` はできない。ウォレットの鍵での暗号化メッセージ（`MessageEncoder`）は使えない。
 - 追加したもの: `lib/console/{interpreter,format,env,samples}.ts`、`pages/console/{ConsolePage,ConsoleSignDialog}.tsx`、`router.tsx`（`/console`）、`ServiceHub.tsx`（Symbol のタイル）、文言 `console.*` / `home.nav_console` / `service.console_desc`（ja・en。zh・ko・ru は英語にフォールバック）
 - テスト: `dev-tests/console-interpreter.test.ts`（95項目: 構文・非同期・署名待ち・サンドボックスの禁止事項・停止・整形）。インタープリタと整形は acorn だけで動くので、SDK なしで通る。
 - 確認できていないこと: `lib/console/env.ts`（SDK との組み合わせ）と画面（React）は、この環境では SDK・MUI が入っておらず、ビルドも実行もしていない。サンプルのコード（特に `SymbolFacade.hashEmbeddedTransactions`・`facade.network.fromDatetime(...).addHours(...)`・`models.MosaicFlags`・`signTransaction` に差し込む偽の鍵が SDK の中でそのまま動くこと）は、実機のテストネットでの確認が必要。
@@ -1330,9 +1403,8 @@
 ## 整理: 使われていないコードの削除
 - 削除したファイル: `hooks/useTransactions.ts`、`lib/menuShift.ts`（どこからも読み込まれていなかった。`MenuShell.tsx` の `--menu-offset` もこれ専用だったので削除）
 - 削除した画面・コンポーネント: `/metadata` 用の `MetadataPage` 本体（ルートに未登録。`MetadataEditor` は残し、専用だった `initialType` だけ削除）、`LinkList` / `KasaneLogo` の default コンポーネント
-- 削除した関数・定数（約35件）: `chainAddressFromPublicKey`、`fetchChainTransfers`、`quoteNemFee`、`getConnectedNemNode`、`isNemSignedText`、`buildContactQr`、`fetchMinHarvesterBalance`、`fetchAccountBalances`、`KASANE_GRADIENT_*`、`KASANE_STAGE_BG` ほか。テスト専用だった `symbolLedgerPath` / `nemLedgerPath` / `isInsecureRemoteNode` / `aliasNameOf` / `restrictionValueSize` / `fitsTotal` / `totalImageChars`（本番の `imageCharsOf` と同じ処理の重複）も削除し、テストは書き換えた
+- 削除した関数・定数（約35件）: `chainAddressFromPublicKey`、`fetchChainTransfers`、`quoteNemFee`、`getConnectedNemNode`、`isNemSignedText`、`buildContactQr`、`fetchMinHarvesterBalance`、`fetchAccountBalances`、`KASANE_GRADIENT_*`、`KASANE_STAGE_BG` ほか。テスト専用だった `isInsecureRemoteNode` / `aliasNameOf` / `restrictionValueSize` / `fitsTotal` / `totalImageChars`（本番の `imageCharsOf` と同じ処理の重複）も削除し、テストは書き換えた
 - `appStore`: どこからも設定されない `transactionListCache`・`backPathFromWalletSelect`・`backPathFromSendConfirmation` を削除（送金確認の「戻る」は従来どおり常に `/top`）
-- Ledger 接続: 購読者がいなくなった `notify()` / `listeners` を削除
 - 依存パッケージ: `@noble/curves`・`decimal.js`・`vite-plugin-pwa`・`@types/bcryptjs` を削除（どこからも使われていなかった）
 - 翻訳キー: どこからも参照されていない221件を ja・en・zh・ko・ru から削除
 - CSS: 使われていない `.videoLogo`・`.half-width`・`.is-light`・`.teeth2` を削除
@@ -1342,7 +1414,7 @@
 - 残したもの: `keystore.ts` の `readKeystore`（画面からは呼ばれず、テストのみ。キーストア取り込みに使う予定があるなら残す）
 
 ## 修正: オフライン画面の「戻る」が、条件によって戻れなかった
-- 原因: 「戻る」が履歴の1つ前（`navigate(-1)`）に頼っていた。履歴が空のとき（ページを開き直した、リンクから直接開いた）や、途中でリダイレクトが入ったとき（閲覧用・Ledger のプロファイルは `/signqr` から `/top` に飛ばされる）に、戻る先が違う、または戻れなかった
+- 原因: 「戻る」が履歴の1つ前（`navigate(-1)`）に頼っていた。履歴が空のとき（ページを開き直した、リンクから直接開いた）や、途中でリダイレクトが入ったとき（閲覧用 のプロファイルは `/signqr` から `/top` に飛ばされる）に、戻る先が違う、または戻れなかった
 - 対応: オフライントランザクション画面（`OfflineShell.tsx`）の「戻る」は、必ずプロファイル選択（`/wallet/select`）へ。署名・連署QR（`SignQrPage.tsx`）の「戻る」は、必ずオフライントランザクション画面へ（開いたときの「転送」「連署」のタブ。分からなければ「転送」）。どちらも履歴を使わず、置き換えで移動する
 - 確認できていないこと: ビルド・実機表示は未確認
 
@@ -1385,33 +1457,31 @@
 - 署名は `lib/symbol/crypto.ts` の既存の `signData` / `verifySignature`（Symbol SDK v3、Ed25519 / SHA-512）をそのまま使う。出した署名は、表示する前に公開鍵で検証する（合わない署名は渡さない）
 - 共有用の JSON は NEM と同じ形で、種別だけ違う: `{"kasane":1,"kind":"symbol_signed_message","data":{"message","publicKey","signature"}}`（QR・コピー・.json 保存）。`{"message","publicKey","signature"}` だけの JSON も読める。**NanoWallet 形式と絵文字の符号化の違いは Symbol 側には無い**（署名の対象は正しい UTF-8 だけ）
 - **NEM と Symbol は署名方式が違う**（NEM は Keccak-512、Symbol は SHA-512）ので、同じ秘密鍵でも公開鍵・署名が違い、NEM の署名は Symbol の検証に通らない（逆も同じ）。検証欄に NEM の署名付きメッセージ（KASANE の封筒・NanoWallet 形式）を貼ったときは、「読めません」ではなく「NEM のものです。NEM に切り替えて検証してください」と出す（`detectOtherChainSignedMessage`）
-- Ledger のプロファイルは選べない（Symbol の Ledger アプリはトランザクションに署名するもので、任意のバイト列には署名しない）。閲覧用プロファイルも不可。`useSigningAccounts` に `noLedger` を追加（既定は今まで通り）
 - 追加: `lib/symbol/signedMessage.ts`（形式・共有 JSON・NEM との見分け。SDK なし）、`pages/signmsg/SymbolSignedMessage.tsx`、`dev-tests/symbol-signed-message.test.ts`（33項目）、`dev-tests/symbol-signed-message-sign.test.ts`（RFC 8032 の既知の答えなど）
 - 変更: `router.tsx`（`/signed-message` を `ByChain` に。それまで NEM 専用で、Symbol は Home に戻していた。mijin は `/service` と同じく Home に戻す）、`pages/service/ServiceHub.tsx`（Symbol のタイルに署名付きメッセージ）、`pages/offline/signingAccounts.ts`、`i18n/messages.json`・`i18n/{zh,ko,ru}.json`（`signmsg.*` の3キー。ほかの文言は NEM と共用）、`docs/FEATURES.md`
 - **確認したこと**: `dev-tests/symbol-signed-message.test.ts` の33項目は通った（`nem-signed-message.test.ts` も通る）。変更したファイルの構文（TypeScript の構文解析）、取り込んだ名前が相手のファイルに実在すること、画面が使う翻訳キーが ja・en・zh・ko・ru に揃っていることを確かめた。署名テストで使う既知の答え（RFC 8032 の TEST 2、日本語・改行を含む文章）は、標準の Ed25519 実装（Python の `cryptography`）で作った値と照合してある
 - **確認できていないこと（重要）**: この環境には `node_modules` が無いので、**`tsc -b`・`vite build`・`oxlint` と `dev-tests/symbol-signed-message-sign.test.ts` は実行していない**。画面（`SymbolSignedMessage.tsx`）も実際には動かしていない。署名テストは、Symbol SDK の署名が標準の Ed25519（SHA-512）と一致するという前提で書いてあるので、`npm ci` のあとに `npx tsx dev-tests/symbol-signed-message-sign.test.ts` を走らせて確かめること。zh・ko・ru の追加3キーは機械的な訳で、母語話者の確認はしていない
-- 未対応: Ledger での署名、マルチシグ名義での署名（鍵が1つに決まらないため）、他のウォレット（SSS Extension など）が出す署名付きメッセージとの互換（形式が決まっていない）
+- 未対応: マルチシグ名義での署名（鍵が1つに決まらないため）、他のウォレット（SSS Extension など）が出す署名付きメッセージとの互換（形式が決まっていない）
 
 ## v229: Symbol にも DNS（ネームスペースにサイトのアドレス・連絡先を紐づけ）
 - NEM の DNS と同じしくみを Symbol 側に追加。ネームスペースごとに「ポインタアカウント」が決まり（秘密鍵は NEM と同じ式 = Keccak-256( SHA-256( 名前 ) )、アドレスは Symbol の鍵から作る）、**持ち主がポインタアカウントへ送った、モザイクなしの送金のメッセージ**（NEM と同じ JSON、`"dns":"yes"` が目印）が DNS レコードになる。検索は、持ち主が署名した最新のものだけを採る（持ち主以外の DNS 形式のメッセージは無視）。入り口は サービス → DNS（Symbol のサービスは「アポスティーユ」「DNS」「NEMonster」）。画面は NEM と同じ検索・設定の2タブ
 - メッセージの JSON は NEM の `buildNemDnsMessage` / `parseNemDnsMessage` を共用するので、書式は NEM と同じ。Symbol では先頭に種別バイト `00` が付く
-- **マルチシグが持ち主のネームスペース**にも対応。登録は、マルチシグ名義のアグリゲートの中の送金として送る（自分の署名だけで足りれば complete、足りなければ bonded＋ハッシュロック。`planApproval` / `submitMultisig`）。検索は、通常の送金の一覧と `embedded=true` の一覧の両方を見て、新しい方（ブロックの高さ、同じなら順番）を採る。Ledger のプロファイルは自分のネームスペースのみ（モザイクなしの送金なので署名できる。マルチシグ名義は不可）
+- **マルチシグが持ち主のネームスペース**にも対応。登録は、マルチシグ名義のアグリゲートの中の送金として送る（自分の署名だけで足りれば complete、足りなければ bonded＋ハッシュロック。`planApproval` / `submitMultisig`）。検索は、通常の送金の一覧と `embedded=true` の一覧の両方を見て、新しい方（ブロックの高さ、同じなら順番）を採る。
 - NEM との違い: ①名前はルートも64文字まで（NEM は16）②**「.nem」のような表示用の末尾は付けない**（Symbol では `foo.symbol` が「`foo` の下の子 `symbol`」のことがあり、末尾を取ると別の名前になるため）③メッセージの上限は1023バイト（NEM は1024）④手数料は XYM（送金サイズ×設定の手数料の段階）。マルチシグ名義は NEM の「外側の署名の手数料」ではなく、アグリゲートの手数料（連署の分の余白つき）＋必要ならロック
 - 追加: `lib/symbol/dns.ts`（名前・メッセージの読み取り・履歴からの検索。SDK なし）、`lib/symbol/dnsApi.ts`（ポインタのアドレス・照会・手数料・登録）、`pages/dns/SymbolDns.tsx`、`dev-tests/symbol-dns.test.ts`（53項目）、`dev-tests/symbol-dns-tx.test.ts`
 - 変更: `router.tsx`（`/dns` を `ByChain` に。それまで NEM 専用で、Symbol は Home に戻していた）、`pages/service/ServiceHub.tsx`（Symbol のタイルに DNS）、`i18n/messages.json`・`i18n/{zh,ko,ru}.json`（`symboldns.*` の8キー。ほかの文言は `nemdns.*` と `apostille.multisig_*` を共用）、`docs/FEATURES.md`
 - **確認したこと**: `dev-tests/symbol-dns.test.ts` の53項目は通った。ただしこの環境には `node_modules` が無いので、`@noble/hashes`（keccak_256・sha256）の代わりに、仮の実装（keccak は自作、sha256 は Node の crypto）を一時的に差して走らせた。仮の実装は NanoWallet と同じ鍵の例（`nem`・`kasane`）と一致することを確かめてあり、配布物には入れていない。あわせて、変更したファイルの構文（TypeScript の構文解析）、取り込んだ名前が相手のファイルに実在すること、画面が使う翻訳キーが ja・en・zh・ko・ru に揃っていること（`{{…}}` の差し込みも一致）を確かめた
-- **確認できていないこと（重要）**: **`tsc -b`・`vite build`・`oxlint` と `dev-tests/symbol-dns-tx.test.ts` は実行していない**（`symbol-sdk` などの依存が入っていない）。画面（`SymbolDns.tsx`）も実際には動かしていない。さらに、次の点は Symbol REST の仕様の理解で書いたもので、実際のノードで確かめていない — ①`GET /namespaces/{id}` の答えが `meta.active`・`namespace.ownerAddress`（16進）・`namespace.endHeight` を持つこと、子ネームスペースの期限が親に従うこと ②`GET /transactions/confirmed?recipientAddress=…&type=16724&order=desc&pageSize=100&pageNumber=…` と、それに `embedded=true` を足した一覧が、中の送金を `meta.aggregateHash`・`meta.height`・`meta.index`・`meta.timestamp` つきで返すこと（同じブロックの中での新旧は、通常の送金とアグリゲートの中の送金で `meta.index` の意味が違うので、厳密には比べられない。ふつうは高さで決まる）③モザイクなし・平文メッセージ（JSON）の送金をノードが受け付けること、bonded のアグリゲートに載せて連署者が署名できること、Ledger（Symbol アプリ）がそれに署名すること。まずテストネットで、自分のアカウント・マルチシグ（complete と bonded）を1件ずつ、登録 → 検索まで通すこと
+- **確認できていないこと（重要）**: **`tsc -b`・`vite build`・`oxlint` と `dev-tests/symbol-dns-tx.test.ts` は実行していない**（`symbol-sdk` などの依存が入っていない）。画面（`SymbolDns.tsx`）も実際には動かしていない。さらに、次の点は Symbol REST の仕様の理解で書いたもので、実際のノードで確かめていない — ①`GET /namespaces/{id}` の答えが `meta.active`・`namespace.ownerAddress`（16進）・`namespace.endHeight` を持つこと、子ネームスペースの期限が親に従うこと ②`GET /transactions/confirmed?recipientAddress=…&type=16724&order=desc&pageSize=100&pageNumber=…` と、それに `embedded=true` を足した一覧が、中の送金を `meta.aggregateHash`・`meta.height`・`meta.index`・`meta.timestamp` つきで返すこと（同じブロックの中での新旧は、通常の送金とアグリゲートの中の送金で `meta.index` の意味が違うので、厳密には比べられない。ふつうは高さで決まる）③モザイクなし・平文メッセージ（JSON）の送金をノードが受け付けること、bonded のアグリゲートに載せて連署者が署名できること。まずテストネットで、自分のアカウント・マルチシグ（complete と bonded）を1件ずつ、登録 → 検索まで通すこと
 - 未対応: ネームスペースの一覧画面からの DNS への入り口（`?name=` で開く入り口は検索タブにあるが、リンクはどこにも無い。NEM も同じ）、Symbol のネームスペースの別名（エイリアス）を使った検索、NEM と Symbol をまたいだ検索。zh・ko・ru の `symboldns.*` は機械的な訳で、母語話者の確認はしていない
 
-## v228: Symbol アポスティーユの未対応分（Ledger・マルチシグ・多言語・mijin 表示）
-- **Ledger のプロファイル**：公開のアポスティーユを作れるようにした。デバイスが送金に署名する（`sendSymbolApostille` が `ledgerIndex` を受け取り、`signTransferWith` ＋ `signWithLedger` を使う。通常の送金と同じ経路）。画面では、Ledger のときパスワードの代わりに「Ledger で署名して送る」ボタンを出し、押した直後に接続してから署名する。**署名つき（非公開）と更新は Ledger では作れない**（ファイルのハッシュへの署名と、そこから決まる専用アカウントに、鍵そのものが要る。デバイスは鍵を出さず、任意のハッシュにも署名しない）。作成画面にその旨を表示
+## v228: Symbol アポスティーユの未対応分（マルチシグ・多言語・mijin 表示）
 - **マルチシグアカウントの名前で公証**：作成画面に「送信元」（Symbol のみ。連署者になっているマルチシグアカウントがあるとき）を追加。選ぶと、公開のアポスティーユを、そのアカウントの名前の送金（アグリゲートの中の1件）として送る。`planApproval` で自分の署名だけで足りるか（complete）、ほかの署名が要るか（bonded＋ハッシュロック）を決め、費用は `quoteMultisigCost`（アグリゲートの手数料＋ロックの手数料。預けるロック額は手数料に含めず別に表示）。bonded のときは、結果に「ほかの連署者の署名待ち」を出す。履歴には、所有者・送信元ともマルチシグアカウントのアドレス、取引ハッシュはアグリゲートのハッシュを保存する。署名つきと更新は作れない（専用アカウントを決める鍵がマルチシグアカウントに無い）
 - エクスプローラー・監査：アグリゲートの中の送金も扱う。エクスプローラーは `embedded=true` の一覧も取り、アグリゲートのハッシュ（`meta.aggregateHash`）で並べる。監査は、アグリゲートのハッシュで引いたとき、答えに入っている中の送金（`transaction.transactions`）からアポスティーユを読み、署名者は中の送金の署名者（＝マルチシグアカウント）にする
 - **mijin v2 の証明書**：「MAINNET」と出ていたのを「MIJIN」に（`lib/apostilleCertificate.ts` のネットワークを `mainnet | testnet | mijin` に）
 - **zh・ko・ru**：`apostille.*` の86キー（Symbol 版で足したものと、今回の新しい9キーを含む）を中国語・韓国語・ロシア語に訳した。`{{…}}` の差し込みは全キーで英語と一致することを確認。NEM 側の画面も同じキーなので、NEM でもこの言語で出る（それまでは zh・ko・ru には `apostille` が1つも無く、すべて英語だった）。NEMonster for Symbol の `*_symbol` キーは今回も英語のまま
 - 変更: `lib/symbol/tx.ts`（マルチシグの内側の送金に `rawMessage`、`multisigRawTransferAggregateSize`）、`lib/symbol/apostilleApi.ts`、`pages/apostille/ApostilleCreate.tsx`、`lib/apostilleCertificate.ts`、`i18n/messages.json`（ja・en に9キー）、`i18n/{zh,ko,ru}.json`、`dev-tests/symbol-apostille.test.ts`（マルチシグの項目を追加）、`docs/FEATURES.md`
-- **確認できていないこと（重要）**：この環境にはネットワークが無く `npm ci` が終わらないため、**`tsc -b`・`vite build`・`oxlint`・テストはどれも実行していない**。確認したのは、依存なしで走らせた `tsc`（型定義が無いので参考程度）で、変更したファイルに「使っていない変数」や名前の間違いが出ないことだけ。追加したテストも未実行。さらに、次の点は Symbol REST の仕様の理解で書いたもので、実際のノードで確かめていない — ①アグリゲートを `GET /transactions/confirmed/{hash}` で引いたとき、答えに中の送金（`transactions`）が入っているか ②`embedded=true` と `recipientAddress`・`type` を組み合わせた一覧が、中の送金を返し、`meta.aggregateHash` を持つか ③bonded のアグリゲートにメッセージ入りの送金を載せて、連署者が署名できるか ④Ledger（Symbol アプリ）が、モザイクなしでバイナリのメッセージの送金に署名するか。まずテストネットで、Ledger・自分のアカウント・マルチシグ（complete と bonded）を1件ずつ通すこと
-- 未対応: Ledger のプロファイルからのマルチシグ公証、マルチシグ・Ledger での署名つき公証、所有権の移転（NEM と同じ）、NEM 側の Ledger・マルチシグ公証、NEMonster for Symbol の zh・ko・ru
+- **確認できていないこと（重要）**：この環境にはネットワークが無く `npm ci` が終わらないため、**`tsc -b`・`vite build`・`oxlint`・テストはどれも実行していない**。確認したのは、依存なしで走らせた `tsc`（型定義が無いので参考程度）で、変更したファイルに「使っていない変数」や名前の間違いが出ないことだけ。追加したテストも未実行。さらに、次の点は Symbol REST の仕様の理解で書いたもので、実際のノードで確かめていない — ①アグリゲートを `GET /transactions/confirmed/{hash}` で引いたとき、答えに中の送金（`transactions`）が入っているか ②`embedded=true` と `recipientAddress`・`type` を組み合わせた一覧が、中の送金を返し、`meta.aggregateHash` を持つか ③bonded のアグリゲートにメッセージ入りの送金を載せて、連署者が署名できるか まずテストネットで、自分のアカウント・マルチシグ（complete と bonded）を1件ずつ通すこと
+- 未対応: マルチシグでの署名つき公証、所有権の移転（NEM と同じ）、NEM 側のマルチシグ公証、NEMonster for Symbol の zh・ko・ru
 
 ## v227: Symbol にもアポスティーユ（公証）
 - NEM のアポスティーユと同じ仕組みを Symbol 側に追加。ファイルのハッシュ（公開）またはハッシュへの署名（署名つき＝非公開）を、**モザイクを含まない送金のメッセージ**として Symbol のブロックチェーンに残す。作成・監査・履歴・エクスプローラー（Home のリボン）・更新・証明書・ZIP は NEM と同じ画面で、チェーンに合わせて動く。入り口は サービス → アポスティーユ（Symbol のサービスは「アポスティーユ」と「NEMonster」）と、Home の「アポスティーユ」リボン
@@ -1427,7 +1497,7 @@
 - 変更: `lib/symbol/tx.ts`（`rawMessage`＝種別バイト込みのメッセージ、`transferSizeForMessageField`）、`lib/symbol/api.ts`（`SendTransferInput.rawMessage`、履歴の表示）、`lib/nem/apostille.ts`（`hashByVersion` を公開、`verifyApostille` に署名の検証方法を渡せるように）、`lib/nem/apostilleStore.ts`、`lib/apostilleCertificate.ts`（チェーン名）、`pages/apostille/*`、`pages/service/ServiceHub.tsx`、`pages/top/Home.tsx`、`router.tsx`、`i18n/messages.json`（ja / en）
 - 確認したこと: `npm run build`（tsc -b と vite build）、`oxlint`、新規テスト69項目、既存のアポスティーユ・NEMonster・手数料・履歴のテスト
 - **制限（Symbol のノードにもブラウザにもつなげなかったので、実機では動かしていない）**: 次の4点は、Symbol REST の仕様の理解で書いたもので、実際のノードで確かめていない — ①`GET /transactions/confirmed/{hash}`（監査）②`GET /transactions/confirmed?recipientAddress=…&type=16724&order=desc&pageSize=25&pageNumber=…`（エクスプローラー。`meta.timestamp` を時刻に使う）③モザイクなし・バイナリのメッセージの送金をノードが受け付けること（モザイクなしは NEMonster が使っているが、バイナリのメッセージは初めて）④手数料の見積もりと実際のサイズの一致（テストでは一致）。まずテストネットで1件公証して、監査・エクスプローラー・履歴まで通してから使うこと
-- 未対応: マルチシグ・アグリゲート内での公証、所有権の移転（NEM と同じ）。Ledger のプロファイルでは使えない（NEM と同じ）。mijin v2 の証明書は「MAINNET」と出る（テストネットか否かだけで分けているため）。zh・ko・ru は英語のまま
+- 未対応: マルチシグ・アグリゲート内での公証、所有権の移転（NEM と同じ）。mijin v2 の証明書は「MAINNET」と出る（テストネットか否かだけで分けているため）。zh・ko・ru は英語のまま
 
 ## v226: Symbol 版の名前を「NEMonster for Symbol」に
 - 「サービス」の画面のタイルは、「NEMonster」の下に改行して「for Symbol」（`ChoiceCard` のタイトルで `\n` を改行として表示するようにした。ほかのカードは改行を含まないので変わらない）
@@ -1472,7 +1542,7 @@
 - 確認のしかた: `npm run build` → ビルド後の `index.html` の CSP に `media-src` があること。送金で、送信時に ding、承認時に ding2 が鳴ること（設定の「効果音」がオンで、ページを一度タップしたあと）
 
 ## v220: NEMonster を Symbol でも遊べるように
-- 「サービス」(`/service`) を Symbol にも出し、Symbol のタイルは「NEMonster」だけ（mijin・閲覧用・Ledger のプロファイルでは出さない）
+- 「サービス」(`/service`) を Symbol にも出し、Symbol のタイルは「NEMonster」だけ（mijin・閲覧用 のプロファイルでは出さない）
 - 仕組みは NEM 版と同じ作り。ただし Symbol には公式の NEMonster がないので、KASANE 独自の版（NEM のコレクションとは別）
   - 専用の宛先（シンク）: 秘密鍵 ＝ SHA3-256(`"NEMonster-Symbol-" + アドレス`) から鍵ペアを作り、そのアドレス（`lib/symbol/nemonster.ts` の `symbolNemonsterSinkAddress`）。ネットワーク（メイン/テスト）ごとに別のアドレス
   - 「捕まえる」＝その宛先へ **モザイクなし（0 XYM）の転送** を送る（メッセージなし。手数料は 160 バイト分、ノードの手数料倍率で決まるので画面を開いたときに見積もる）
@@ -1481,13 +1551,13 @@
 - モザイクなしの転送を通すため、`TransferParams` / `SendTransferInput` に `allowNoMosaics` を追加（既定は今までどおり、モザイク 0 個は `no_mosaics` で拒否）
 - 画面 `NemMonster.tsx` はチェーンに合わせて切り替わる（手数料・説明文・エラー文・エクスプローラのリンク）。文言は `nemonster.*_symbol`（i18next の context）を 5 言語に追加
 - 変更: `lib/symbol/nemonster.ts`（新規）、`lib/symbol/tx.ts`、`lib/symbol/api.ts`、`pages/nem/NemMonster.tsx`、`pages/service/ServiceHub.tsx`、`router.tsx`、`components/NavigationDrawer.tsx`、`i18n/*.json`、`dev-tests/nemonster-symbol.test.ts`（新規）
-- 未対応: 閲覧用プロファイルでの図鑑の表示、Ledger での捕獲、マルチシグアカウントからの捕獲、2,000 匹を超えるコレクション
+- 未対応: 閲覧用プロファイルでの図鑑の表示、マルチシグアカウントからの捕獲、2,000 匹を超えるコレクション
 - 制限: **ブラウザでも `tsc` でも動かしていない**（この環境に依存パッケージが無く、ネットワークも使えなかった）。手元で `npm run build` と `npx tsx dev-tests/nemonster-symbol.test.ts` を実行してから使うこと
 
 ## v219: 閲覧用プロファイルでは、ネットワーク選択をできないように
 - サイドメニュー上部のロゴ（「Symbol Mainnet」など）を押しても、切り替えメニューが開かない。切り替えを示す上下の小さなマークも出さず、マウスを載せても色は変わらない。いまのネットワークの表示だけ残る
 - 「設定 > ネットワーク選択」のカードは、いまのネットワークを表示するだけで、押しても開かない
-- 対象は閲覧用だけ。通常のプロファイルと Ledger のプロファイルは、これまでどおり選べる
+- 対象は閲覧用だけ。通常のプロファイルは、これまでどおり選べる
 - 変更: `src/components/NavigationDrawer.tsx`、`src/pages/settings/SettingsTop.tsx`
 - 注意: ロゴのメニューは Symbol / NEM の切り替えも兼ねているので、閲覧用では、チェーンの切り替えもできなくなる
 - 確認: `tsc -p tsconfig.app.json --noEmit` 通過
@@ -1642,7 +1712,6 @@
 - アドレス帳・閲覧用アドレス・QR 読み取りは mijin のアドレスを判別。Symbol Wallet 向けの書き出しは mijin では不可
 - 保存データ: app store を v3 にし、`customNodes` / `symbolNodeLists` に mijin を追加、`mijinParams` を保存（既存データは自動で移行）
 - テスト: `dev-tests/mijin-network.test.ts`（`npx tsx dev-tests/mijin-network.test.ts`）
-- 未対応/注意: Ledger は mijin 非対応。通貨の表示は XYM のまま
 
 ## v165: 公式Symbolウォレットとの互換（書き出しの導線＋テストネットの導出）
 - 「公式ウォレット用に書き出す」を、プロファイル設定のメニューと、作成・インポート直後の「安全な保管の知識」画面にも追加
@@ -1653,7 +1722,6 @@
 - ペーパーウォレット（ニーモニック）も、テストネットで公式互換の鍵を使うときはコイン種別1の導出で作る
 - 書き出しダイアログの文言を整理: ファイルは「バックアップ用（KASANEへの再取り込み用）」、公式ウォレットへはコンソールスクリプト、と分かるようにした
 - 「公式ウォレット」の表記を「Symbol Wallet」に変更（書き出し・読み込み・見つかったときの案内。日本語・英語）。説明文に「Symbolの公式ウォレットアプリ」と添えた
-- Ledger はこれまでどおり（テストネット対応は未対応）
 
 ## v157: アグリゲートを V3 に変更
 - モザイク作成で `Failure_Aggregate_V2_Prohibited` になる不具合の対応。ネットワークが V2 のアグリゲートを受け付けなくなったため、Symbol 側のアグリゲートを全て `aggregate_complete_transaction_v3` / `aggregate_bonded_transaction_v3` に変更（`lib/symbol/tx.ts` と `lib/symbol/aggregate.ts` の7か所）
@@ -2193,7 +2261,7 @@ Symbol のみ。プロファイル選択画面の右上「オフライントラ�
 - 制限: 画面は**ブラウザで動かしていない**。実際の NEM ノードでの動作も未確認（公開鍵を指定した重要性転送の受理、無効化前の `/account/get/forwarded` の確認）。有効化のときの「その公開鍵のアカウントを使ってよいか」は KASANE では調べず、ネットワークの判断に任せる
 
 ## 「QRコードのインポート」をホームから設定へ移動／リンク集の修正
-- **QRコードのインポート**: ホーム画面（Symbol）のリボンを**やめて**、**設定 > QRコードのインポート**（`/settings/import-qr`）に移した。中身は同じ（署名・連署QR＝署名済み／連署の依頼／連署済み／テンプレートを、カメラ・QR画像・JSONファイル・貼り付けで読み込む。アドレス・請求書のQRも読める）。Symbol のみ。閲覧用プロファイルと Ledger プロファイルでは、設定にも出ない（署名できないため。これまでのホームのリボンと同じ条件）。
+- **QRコードのインポート**: ホーム画面（Symbol）のリボンを**やめて**、**設定 > QRコードのインポート**（`/settings/import-qr`）に移した。中身は同じ（署名・連署QR＝署名済み／連署の依頼／連署済み／テンプレートを、カメラ・QR画像・JSONファイル・貼り付けで読み込む。アドレス・請求書のQRも読める）。Symbol のみ。閲覧用プロファイルでは、設定にも出ない（署名できないため。これまでのホームのリボンと同じ条件）。
   - アドレス・請求書のQRを読み込んだときは、これまでは同じ画面の「送る」が開いたが、今は**ホーム（`/top`）へ移って「送る」を開く**（入力済み）。
   - 「署名・連署用のQRです。…から読み込んでください」の案内文を、「設定の『QRコードのインポート』」に直した（5言語）。
   - 変更: `src/pages/top/Home.tsx`（リボンと展開部分を削除）、`src/store/appStore.ts`（`HomePanel` から `'import_qr'` を削除）、`src/pages/top/ImportQrPanel.tsx` → `src/pages/settings/ImportQrPanel.tsx`（移動。読み込んだ後に `/top` へ）、`src/pages/settings/ImportQrPage.tsx`（新規）、`src/pages/settings/SettingsTop.tsx`（タイルを追加）、`src/router.tsx`、`src/i18n/*`（`settings.import_qr_caption` / `settings.import_qr_hint`、`signqr.use_signqr_screen`）。

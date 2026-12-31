@@ -1,24 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
-import UsbOutlinedIcon from '@mui/icons-material/UsbOutlined';
+import ExtensionOutlinedIcon from '@mui/icons-material/ExtensionOutlined';
 import { useTranslation } from 'react-i18next';
 import PasswordDialog from './PasswordDialog';
 import { WalletsHelper } from '../lib/storage';
 import type { Wallet } from '../lib/storage';
 import { useAppStore } from '../store/appStore';
 import { formatAtomic } from '../lib/symbol/amount';
-import { LedgerError } from '../lib/ledger/framing';
-import { ensureLedgerConnected, ledgerErrorKey, preferredLedgerLink } from '../lib/ledger/session';
+import { SssError, sssErrorKey } from '../lib/sss';
 import { SymbolSendError } from '../lib/symbol/api';
 import { executeTestnetReturn, planTestnetReturn } from '../lib/testnetReturn';
 import type { TestnetReturnPlan } from '../lib/testnetReturn';
 import { cardRadius } from '../theme/cardRadius';
 
 // 設定 > 「テストXYMを返還」「テストXEMを返還」。テストネットのときだけ開く。
-// 返還先・残高・手数料・返還額を見せ、ボタン1つ（全額返還する）→ パスワード（Ledger はデバイス）で、
+// 返還先・残高・手数料・返還額を見せ、ボタン1つ（全額返還する）→ パスワード（SSS Extension は拡張で署名）で、
 // 残高から手数料を引いた全額を1回の送金で返す。
-export default function TestnetReturnDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function TestnetReturnDialog({ open, onClose, inline = false, onBusyChange }: {
+  open: boolean; onClose: () => void;
+  /** 設定パネルの中に出す（ポップアップにしない）。 */
+  inline?: boolean;
+  /** 送金している間（この間は閉じない）を知らせる。 */
+  onBusyChange?: (busy: boolean) => void;
+}) {
   const { t } = useTranslation();
   const chain = useAppStore((s) => s.chain);
   const symbol = chain === 'nem' ? 'XEM' : 'XYM';
@@ -54,17 +59,19 @@ export default function TestnetReturnDialog({ open, onClose }: { open: boolean; 
     void load();
   }, [open, load]);
 
-  const run = async (privateKey: string, ledgerIndex?: number) => {
+  useEffect(() => { onBusyChange?.(sending); }, [sending, onBusyChange]);
+
+  const run = async (privateKey: string) => {
     if (!wallet) return;
     setSending(true);
     setError('');
     try {
-      const result = await executeTestnetReturn(chain, wallet.address, { privateKey, ledgerIndex, publicKey: wallet.publicKey });
+      const result = await executeTestnetReturn(chain, wallet.address, { privateKey, publicKey: wallet.publicKey, sss: wallet.sss });
       setDone({ hash: result.hash, amount: formatAtomic(result.plan.amount, result.plan.divisibility) });
       setPlan(null);
     } catch (e) {
-      if (e instanceof LedgerError) {
-        if (e.kind !== 'no_device') setError(t(ledgerErrorKey(e), { chain: chain === 'nem' ? 'NEM' : 'Symbol' }));
+      if (e instanceof SssError) {
+        setError(t(sssErrorKey(e)));
       } else if (e instanceof Error && e.message === 'nothing_to_return') {
         setError(t('settings.testnet_return_none', { symbol }));
       } else {
@@ -86,25 +93,9 @@ export default function TestnetReturnDialog({ open, onClose }: { open: boolean; 
     await run(privateKey);
   };
 
-  // Ledger: the device can only be picked right after the button press, so connect here, then sign.
-  const onLedger = async () => {
-    if (!wallet || wallet.accountIndex === null) return;
-    const link = preferredLedgerLink();
-    if (link === null) {
-      setError(t('ledger.error_unsupported_browser'));
-      return;
-    }
-    try {
-      await ensureLedgerConnected(link);
-    } catch (e) {
-      if (!(e instanceof LedgerError && e.kind === 'no_device')) setError(t(ledgerErrorKey(e), { chain: chain === 'nem' ? 'NEM' : 'Symbol' }));
-      return;
-    }
-    await run('', wallet.accountIndex);
-  };
-
+  // SSS Extension のアカウントは秘密鍵もパスワードも無いので、そのまま拡張に署名を頼む。
   const onReturnClick = () => {
-    if (wallet?.ledger) void onLedger();
+    if (wallet?.sss) void run('');
     else setShowPassword(true);
   };
 
@@ -117,11 +108,8 @@ export default function TestnetReturnDialog({ open, onClose }: { open: boolean; 
     </Box>
   );
 
-  return (
+  const content = (
     <>
-      <Dialog open={open} onClose={() => !sending && onClose()} fullWidth maxWidth="xs">
-        <DialogTitle>{t(chain === 'nem' ? 'settings.testnet_return_xem_title' : 'settings.testnet_return_xym_title')}</DialogTitle>
-        <DialogContent>
           {done ? (
             <Alert severity="success" sx={{ mt: 0.5 }}>
               <Typography sx={{ fontWeight: 600 }}>{t('settings.testnet_return_done', { amount: `${done.amount} ${symbol}` })}</Typography>
@@ -142,11 +130,13 @@ export default function TestnetReturnDialog({ open, onClose }: { open: boolean; 
               )}
               {plan && plan.amount <= 0n && <Alert severity="info" sx={{ mt: 1.5 }}>{t('settings.testnet_return_none', { symbol })}</Alert>}
               {error && <Alert severity="error" sx={{ mt: 1.5 }}>{error}</Alert>}
-              {sending && <Typography variant="body2" sx={{ mt: 1.5 }}>{wallet?.ledger ? t('ledger.confirm_on_device') : t('send.sending')}</Typography>}
+              {sending && <Typography variant="body2" sx={{ mt: 1.5 }}>{wallet?.sss ? t('sss.confirm_in_extension') : t('send.sending')}</Typography>}
             </>
           )}
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2, flexDirection: 'column', alignItems: 'stretch', gap: 1 }}>
+    </>
+  );
+  const actions = (
+    <>
           {!done && (
             <Button
               variant="contained"
@@ -154,15 +144,31 @@ export default function TestnetReturnDialog({ open, onClose }: { open: boolean; 
               fullWidth
               disabled={!canReturn}
               onClick={onReturnClick}
-              startIcon={sending ? <CircularProgress size={18} /> : wallet?.ledger ? <UsbOutlinedIcon /> : <LockOutlinedIcon />}
+              startIcon={sending ? <CircularProgress size={18} /> : wallet?.sss ? <ExtensionOutlinedIcon /> : <LockOutlinedIcon />}
               sx={{ py: 1.25 }}
             >
               {t('settings.testnet_return_button')}
             </Button>
           )}
           <Button onClick={onClose} disabled={sending} sx={{ ml: '0 !important' }}>{done ? t('common.close') : t('common.cancel')}</Button>
-        </DialogActions>
-      </Dialog>
+    </>
+  );
+  const actionsSx = { px: 3, pb: 2, flexDirection: 'column', alignItems: 'stretch', gap: 1 } as const;
+
+  return (
+    <>
+      {inline ? (
+        <Box sx={{ pt: 1.5 }}>
+          <Box sx={{ px: 2 }}>{content}</Box>
+          <Box sx={{ display: 'flex', ...actionsSx, px: 2, pt: 2 }}>{actions}</Box>
+        </Box>
+      ) : (
+        <Dialog open={open} onClose={() => !sending && onClose()} fullWidth maxWidth="xs">
+          <DialogTitle>{t(chain === 'nem' ? 'settings.testnet_return_xem_title' : 'settings.testnet_return_xym_title')}</DialogTitle>
+          <DialogContent>{content}</DialogContent>
+          <DialogActions sx={actionsSx}>{actions}</DialogActions>
+        </Dialog>
+      )}
       <PasswordDialog
         open={showPassword}
         mode="check"

@@ -1,3 +1,5 @@
+import { signMaybeSss } from '../../lib/symbol/sssSign';
+import { externalSigner } from '../../lib/sss';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Alert, Box, Button, MenuItem, Select, Typography } from '@mui/material';
@@ -109,7 +111,7 @@ export default function OfflineSignPage() {
   const [result, setResult] = useState<Result | null>(null);
 
   // --- the account that signs (送信元) -----------------------------------------------------------
-  const { accounts, setSignerId, signer } = useSigningAccounts();
+  const { accounts, setSignerId, signer } = useSigningAccounts('symbol', { keyless: externalSigner() === 'kusabit' });
   // Derived from the key for the network that is selected (so it follows 設定 > ネットワーク).
   const address = signer ? signer.address : '';
 
@@ -230,7 +232,7 @@ export default function OfflineSignPage() {
     if (signer === null) return;
     setSigning(true);
     try {
-      const privateKey = await WalletsHelper.decryptKey(signer.id, password);
+      const privateKey = signer.sss ? '' : await WalletsHelper.decryptKey(signer.id, password);
       if (privateKey == null) {
         setErrorMessage(t('wallet.invalid_key'));
         return;
@@ -243,7 +245,7 @@ export default function OfflineSignPage() {
         // A request for the other cosignatories: the bonded aggregate (signed by the cosigner who starts it) and the hash lock it needs.
         if (msItems === null) return;
         const multiplier = OFFLINE_FEE_MULTIPLIERS[feeSpeed];
-        const aggregate = signAggregate(privateKey, cfg.generationHash, {
+        const aggregate = await signMaybeSss(privateKey, signer.publicKey, cfg.networkByte, () => signAggregate(privateKey, cfg.generationHash, {
           signerPublicKey: signer.publicKey,
           ownerAddress: signer.address,
           networkByte: cfg.networkByte,
@@ -251,8 +253,8 @@ export default function OfflineSignPage() {
           feeMultiplier: multiplier,
           deadline: epochNow + BONDED_LIFETIME_MS,
           bonded: true,
-        });
-        const lock = signHashLock(privateKey, cfg.generationHash, {
+        }));
+        const lock = await signMaybeSss(privateKey, signer.publicKey, cfg.networkByte, () => signHashLock(privateKey, cfg.generationHash, {
           signerPublicKey: signer.publicKey,
           networkByte: cfg.networkByte,
           currencyMosaicId: cfg.currencyMosaicId,
@@ -261,7 +263,7 @@ export default function OfflineSignPage() {
           aggregateHash: aggregate.hash,
           feeMultiplier: multiplier,
           deadline,
-        });
+        }));
         setResult({
           // The lock first: the aggregate is announced once the lock is confirmed.
           text: buildIromeQr({ kind: 'bundle', items: [{ role: 'lock', payload: lock.payload, hash: lock.hash }, { role: 'bonded', payload: aggregate.payload, hash: aggregate.hash }] }),
@@ -272,7 +274,7 @@ export default function OfflineSignPage() {
         });
         return;
       }
-      const signed = signTransfer(privateKey, cfg.generationHash, {
+      const signed = await signMaybeSss(privateKey, signer.publicKey, cfg.networkByte, () => signTransfer(privateKey, cfg.generationHash, {
         signerPublicKey: signer.publicKey,
         networkByte: cfg.networkByte,
         recipient: normalizeAddress(recipient),
@@ -280,7 +282,7 @@ export default function OfflineSignPage() {
         message: message || undefined,
         maxFee: fee,
         deadline,
-      });
+      }));
       setResult({
         text: buildIromeQr({ kind: 'signed', payload: signed.payload, hash: signed.hash }),
         hash: signed.hash,
@@ -439,7 +441,7 @@ export default function OfflineSignPage() {
                   size="large"
                   fullWidth
                   disabled={!canSign}
-                  onClick={() => setShowPassword(true)}
+                  onClick={() => { if (signer?.sss) void onPassed(''); else setShowPassword(true); }}
                   startIcon={<LockOutlinedIcon />}
                   sx={{ py: 1.25 }}
                 >

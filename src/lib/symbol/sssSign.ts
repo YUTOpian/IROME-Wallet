@@ -5,8 +5,6 @@
 //   2回目: 同じ関数をもう一度呼び、その署名を付ける。1回目と署名以外が1バイトでも違えば、送らない。
 // そのため、`run` の中で時刻や乱数を使ってはいけない（パラメータは呼ぶ前に確定させておく）。
 import { SssError, signWithSss } from '../sss';
-import { signWithLedger } from '../ledger/session';
-import { verifySignature } from './crypto';
 import { withSigningOverride } from './tx';
 
 function hexToBytes(hex: string): Uint8Array {
@@ -22,7 +20,7 @@ function sameExceptSignature(a: string, b: string): boolean {
     && a.slice(SIGNATURE_END * 2).toUpperCase() === b.slice(SIGNATURE_END * 2).toUpperCase();
 }
 
-/** 署名を外（SSS / Ledger）に頼む共通の流れ。`sign` は署名するバイト列と署名前のトランザクションを受け取り、64バイトの署名を返す。 */
+/** 署名を外（SSS Extension）に頼む共通の流れ。`sign` は署名するバイト列と署名前のトランザクションを受け取り、64バイトの署名を返す。 */
 export async function signViaExternal<T extends { payload: string }>(
   sign: (signingPayload: Uint8Array, serializedTx: Uint8Array) => Promise<Uint8Array>,
   run: () => T,
@@ -48,21 +46,10 @@ export function signViaSss<T extends { payload: string }>(
   );
 }
 
-/** Ledger（Symbol アプリ）で署名する。`index` はデバイスのアカウント番号。 */
-export function signViaLedger<T extends { payload: string }>(
-  who: { publicKey: string; networkByte: number; index: number },
-  run: () => T,
-): Promise<T> {
-  return signViaExternal(
-    (signingPayload) => signWithLedger('symbol', who.index, who.publicKey, who.networkByte, signingPayload, verifySignature),
-    run,
-  );
-}
+/** 秘密鍵をこの端末に持たない署名者（SSS Extension）。 */
+export type KeylessSigner = { kind: 'sss' };
 
-/** 秘密鍵をこの端末に持たない署名者（SSS Extension / Ledger）。 */
-export type KeylessSigner = { kind: 'sss' } | { kind: 'ledger'; index: number };
-
-/** 秘密鍵があればそれで、`keyless` ならその署名者（SSS / Ledger）で署名する。 */
+/** 秘密鍵があればそれで、`keyless` なら SSS で署名する。 */
 export async function signWithAny<T extends { payload: string }>(
   privateKey: string,
   keyless: KeylessSigner | undefined,
@@ -70,8 +57,7 @@ export async function signWithAny<T extends { payload: string }>(
   networkByte: number,
   run: () => T,
 ): Promise<T> {
-  if (keyless?.kind === 'sss') return signViaSss({ publicKey, networkByte }, run);
-  if (keyless?.kind === 'ledger') return signViaLedger({ publicKey, networkByte, index: keyless.index }, run);
+  if (keyless) return signViaSss({ publicKey, networkByte }, run);
   return signMaybeSss(privateKey, publicKey, networkByte, run);
 }
 

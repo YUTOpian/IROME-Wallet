@@ -72,10 +72,10 @@ export async function planTestnetReturn(chain: ChainKey, address: string): Promi
 }
 
 export interface TestnetReturnSigner {
-  /** Ledger のアカウントなら空文字にして `ledgerIndex` を入れる。 */
+  /** SSS Extension のアカウントは空文字にして `sss` を true にする（署名は拡張が行う。Symbol のみ）。 */
   privateKey: string;
-  ledgerIndex?: number;
   publicKey: string;
+  sss?: boolean;
 }
 
 /**

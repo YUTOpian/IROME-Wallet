@@ -1,4 +1,4 @@
-// SSS / Ledger のように「外で署名する」アカウントでハーベストの署名が通るか（通信なし）。
+// SSS のように「外で署名する」アカウントでハーベストの署名が通るか（通信なし）。
 // 外の署名者のかわりに、同じ鍵で署名する関数を渡して、秘密鍵で直接署名した結果と同じトランザクションになることを確かめる。
 // 実行: npx tsx dev-tests/harvest-keyless-sign.test.ts
 import { PrivateKey } from 'symbol-sdk';
@@ -50,7 +50,7 @@ const direct4 = signAggregate(priv, GEN, ap);
 const via4 = await signViaExternal(external, () => signAggregate('', GEN, ap));
 ok(direct4.payload === via4.payload && direct4.hash === via4.hash, 'aggregate: external == direct');
 
-// 4. 署名が別の鍵・別の内容なら、署名者の検算で弾かれる（signWithSss / signWithLedger の中）ことの前提: 署名がこちらの内容に対して正しい
+// 4. 署名が別の鍵・別の内容なら、署名者の検算で弾かれる（signWithSss の中）ことの前提: 署名がこちらの内容に対して正しい
 ok(asked === 4, 'signer asked once per signature (+1 for the refused one)', asked);
 ok(verifySignature(pub, new Uint8Array([1]), signData(priv, new Uint8Array([1]))), 'sanity: signature verifies');
 

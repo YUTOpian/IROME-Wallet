@@ -52,7 +52,7 @@ function MosaicTileImage({ url, title }: { url: string; title: string }) {
 // 「保有モザイク」: Home の同名リボンを押すと下に展開される、このアカウントが持っているモザイクの一覧。
 // ネイティブ通貨（XYM / XEM）は残高0でも先頭に出し、そのほかは残高のあるものだけを出す。
 // タイルで並べ（広さに応じて最大4列。並びきったら次の行へ）、名前（ネームスペース）の下にモザイクID（NEMは名前がIDそのものなので付けない）、各タイルの下に「送る」（そのモザイクが選ばれた状態で送る画面が開く）と「残高表示」（確認でOKを押すと、Home上部の残高カードにそのモザイクを表示する）のボタンがある。Symbol では、モザイクに画像（オンチェーンNFT）が紐づけられていれば、タイルの右上にその画像を出し、「画像ありのみ」のスイッチで画像のあるものだけに絞り込める（画像は開いたときにまとめて確かめる。押すとポップアップで大きく見られる。画像の有る無しでタイルの大きさが変わらないよう、Symbol ではこの段の高さを画像の分だけ常に確保する）。
-export default function MosaicsPanel({ onShowOnBalanceCard, balanceHidden }: { onShowOnBalanceCard: (id: string) => void; balanceHidden: boolean }) {
+export default function MosaicsPanel({ onShowOnBalanceCard, balanceHidden, onSend }: { onShowOnBalanceCard: (id: string) => void; balanceHidden: boolean; onSend?: () => void }) {
   const { t } = useTranslation();
   const network = useAppStore((s) => s.network);
   const chain = useAppStore((s) => s.chain);
@@ -160,7 +160,8 @@ export default function MosaicsPanel({ onShowOnBalanceCard, balanceHidden }: { o
     clearReceiverAddress();
     clearSendDraft();
     setSendMosaicId(m.id.toUpperCase() === nativeAssetId().toUpperCase() ? '' : m.id);
-    setHomePanel('send');
+    if (onSend) onSend(); // ホーム以外（用途の画面）は、呼び出し元が送る画面を開く
+    else setHomePanel('send');
   };
   // The name on top of a card. Symbol: the mosaic's name (its namespace). NEM: the (child) namespace the mosaic belongs to - the part of
   // "namespace:name" before the colon - with the whole id under it; the currency shows its symbol (XEM), like XYM on Symbol.

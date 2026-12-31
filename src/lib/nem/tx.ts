@@ -1,5 +1,5 @@
 // NEM TransferTransactionV1 built and signed with the official SDK (symbol-sdk/nem).
-import { Hash256, PrivateKey, PublicKey, Signature } from 'symbol-sdk';
+import { Hash256, PrivateKey, PublicKey } from 'symbol-sdk';
 import { Address, KeyPair, calculateTransactionFee, descriptors, models } from 'symbol-sdk/nem';
 import { nemFacadeFor } from './crypto';
 import { nemEncryptedPayloadLength } from './message';
@@ -151,18 +151,6 @@ export function signNemTransfer(privateKey: string, p: NemTransferParams): strin
   // 2 hours until the transaction expires (NIS1 allows up to 24 hours).
   const transaction = facade.createTransactionFromTypedDescriptor(transferDescriptor(p), new PublicKey(p.publicKey), p.fee, p.timeoutSeconds ?? NEM_DEFAULT_TIMEOUT_SECONDS);
   const signature = facade.signTransaction(new KeyPair(new PrivateKey(privateKey)), transaction);
-  const payload: unknown = facade.transactionFactory.static.attachSignature(transaction, signature);
-  return typeof payload === 'string' ? payload : JSON.stringify(payload);
-}
-
-/**
- * Same transfer as signNemTransfer, but the signature comes from `sign` (e.g. a Ledger) instead of a
- * private key held here. `sign` gets the serialized transaction and returns the 64-byte signature.
- */
-export async function signNemTransferWith(sign: (serialized: Uint8Array) => Promise<Uint8Array>, p: NemTransferParams): Promise<string> {
-  const facade = nemFacadeFor(p.networkByte);
-  const transaction = facade.createTransactionFromTypedDescriptor(transferDescriptor(p), new PublicKey(p.publicKey), p.fee, 2 * 60 * 60);
-  const signature = new Signature(await sign(transaction.serialize()));
   const payload: unknown = facade.transactionFactory.static.attachSignature(transaction, signature);
   return typeof payload === 'string' ? payload : JSON.stringify(payload);
 }

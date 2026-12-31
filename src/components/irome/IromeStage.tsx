@@ -38,7 +38,7 @@ function desktopWidth(maxWidth: number): number {
 }
 
 // Shared frame of the screens that have no side menu (welcome -> profile -> recovery phrase -> done,
-// sign-in, backup, password): the IROME stage background, the small mark, the page title
+// sign-in, backup, password): the Symne stage background, the small mark, the page title
 // in thin letters. Colours come from the fixed design of the screen group (theme/designScope.ts).
 export default function IromeStage({ title, children, showBack = true, back, onBack, maxWidth = 520, chain, topRight, panel = false }: IromeStageProps) {
   const navigate = useNavigate();

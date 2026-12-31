@@ -31,7 +31,6 @@ import { getConnectedNode, resolveNode } from '../../lib/symbol/api';
 import { getNetworkConfig } from '../../lib/symbol/network';
 import { saveTextFile } from '../../lib/saveTextFile';
 import { useAppStore } from '../../store/appStore';
-import { useLedgerProfile } from '../../hooks/useWatchOnly';
 import { PROTECTION_KEYS, getNetworkProtections, isNetworkLimited, useConsoleSettingsStore } from '../../store/consoleSettingsStore';
 import type { ProtectionKey } from '../../store/consoleSettingsStore';
 import { accountLabel, useSigningAccounts } from '../offline/signingAccounts';
@@ -64,7 +63,6 @@ const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", 
 
 // 画面は2つのタブ: 「コード実行」（対話コンソール）と「診断ログ」（アプリの動きの記録。以前は 設定 > 診断コンソール にあった）。
 // タブを切り替えても、コード実行の入力・出力・変数が消えないよう、隠すだけで作り直さない。
-// 診断ログだけは Ledger のプロファイルでも開ける（コード実行は署名できないので出さず、診断ログだけ出す）。?tab=diagnostics で診断ログを開く。
 type ConsoleTab = 'run' | 'diagnostics';
 
 // ヘルプの見せ方: 「名前 … 説明」の形の項目は、名前を等幅の太字にして、説明と分ける。説明は、文（。）ごとに改行する。
@@ -95,21 +93,17 @@ function HelpItem({ text }: { text: string }) {
 export default function ConsolePage() {
   const { t } = useTranslation();
   const chain = useAppStore((s) => s.chain);
-  const ledger = useLedgerProfile();
   const [params, setParams] = useSearchParams();
-  const tab: ConsoleTab = ledger || params.get('tab') === 'diagnostics' ? 'diagnostics' : 'run';
+  const tab: ConsoleTab = params.get('tab') === 'diagnostics' ? 'diagnostics' : 'run';
   const changeTab = (next: ConsoleTab) => setParams(next === 'run' ? {} : { tab: 'diagnostics' }, { replace: true });
   return (
     <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
       <Typography sx={{ fontSize: '1.4rem', fontWeight: 400, mb: 1 }}>{t('console.title')}</Typography>
-      {!ledger && (
-        <Tabs value={tab} onChange={(_, v: ConsoleTab) => changeTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
-          <Tab value="run" label={t('console.tab_run')} />
-          <Tab value="diagnostics" label={t('console.tab_diag')} />
-        </Tabs>
-      )}
-      {ledger && <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>{t('console.ledger_diag_only')}</Typography>}
-      {!ledger && <SectionCard sx={{ display: tab === 'run' ? 'block' : 'none' }}><ConsoleScreen key={chain} chain={chain} visible={tab === 'run'} /></SectionCard>}
+      <Tabs value={tab} onChange={(_, v: ConsoleTab) => changeTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
+        <Tab value="run" label={t('console.tab_run')} />
+        <Tab value="diagnostics" label={t('console.tab_diag')} />
+      </Tabs>
+      <SectionCard sx={{ display: tab === 'run' ? 'block' : 'none' }}><ConsoleScreen key={chain} chain={chain} visible={tab === 'run'} /></SectionCard>
       <SectionCard sx={{ display: tab === 'diagnostics' ? 'block' : 'none' }}><DiagnosticsPanel visible={tab === 'diagnostics'} /></SectionCard>
     </Box>
   );
@@ -122,7 +116,7 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
   const { t, i18n } = useTranslation();
   const isNem = chain === 'nem';
   const samples = consoleSamplesFor(chain);
-  const { signer, activeWallet } = useSigningAccounts(chain, { noLedger: true, keyless: true });
+  const { signer, activeWallet } = useSigningAccounts(chain, { keyless: true });
   const [code, setCode] = useState('');
   const [lines, setLines] = useState<OutLine[]>([]);
   const [running, setRunning] = useState(false);
@@ -635,7 +629,6 @@ function ConsoleScreen({ chain, visible }: { chain: ChainKey; visible: boolean }
           signerId={signer.id}
           signerProfileKey={signer.profileKey}
           signerPublicKey={signer.publicKey}
-          signerKeyless={signer.sss || signer.ledger}
           signerSss={signer.sss}
           signerAddress={signer.address}
           onCancel={cancelPending}

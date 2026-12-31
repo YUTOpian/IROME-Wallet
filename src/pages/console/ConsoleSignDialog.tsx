@@ -36,8 +36,6 @@ interface Props {
   signerProfileKey: string;
   signerPublicKey: string;
   signerAddress: string;
-  /** SSS Extension / Ledger のアカウント（秘密鍵が端末に無い）。コンソールでは署名・暗号化・復号ができない。 */
-  signerKeyless?: boolean;
   /** SSS Extension のアカウント（Symbol）。トランザクションへの署名だけ、拡張に頼める。 */
   signerSss?: boolean;
   onCancel: () => void;
@@ -81,7 +79,7 @@ const nemRow = (label: string, value: string) => (
   </Box>
 );
 
-export default function ConsoleSignDialog({ chain = 'symbol', request, signerId, signerProfileKey, signerPublicKey, signerAddress, signerKeyless = false, signerSss = false, onCancel, onSigned }: Props) {
+export default function ConsoleSignDialog({ chain = 'symbol', request, signerId, signerProfileKey, signerPublicKey, signerAddress, signerSss = false, onCancel, onSigned }: Props) {
   const { t } = useTranslation();
   const isNem = chain === 'nem';
   const networkByte = isNem ? getNemNetworkConfig().networkByte : getNetworkConfig().networkByte;
@@ -163,7 +161,7 @@ export default function ConsoleSignDialog({ chain = 'symbol', request, signerId,
 
   const open = request !== null;
   const sssCanSign = signerSss && !isNem && request?.kind === 'transaction' && request.payloadHex !== undefined;
-  const keylessBlocked = signerKeyless && !sssCanSign;
+  const keylessBlocked = signerSss && !sssCanSign;
   const isCrypt = request?.kind === 'encrypt' || request?.kind === 'decrypt';
   const isTx = request?.kind === 'transaction' || request?.kind === 'cosignature';
   /** 連署（transaction hash だけ）。中身を読み直す材料が無いので、ハッシュと警告だけを見せる。 */
@@ -179,7 +177,7 @@ export default function ConsoleSignDialog({ chain = 'symbol', request, signerId,
       <Dialog open={open && !askPassword} onClose={onCancel} fullWidth maxWidth="sm">
         <DialogTitle>{t(request?.kind === 'encrypt' ? 'console.crypt_title_encrypt' : request?.kind === 'decrypt' ? 'console.crypt_title_decrypt' : 'console.sign_title')}</DialogTitle>
         <DialogContent>
-          {keylessBlocked && <Alert severity="error" sx={{ mb: 2 }}>{t(signerSss ? 'console.sss_tx_only' : 'console.keyless_unsupported')}</Alert>}
+          {keylessBlocked && <Alert severity="error" sx={{ mb: 2 }}>{t('console.sss_tx_only')}</Alert>}
           {sssCanSign && <Alert severity="info" sx={{ mb: 2 }}>{t('console.sss_sign_note')}</Alert>}
           <Alert severity="warning" sx={{ mb: 2 }}>{t(request?.kind === 'encrypt' ? 'console.crypt_warning_encrypt' : request?.kind === 'decrypt' ? 'console.crypt_warning_decrypt' : 'console.sign_warning')}</Alert>
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t('console.sign_signer')}</Typography>

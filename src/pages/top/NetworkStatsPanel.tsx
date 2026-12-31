@@ -54,7 +54,7 @@ export default function NetworkStatsPanel() {
   const blockTime = stats.avgBlockSeconds === null ? '–' : `${stats.avgBlockSeconds.toFixed(1)} ${t('harvest.net_seconds')}`;
   return (
     <Box sx={{ px: 2, py: 2 }}>
-      <StatGrid columns={4}>
+      <StatGrid columns={4} rows>
         <StatTile label={t('harvest.net_height')}>{num(stats.height)}</StatTile>
         <StatTile label={t('harvest.net_finalized')}>{num(stats.finalizedHeight)}</StatTile>
         <StatTile label={t('harvest.net_unfinalized')}>{num(unfinalized)}</StatTile>
@@ -67,7 +67,7 @@ export default function NetworkStatsPanel() {
       </StatGrid>
 
       <Typography sx={{ fontSize: '1.05rem', mb: 1 }}>{t('harvest.net_fees_title')}</Typography>
-      <StatGrid columns={4}>
+      <StatGrid columns={4} rows>
         <StatTile label={t('harvest.net_fee_min')}>{num(stats.feeMin)}</StatTile>
         <StatTile label={t('harvest.net_fee_average')}>{num(stats.feeAverage)}</StatTile>
         <StatTile label={t('harvest.net_fee_median')}>{num(stats.feeMedian)}</StatTile>
@@ -75,7 +75,7 @@ export default function NetworkStatsPanel() {
       </StatGrid>
 
       <Typography sx={{ fontSize: '1.05rem', mb: 1 }}>{t('harvest.net_fee_market_title')}</Typography>
-      <StatGrid columns={4}>
+      <StatGrid columns={4} rows>
         <StatTile label={t('harvest.net_fee_transfer_median')}><Box component="span" sx={{ fontSize: '0.95rem' }}>{xym(stats.transferFeeMedian)}</Box></StatTile>
         <StatTile label={t('harvest.net_fee_namespace')}><Box component="span" sx={{ fontSize: '0.95rem' }}>{xym(stats.rootNamespaceYearFee)}</Box></StatTile>
         <StatTile label={t('harvest.net_fee_child_namespace')}><Box component="span" sx={{ fontSize: '0.95rem' }}>{xym(stats.childNamespaceFee)}</Box></StatTile>
@@ -83,7 +83,7 @@ export default function NetworkStatsPanel() {
       </StatGrid>
 
       <Typography sx={{ fontSize: '1.05rem', mb: 1 }}>{t('harvest.net_node_title')}</Typography>
-      <StatGrid columns={4}>
+      <StatGrid columns={4} rows>
         <StatTile label={t('harvest.net_node_name')}><Box component="span" sx={{ fontSize: '0.95rem' }}>{stats.nodeName ?? '–'}</Box></StatTile>
         <StatTile label={t('harvest.net_node_version')}>{stats.nodeVersion ?? '–'}</StatTile>
         <StatTile label={t('harvest.net_rest_version')}>{stats.nodeRestVersion ?? '–'}</StatTile>

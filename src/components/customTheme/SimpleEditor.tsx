@@ -94,7 +94,7 @@ export default function SimpleEditor({ ed, themes, update, hideLogos = false }: 
             <Typography variant="body2" sx={{ fontWeight: 'bold', mt: 1.5 }}>{t('settings.custom_theme_group_tab')}</Typography>
             {imageSlotsOf(['tabIcon']).map((slot) => <ImageRow key={slot.key} slot={slot} ed={ed} picker={picker} />)}
             <TextField fullWidth sx={{ mt: 1 }}
-              label={t('settings.custom_theme_tab_title_label')} placeholder="IROME Wallet"
+              label={t('settings.custom_theme_tab_title_label')} placeholder="Symne Wallet"
               value={ed.tabTitle}
               onChange={(e) => update((cur) => setTabTitle(cur, e.target.value.slice(0, MAX_TAB_TITLE_LENGTH)))}
               error={ed.tabTitle.trim() !== '' && normalizeTabTitle(ed.tabTitle) === null}

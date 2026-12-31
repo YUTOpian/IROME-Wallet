@@ -206,7 +206,7 @@ export function symbolSigningPayload(generationHash: string, serializedTx: Uint8
 }
 
 /**
- * Same transfer as signTransfer, but the signature comes from `sign` (e.g. a Ledger) instead of a private
+ * Same transfer as signTransfer, but the signature comes from `sign` (SSS Extension) instead of a private
  * key held here. `sign` gets the bytes to sign (see symbolSigningPayload) and the whole unsigned transaction (SSS Extension
  * wants that one), and returns the 64-byte signature.
  */
@@ -823,7 +823,7 @@ export function signHarvestDelegation(privateKey: string, generationHash: string
     throw new Error('generation_hash_mismatch');
   }
   const nodeKey = new PublicKey(p.nodePublicKey);
-  // `message` is given when the signature comes from outside (SSS / Ledger): the transaction is built twice and must be
+  // `message` is given when the signature comes from outside (SSS): the transaction is built twice and must be
   // byte for byte the same, so the (random) encrypted message is made once, before.
   const message = p.message ?? encodeHarvestDelegationMessage(p);
   const tx = facade.transactionFactory.create({

@@ -106,7 +106,7 @@ export default function OptinPage() {
   const [loading, setLoading] = useState(true);
   const [isOptedIn, setIsOptedIn] = useState(false);
   // オプトイン先のアカウントを加える先のプロファイル（いま開いているアカウントのもの）。
-  // 閲覧用・Ledger のプロファイルは署名できないので体験できない。
+  // 閲覧用のプロファイルは署名できないので体験できない。
   const [profileWallet, setProfileWallet] = useState<Wallet | null>(null);
   const [noProfile, setNoProfile] = useState(false);
   const [nemAddress, setNemAddress] = useState('');
@@ -238,7 +238,7 @@ export default function OptinPage() {
   // 閉じる：アカウントを新しく作っていたら、先にそのことをポップアップで知らせる（OK で閉じる）。
   const exit = () => {
     if (symbolAdd === 'added') setShowCreatedNotice(true);
-    else navigate('/service');
+    else navigate('/top');
   };
 
   const onCopy = async (text: string) => {
@@ -397,7 +397,7 @@ export default function OptinPage() {
       open={showCreatedNotice}
       title={tr('account_created_title')}
       texts={t('optin.account_created_message', { returnObjects: true, address: formatOptinAddress(final?.address ?? '') }) as string[]}
-      onClose={() => { setShowCreatedNotice(false); navigate('/service'); }}
+      onClose={() => { setShowCreatedNotice(false); navigate('/top'); }}
     />
   );
 
@@ -451,7 +451,7 @@ export default function OptinPage() {
                       <button
                         type="button"
                         className="btn btn-primary"
-                        onClick={() => { setChain('symbol'); navigate('/account', { replace: true }); }}
+                        onClick={() => { setChain('symbol'); navigate('/top', { replace: true }); }}
                       >
                         {tr('open_in_symbol')}
                       </button>

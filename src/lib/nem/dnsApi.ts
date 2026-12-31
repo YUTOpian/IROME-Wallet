@@ -1,8 +1,7 @@
 // NEM DNS: ノードへの問い合わせと、レコードの登録（しくみは lib/nem/dns.ts の先頭）。
-import { signWithLedger } from '../ledger/session';
 import { SymbolSendError } from '../symbol/api';
 import { announceNemPayload, nodeRequest } from './api';
-import { nemAddressFromPublicKey, nemKeyPairFromPrivateKey, verifyNemSignature } from './crypto';
+import { nemAddressFromPublicKey, nemKeyPairFromPrivateKey } from './crypto';
 import {
   NEM_DNS_MAX_MESSAGE_BYTES, buildNemDnsMessage, findNemDnsRecord, nemDnsPointerPrivateKey, normalizeNemDnsName,
 } from './dns';
@@ -10,7 +9,7 @@ import type { FoundNemDnsRecord, NemDnsRecord, RawDnsEntry } from './dns';
 import { sendNemMultisigWrapped } from './multisigApi';
 import { getNemNetworkConfig } from './network';
 import {
-  NEM_MULTISIG_WRAPPER_FEE, NEM_NAMESPACE_DURATION_BLOCKS, nemMessageByteLength, nemTransferFee, signNemTransfer, signNemTransferWith,
+  NEM_MULTISIG_WRAPPER_FEE, NEM_NAMESPACE_DURATION_BLOCKS, nemMessageByteLength, nemTransferFee, signNemTransfer,
 } from './tx';
 
 export interface NemDnsPointer {
@@ -114,10 +113,9 @@ export function nemDnsFee(record: NemDnsRecord, multisig: boolean): NemDnsFee {
 export interface PublishNemDnsInput {
   namespace: string; // 正規化済み
   record: NemDnsRecord;
-  /** 署名するアカウント（マルチシグ名義なら、連署者としての自分）。Ledger なら privateKey は空文字にして ledgerIndex を入れる。 */
+  /** 署名するアカウント（マルチシグ名義なら、連署者としての自分）。 */
   privateKey: string;
   publicKey: string;
-  ledgerIndex?: number;
   /** ネームスペースの持ち主がマルチシグアカウントのとき、その公開鍵。 */
   multisigPublicKey?: string;
 }
@@ -133,14 +131,11 @@ export async function publishNemDns(input: PublishNemDnsInput): Promise<{ hash: 
   const recipient = nemDnsPointer(input.namespace, networkByte).address;
 
   if (input.multisigPublicKey !== undefined) {
-    if (input.ledgerIndex !== undefined || input.privateKey === '') throw new SymbolSendError('ledger_multisig_unsupported');
+    if (input.privateKey === '') throw new SymbolSendError('multisig_needs_key');
     return sendNemMultisigWrapped(input.privateKey, input.publicKey, input.multisigPublicKey, { kind: 'transfer', recipient, amount: 0n, message });
   }
 
   const params = { publicKey: input.publicKey, networkByte, recipient, amount: 0n, message, fee: nemTransferFee(0n, message) };
-  const ledgerIndex = input.ledgerIndex;
-  const payload = ledgerIndex !== undefined
-    ? await signNemTransferWith((serialized) => signWithLedger('nem', ledgerIndex, input.publicKey, networkByte, serialized, verifyNemSignature), params)
-    : signNemTransfer(input.privateKey, params);
+  const payload = signNemTransfer(input.privateKey, params);
   return announceNemPayload(payload);
 }

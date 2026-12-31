@@ -2,6 +2,7 @@
 // ウォレット本体（暗号化した秘密鍵・ニーモニック・ハーベスト用の鍵）は Wallets から外れた時点で消える。
 // ここで消すのは、ウォレットのIDやプロファイルのキーを名前に含めて localStorage に別保存したものと、
 // メモリ上の表示キャッシュ。削除後に同じ秘密鍵や .wlt をもう一度読み込んでも、昔の設定を引きずらない。
+import { PURPOSE_KEY_PREFIX } from './profilePurpose';
 import { clearHomeCache } from './homeCache';
 import { LOGIN_PASSWORD_KEY_PREFIX } from './loginLock';
 import { useAggregateStore } from '../store/aggregateStore';
@@ -46,6 +47,7 @@ export function purgeAccountData(removed: { id: string; profileKey: string }[], 
       if (key !== null && isPurgeKey(key, walletIds, profileKeys)) doomed.push(key);
     }
     for (const key of doomed) localStorage.removeItem(key);
+    for (const profileKey of profileKeys) localStorage.removeItem(PURPOSE_KEY_PREFIX + profileKey);
   } catch {
     // localStorage が使えない環境では、そもそも何も保存していない。
   }

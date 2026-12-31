@@ -1,19 +1,19 @@
-# IROME Wallet
+# Symne Wallet
 
-[![Deploy](https://github.com/YUTOpian/IROME-Wallet/actions/workflows/deploy.yml/badge.svg)](https://github.com/YUTOpian/IROME-Wallet/actions/workflows/deploy.yml)
-[![CodeQL](https://github.com/YUTOpian/IROME-Wallet/actions/workflows/codeql.yml/badge.svg)](https://github.com/YUTOpian/IROME-Wallet/actions/workflows/codeql.yml)
+[![Deploy](https://github.com/YUTOpian/Symne-Wallet/actions/workflows/deploy.yml/badge.svg)](https://github.com/YUTOpian/Symne-Wallet/actions/workflows/deploy.yml)
+[![CodeQL](https://github.com/YUTOpian/Symne-Wallet/actions/workflows/codeql.yml/badge.svg)](https://github.com/YUTOpian/Symne-Wallet/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Symbol** と **NEM** に対応したブラウザウォレット。ビルドすると **HTML 1 ファイル**になり、サーバーなしで（ダブルクリックでも、GitHub Pages でも）動きます。
 
 > ⚠️ 個人開発のソフトウェアで、無保証です。ニーモニック・秘密鍵の扱いには十分注意してください。脆弱性の報告は [SECURITY.md](SECURITY.md) へ。
 
-**公開版:** `https://YUTOpian.github.io/IROME-Wallet/`
+**公開版:** `https://YUTOpian.github.io/Symne-Wallet/`
 
 ## 特長
 
 - Symbol / NEM（メインネット・テストネット、mijin）を 1 つのアプリで
-- 秘密鍵・SSS Extension・Ledger・閲覧用（アドレスのみ）の 4 種類のプロファイル
+- 秘密鍵・SSS Extension・閲覧用（アドレスのみ）の 3 種類のプロファイル
 - オフライントランザクション（署名済みトランザクションを QR にして、あとで読み込んで発行）
 - マルチシグ / アグリゲート（CSV 一括）/ ハーベスト / 投票 / DAO / DNS / アポスティーユ
 - コンソール（コードを入力してウォレットを操作）
@@ -52,7 +52,7 @@ npm run preview   # ビルド結果を確認
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | プルリクエスト | lint / test / build、CSP とビルド成果物の検査、成果物をアーティファクトに保存（SHA-256 付き） |
 | [`deploy.yml`](.github/workflows/deploy.yml) | `main` への push | CI を通したうえで GitHub Pages に公開 |
-| [`release.yml`](.github/workflows/release.yml) | タグ `v*.*.*` の push | CI を通したうえで Release を作成し、`irome-wallet-<tag>.html` と `SHA256SUMS.txt` を添付 |
+| [`release.yml`](.github/workflows/release.yml) | タグ `v*.*.*` の push | CI を通したうえで Release を作成し、`symne-wallet-<tag>.html` と `SHA256SUMS.txt` を添付 |
 | [`codeql.yml`](.github/workflows/codeql.yml) | PR / `main` / 毎週 | CodeQL による静的解析 |
 | [`dependabot.yml`](.github/dependabot.yml) | 毎週 | npm と GitHub Actions の更新プルリクエスト |
 

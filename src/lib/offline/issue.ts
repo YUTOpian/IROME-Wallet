@@ -6,7 +6,7 @@
 // その入口で、端末がオフラインなら（または、ノードに届かなかったなら）送らずに、署名済みのトランザクションを
 // QRコードにして画面に出す。あとで、オンラインの端末の「オフライントランザクション」の「読み込んで送信」で読み込んで送る。
 //
-// ここで作る QR の形式（IROME の QR、lib/symbol/iromeQr.ts と lib/nem/offline.ts）:
+// ここで作る QR の形式（Symne の QR、lib/symbol/iromeQr.ts と lib/nem/offline.ts）:
 //   1つだけの Symbol トランザクション … `signed`（これまでの「署名・連署QR」と同じ）
 //   1つだけの連署                     … `cosignature`
 //   複数の Symbol トランザクション    … `bundle`（ロック → bonded、ハーベスト開始のリンク → 委任リクエストなど、送る順）

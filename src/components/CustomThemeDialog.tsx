@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { MutableRefObject, ReactNode } from 'react';
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Paper, Tab, Tabs, Typography, useMediaQuery } from '@mui/material';
 import TextField from './TextField';
 import { useTheme } from '@mui/material/styles';
@@ -32,7 +33,14 @@ type Pending = { kind: 'close' } | { kind: 'new' } | { kind: 'stop' } | { kind: 
 //   scope 'app'（既定）: 「使う」「保存して使う」は共通のテーマ（スタート画面・プロファイル選択画面）に使う。
 //   scope 'profile': 開いているプロファイルだけのテーマに使う（共通のテーマは変えない）。
 // profileScope（scope 'profile' のとき）: プロファイルの Symbol・NEM 共通（'all'、既定）か、片方のチェーンだけか。
-export default function CustomThemeDialog({ open, onClose, scope = 'app', profileScope = 'all' }: { open: boolean; onClose: () => void; scope?: 'app' | 'profile'; profileScope?: ProfileThemeScope }) {
+export default function CustomThemeDialog({ open, onClose, scope = 'app', profileScope = 'all', inline = false, closeRequestRef }: {
+  open: boolean; onClose: () => void; scope?: 'app' | 'profile'; profileScope?: ProfileThemeScope;
+  /** 設定パネルの中に出す（ポップアップにしない。見出しはパネル側が出し、確認もその場に出す）。 */
+  inline?: boolean;
+  /** パネルの「戻る」や外側のクリックから「閉じる」を頼むための口。保存していない変更があれば、先に確認する。
+      呼ぶと、確認を出したときは false、そのまま閉じたときは true を返す。 */
+  closeRequestRef?: MutableRefObject<(() => boolean) | null>;
+}) {
   const { t } = useTranslation();
   const muiTheme = useTheme();
   const fullScreen = useMediaQuery(muiTheme.breakpoints.down('sm'));
@@ -87,6 +95,17 @@ export default function CustomThemeDialog({ open, onClose, scope = 'app', profil
     else startEditor(editorFromSaved(action.theme));
   };
 
+  useEffect(() => {
+    if (!closeRequestRef) return undefined;
+    closeRequestRef.current = () => {
+      request({ kind: 'close' });
+      return !dirty;
+    };
+    return () => { closeRequestRef.current = null; };
+  });
+  // その場に出す確認は、見える位置まで送る。
+  const showConfirm = useCallback((el: HTMLElement | null) => { el?.scrollIntoView({ block: 'nearest' }); }, []);
+
   /** Do these images fit with the other saved themes' images? (`exceptId`: the theme they replace.) */
   const fitsAll = (images: { images?: SavedCustomTheme['images'] }, exceptId?: string | null) => {
     const others = themes.filter((th) => th.id !== exceptId).reduce((sum, th) => sum + imageCharsOf(th), 0);
@@ -137,11 +156,8 @@ export default function CustomThemeDialog({ open, onClose, scope = 'app', profil
     });
   };
 
-  return (
+  const content = (
     <>
-      <Dialog open={open} onClose={() => request({ kind: 'close' })} fullWidth maxWidth="sm" fullScreen={fullScreen}>
-        <DialogTitle>{t(`settings.${scope === 'profile' ? 'profile' : 'common'}_custom_theme_title`)}</DialogTitle>
-        <DialogContent dividers>
           <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>{t('settings.custom_theme_intro', { max: MAX_CUSTOM_THEMES })}</Typography>
 
           {themes.length > 0 && (
@@ -204,36 +220,71 @@ export default function CustomThemeDialog({ open, onClose, scope = 'app', profil
             </Box>
             {backupNotice && <Alert severity={backupNotice.severity} sx={{ mt: 1 }} onClose={() => setBackupNotice(null)}>{backupNotice.text}</Alert>}
           </Box>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, py: 1.5 }}>
+    </>
+  );
+  const actions = (
+    <>
           <Button onClick={() => request({ kind: 'close' })}>{t('common.close')}</Button>
           {ed && <Button variant="contained" onClick={save} disabled={!editorHasContent(ed) || (ed.id === null && full)}>{t('settings.custom_theme_save_button')}</Button>}
-        </DialogActions>
-      </Dialog>
+    </>
+  );
 
-      <Dialog open={pending !== null} onClose={() => setPending(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{t('settings.custom_theme_discard_title')}</DialogTitle>
-        <DialogContent><Typography variant="body2">{t('settings.custom_theme_discard_text')}</Typography></DialogContent>
-        <DialogActions>
-          <Button onClick={() => setPending(null)}>{t('common.cancel')}</Button>
-          <Button color="error" variant="contained" onClick={() => { const p = pending; setPending(null); if (p) run(p); }}>{t('settings.custom_theme_discard_ok')}</Button>
-        </DialogActions>
+  // 確認（変更を捨てる・テーマを消す）。ふだんはポップアップ、設定パネルの中ではパネルの下に出す。
+  const confirm = (key: string, shown: boolean, title: string, text: string, ok: string, onCancel: () => void, onOk: () => void) => {
+    const buttons: ReactNode = (
+      <>
+        <Button onClick={onCancel}>{t('common.cancel')}</Button>
+        <Button color="error" variant="contained" onClick={onOk}>{ok}</Button>
+      </>
+    );
+    if (inline) {
+      return shown && (
+        <Box key={key} ref={showConfirm} role="alertdialog" aria-label={title} sx={{ p: 2, borderTop: 2, borderColor: 'error.main', bgcolor: 'background.paper', position: 'sticky', bottom: 0, zIndex: 3 }}>
+          <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{title}</Typography>
+          <Typography variant="body2" sx={{ mb: 1.5 }}>{text}</Typography>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>{buttons}</Box>
+        </Box>
+      );
+    }
+    return (
+      <Dialog key={key} open={shown} onClose={onCancel} fullWidth maxWidth="xs">
+        <DialogTitle>{title}</DialogTitle>
+        <DialogContent><Typography variant="body2">{text}</Typography></DialogContent>
+        <DialogActions>{buttons}</DialogActions>
       </Dialog>
+    );
+  };
+  const confirms = [
+    confirm('discard', pending !== null, t('settings.custom_theme_discard_title'), t('settings.custom_theme_discard_text'), t('settings.custom_theme_discard_ok'),
+      () => setPending(null), () => { const p = pending; setPending(null); if (p) run(p); }),
+    confirm('delete', deleting !== null, t('settings.custom_theme_delete_title', { name: deleting ? displayName(deleting) : '' }), t('settings.custom_theme_delete_text'), t('common.delete'),
+      () => setDeleting(null), () => {
+        if (deleting) {
+          if (ed?.id === deleting.id) startEditor(null);
+          removeCustomTheme(deleting.id);
+        }
+        setDeleting(null);
+      }),
+  ];
 
-      <Dialog open={deleting !== null} onClose={() => setDeleting(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{t('settings.custom_theme_delete_title', { name: deleting ? displayName(deleting) : '' })}</DialogTitle>
-        <DialogContent><Typography variant="body2">{t('settings.custom_theme_delete_text')}</Typography></DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleting(null)}>{t('common.cancel')}</Button>
-          <Button color="error" variant="contained" onClick={() => {
-            if (deleting) {
-              if (ed?.id === deleting.id) startEditor(null);
-              removeCustomTheme(deleting.id);
-            }
-            setDeleting(null);
-          }}>{t('common.delete')}</Button>
-        </DialogActions>
+  if (inline) {
+    return (
+      <>
+        <Box sx={{ p: 2 }}>{content}</Box>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>{actions}</Box>
+        {confirms}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Dialog open={open} onClose={() => request({ kind: 'close' })} fullWidth maxWidth="sm" fullScreen={fullScreen}>
+        <DialogTitle>{t(`settings.${scope === 'profile' ? 'profile' : 'common'}_custom_theme_title`)}</DialogTitle>
+        <DialogContent dividers>{content}</DialogContent>
+        <DialogActions sx={{ px: 3, py: 1.5 }}>{actions}</DialogActions>
       </Dialog>
+      {confirms}
     </>
   );
 }

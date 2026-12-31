@@ -1,5 +1,5 @@
-// Symbol 公式ウォレットのプロファイル ⇔ IROME のプロファイル の変換。
-// 形式そのものの読み書きは format.ts。ここは「パスワードで開く」「IROME に保存する」「IROME から作る」。
+// Symbol 公式ウォレットのプロファイル ⇔ Symne のプロファイル の変換。
+// 形式そのものの読み書きは format.ts。ここは「パスワードで開く」「Symne に保存する」「Symne から作る」。
 import { MIN_PASSWORD_LENGTH, passwordProblem } from '../passwordPolicy';
 import { compareAccounts, PinCodeHelper, Wallet, WalletsHelper } from '../storage';
 import { profileAccounts } from '../accounts';
@@ -20,7 +20,7 @@ import {
 } from './format';
 import type { OfficialAccount, OfficialData, OfficialExport, OfficialProfile } from './format';
 
-// IROME のパスワードの決まり（bcrypt は 72 バイトまで）。
+// Symne のパスワードの決まり（bcrypt は 72 バイトまで）。
 export const IROME_MIN_PASSWORD = MIN_PASSWORD_LENGTH;
 export const IROME_MAX_PASSWORD_BYTES = 72;
 // 1つのプロファイルに事前に導出しておくインデックスの上限（これを超えるものは秘密鍵のアカウントとして持ち込む）。
@@ -53,7 +53,7 @@ function accountsOf(data: OfficialData, profile: OfficialProfile): OfficialAccou
 }
 
 /**
- * IROME にすでにある Symbol の公開鍵（大文字）。1つのアカウントは、メインネット用（m/44'/4343'）の鍵と、
+ * Symne にすでにある Symbol の公開鍵（大文字）。1つのアカウントは、メインネット用（m/44'/4343'）の鍵と、
  * 公式互換のテストネット用（m/44'/1'）の鍵の両方を持ち、テストネット表示中は publicKey がテストネット用に差し替わっている。
  * どちらの鍵で公式のプロファイルが入っていても「すでにある」と分かるよう、3つとも集める。
  */
@@ -68,7 +68,7 @@ export async function existingSymbolPublicKeys(): Promise<Set<string>> {
   return keys;
 }
 
-/** 公式のプロファイルにあるアカウントの公開鍵（パスワード無しで読める）。IROME にすでにあるかの判定に使う。 */
+/** 公式のプロファイルにあるアカウントの公開鍵（パスワード無しで読める）。Symne にすでにあるかの判定に使う。 */
 export function officialPublicKeys(data: OfficialData, profileName: string): string[] {
   const profile = data.profiles[profileName];
   if (!profile) return [];
@@ -86,12 +86,12 @@ export function listOfficialProfiles(data: OfficialData): OfficialProfileSummary
 
 // --- open (official → memory) ----------------------------------------------------------------
 
-export type SkipReason = 'trezor' | 'ledger-optin' | 'unsupported-type' | 'key-unreadable' | 'key-mismatch' | 'ledger-path';
+export type SkipReason = 'trezor' | 'unsupported-type' | 'key-unreadable' | 'key-mismatch';
 
 export interface OpenedAccount {
   name: string;
-  /** derived: ニーモニックのインデックスから導出できるもの / imported: 秘密鍵として持ち込むもの / ledger */
-  kind: 'derived' | 'imported' | 'ledger';
+  /** derived: ニーモニックのインデックスから導出できるもの / imported: 秘密鍵として持ち込むもの */
+  kind: 'derived' | 'imported';
   index: number | null;
   publicKey: string;
   privateKey: string | null;
@@ -144,16 +144,6 @@ export async function openOfficialProfile(data: OfficialData, profileName: strin
     const type = account.type;
 
     if (type === OFFICIAL_ACCOUNT_TYPE.TREZOR) { skipped.push({ name, reason: 'trezor' }); continue; }
-    if (type === OFFICIAL_ACCOUNT_TYPE.LEDGER_OPT_IN) { skipped.push({ name, reason: 'ledger-optin' }); continue; }
-
-    if (type === OFFICIAL_ACCOUNT_TYPE.LEDGER) {
-      const parsed = parseOfficialPath(account.path);
-      if (!parsed || parsed.coinType !== 4343 || !HEX64.test(account.publicKey)) { skipped.push({ name, reason: 'ledger-path' }); continue; }
-      if (seen.has(account.publicKey)) continue;
-      seen.add(account.publicKey);
-      accounts.push({ name, kind: 'ledger', index: parsed.index, publicKey: account.publicKey.toUpperCase(), privateKey: null });
-      continue;
-    }
 
     const isKeyType = type === OFFICIAL_ACCOUNT_TYPE.SEED || type === OFFICIAL_ACCOUNT_TYPE.PRIVATE_KEY
       || type === OFFICIAL_ACCOUNT_TYPE.KEYSTORE || type === OFFICIAL_ACCOUNT_TYPE.OPT_IN;
@@ -167,8 +157,8 @@ export async function openOfficialProfile(data: OfficialData, profileName: strin
     if (seen.has(pair.publicKey)) continue;
     seen.add(pair.publicKey);
 
-    // ニーモニックの m/44'/<コイン種別>'/n'/0'/0' から導出できる鍵なら、IROME でもインデックス n のアカウントとして扱える。
-    // コイン種別は、メインネットが 4343、テストネットが 1（公式ウォレットと同じ。IROME も新しいプロファイルはテストネットで 1 を使う）。
+    // ニーモニックの m/44'/<コイン種別>'/n'/0'/0' から導出できる鍵なら、Symne でもインデックス n のアカウントとして扱える。
+    // コイン種別は、メインネットが 4343、テストネットが 1（公式ウォレットと同じ。Symne も新しいプロファイルはテストネットで 1 を使う）。
     let index: number | null = null;
     const parsed = parseOfficialPath(account.path);
     const coinType = profile.networkType === OFFICIAL_NETWORK_TYPE.testnet ? SYMBOL_TESTNET_COIN_TYPE : SYMBOL_MAINNET_COIN_TYPE;
@@ -182,9 +172,9 @@ export async function openOfficialProfile(data: OfficialData, profileName: strin
   return { ok: true, profile: { profileName, network: networkOf(profile), mnemonic, mnemonicUnreadable, accounts, skipped } };
 }
 
-// --- import (memory → IROME) ----------------------------------------------------------------
+// --- import (memory → Symne) ----------------------------------------------------------------
 
-/** 公式ウォレットの既定名（"Seed Account 1" など）は、IROME の「インデックス N」表示に任せる。 */
+/** 公式ウォレットの既定名（"Seed Account 1" など）は、Symne の「インデックス N」表示に任せる。 */
 function cleanAccountName(name: string): string {
   const trimmed = name.trim();
   return /^Seed Account \d+$/.test(trimmed) ? '' : trimmed;
@@ -194,11 +184,11 @@ export type ImportResult =
   | { status: 'imported'; activeId: string; accountCount: number; keptMnemonic: boolean }
   | { status: 'duplicate'; names: string[] };
 
-/** 開いたプロファイルを、IROME のプロファイルとして保存する。`password` は IROME 側のパスワード（公式と同じでよい）。 */
+/** 開いたプロファイルを、Symne のプロファイルとして保存する。`password` は Symne 側のパスワード（公式と同じでよい）。 */
 export async function importOpenedProfile(opened: OpenedProfile, password: string): Promise<ImportResult> {
   if (!isIromePasswordUsable(password)) throw new Error('password-invalid');
 
-  // すでに IROME にある鍵は、重複してプロファイルを作らない。
+  // すでに Symne にある鍵は、重複してプロファイルを作らない。
   const existing = await existingSymbolPublicKeys();
   const duplicates = opened.accounts.filter((a) => existing.has(a.publicKey));
   if (duplicates.length > 0) return { status: 'duplicate', names: duplicates.map((a) => a.name) };
@@ -216,7 +206,7 @@ export async function importOpenedProfile(opened: OpenedProfile, password: strin
   let wallets: Wallet[];
   let keptMnemonic = false;
   if (opened.mnemonic !== null && derived.length > 0) {
-    // ふつうの IROME のプロファイルと同じ作り方（Symbol と NEM の 0..N-1 を導出）。公式ウォレットにあったインデックスを表示にする。
+    // ふつうの Symne のプロファイルと同じ作り方（Symbol と NEM の 0..N-1 を導出）。公式ウォレットにあったインデックスを表示にする。
     const count = Math.min(Math.max(PROFILE_ACCOUNT_COUNT, Math.max(...derived.map((a) => a.index as number)) + 1), MAX_DERIVED_INDEX_COUNT);
     const byIndex = new Map(derived.map((a) => [a.index as number, a]));
     const first = byIndex.get(0);
@@ -241,9 +231,7 @@ export async function importOpenedProfile(opened: OpenedProfile, password: strin
   const profileId = wallets.length > 0 ? wallets[0].profileKey : Wallet.createId();
   const toAdd = wallets.length > 0 ? extras : opened.accounts; // ニーモニックを持ち込まないときは、全部を鍵のアカウントとして
   for (const account of toAdd) {
-    const wallet = account.kind === 'ledger'
-      ? Wallet.createLedger(opened.profileName, 'symbol', account.publicKey, account.index ?? 0)
-      : await Wallet.createWithKeys(opened.profileName, account.publicKey, account.privateKey as string, password, 'symbol');
+    const wallet = await Wallet.createWithKeys(opened.profileName, account.publicKey, account.privateKey as string, password, 'symbol');
     wallet.id = freshId();
     wallet.profileId = profileId;
     wallet.accountName = cleanAccountName(account.name);
@@ -257,7 +245,7 @@ export async function importOpenedProfile(opened: OpenedProfile, password: strin
   return { status: 'imported', activeId, accountCount: opened.accounts.length, keptMnemonic };
 }
 
-// --- export (IROME → official) --------------------------------------------------------------
+// --- export (Symne → official) --------------------------------------------------------------
 
 export type ExportResult =
   | {
@@ -268,7 +256,7 @@ export type ExportResult =
       accountCount: number;
       /** ニーモニックを公式ウォレットの seed に入れたか（メインネットのみ）。 */
       withSeed: boolean;
-      /** 公式ウォレットに持ち込めなかったアカウントの数（Ledger のテストネットなど）。 */
+      /** 公式ウォレットに持ち込めなかったアカウントの数（SSS Extension のアカウントなど）。 */
       skippedCount: number;
     }
   | { ok: false; reason: 'no-accounts' | 'locked' | 'wrong-password' | 'unsupported-network' };
@@ -279,9 +267,9 @@ function randomAccountId(): string {
 }
 
 /**
- * IROME のプロファイル（Symbol のアカウント）を、公式ウォレットが読める形にする。パスワードは公式ウォレットでもそのまま使える。
+ * Symne のプロファイル（Symbol のアカウント）を、公式ウォレットが読める形にする。パスワードは公式ウォレットでもそのまま使える。
  * メインネットでニーモニックがあるときは、公式の「ニーモニックから作ったプロファイル」と同じ形（seed ＋ 導出パス）にする。
- * テストネットは、公式ウォレットはコイン種別 1、IROME の古いプロファイルは 4343 でニーモニックからの導出が違う。IROME が公式互換の
+ * テストネットは、公式ウォレットはコイン種別 1、Symne の古いプロファイルは 4343 でニーモニックからの導出が違う。Symne が公式互換の
  * テストネット鍵（コイン種別 1）を使っているアカウントはニーモニックからの導出として、それ以外は秘密鍵のアカウントとして書き出す。
  */
 export async function exportProfileToOfficial(profileWalletId: string, password: string): Promise<ExportResult> {
@@ -313,10 +301,10 @@ async function exportWalletsToOfficial(wallets: Wallet[], password: string): Pro
   const mnemonic = source ? await source.decryptMnemonic(password) : null;
   // 書き出すアカウントの鍵が、公式ウォレットのニーモニックの導出と同じか：メインネットは常に同じ、テストネットは公式互換の鍵を使っているときだけ。
   const coinType = mainnet ? SYMBOL_MAINNET_COIN_TYPE : SYMBOL_TESTNET_COIN_TYPE;
-  const matchesOfficialDerivation = (w: Wallet) => w.accountIndex !== null && !w.ledger && !w.sss && (mainnet || w.usesTestnetKeys);
+  const matchesOfficialDerivation = (w: Wallet) => w.accountIndex !== null && !w.sss && (mainnet || w.usesTestnetKeys);
   const withSeed = mnemonic !== null && wallets.some((w) => !w.hidden && matchesOfficialDerivation(w));
 
-  const profileName = wallets[0].name.trim() || 'IROME';
+  const profileName = wallets[0].name.trim() || 'Symne';
   const accounts: OfficialAccount[] = [];
   let skippedCount = 0;
   for (const wallet of wallets.filter((w) => !w.hidden)) {
@@ -331,12 +319,6 @@ async function exportWalletsToOfficial(wallets: Wallet[], password: string): Pro
       isMultisig: false,
     };
     if (wallet.sss) { skippedCount += 1; continue; } // SSS Extension のアカウントは公式ウォレットに無い
-    if (wallet.ledger) {
-      // 公式ウォレットの Ledger のパスはメインネット m/44'/4343'…、テストネット m/44'/1'…。IROME は 4343 だけなのでメインネットのみ。
-      if (!mainnet || !indexed) { skippedCount += 1; continue; }
-      accounts.push({ ...base, type: OFFICIAL_ACCOUNT_TYPE.LEDGER, encryptedPrivateKey: '', path: symbolPath(wallet.accountIndex as number) });
-      continue;
-    }
     const secret = await wallet.decryptSecret(password);
     if (secret === null) { skippedCount += 1; continue; }
     const derived = withSeed && matchesOfficialDerivation(wallet);

@@ -1,15 +1,14 @@
 // アポスティーユ（Symbol）の通信: 取引ハッシュから記録を読む（監査）、公証用のシンクアカウントに届いた記録の一覧（エクスプローラー）、送る。
 // NEM 版は lib/nem/apostilleExplorer.ts と lib/nem/api.ts の fetchNemTransactionByHash。
+import { signMaybeSss } from './sssSign';
 import { TX_TYPE_TRANSFER } from './constants';
 import { addressFromPublicKey, normalizeAddress } from './crypto';
 import { getNetworkConfig } from './network';
 import { announceSigned, networkTimeMs, nodeRequest, quoteFeesForSize } from './api';
 import { apostilleHexFromMessageField } from './apostilleMessage';
 import { symbolMessageField } from './apostille';
-import { multisigRawTransferAggregateSize, signTransfer, signTransferWith, transferSizeForMessageField } from './tx';
+import { multisigRawTransferAggregateSize, signTransfer, transferSizeForMessageField } from './tx';
 import { getDefaultFeeSpeed } from './feeSpeed';
-import { verifySignature } from './crypto';
-import { signWithLedger } from '../ledger/session';
 import { quoteMultisigCost, submitMultisig } from './multisigApi';
 import type { MultisigCost } from './multisigApi';
 import type { ApostilleExplorerPage, ApostilleExplorerRow } from '../nem/apostilleExplorer';
@@ -129,9 +128,7 @@ export async function quoteSymbolApostilleFee(apostilleMessage: Uint8Array): Pro
 }
 
 export interface SendSymbolApostilleInput {
-  /** '' for a Ledger account: then `ledgerIndex` is set and the device signs. */
   privateKey: string;
-  ledgerIndex?: number;
   publicKey: string;
   recipient: string;
   /** The apostille message (without the type byte). */
@@ -154,14 +151,8 @@ export async function sendSymbolApostille(input: SendSymbolApostilleInput): Prom
     maxFee: fee,
     deadline,
   };
-  const ledgerIndex = input.ledgerIndex;
-  const signed = ledgerIndex !== undefined
-    ? await signTransferWith(
-      (payload) => signWithLedger('symbol', ledgerIndex, input.publicKey, cfg.networkByte, payload, verifySignature),
-      cfg.generationHash,
-      params,
-    )
-    : signTransfer(input.privateKey, cfg.generationHash, params);
+  // 秘密鍵が空なら、外部ウォレット（Kusabit Wallet）に署名を頼む。
+  const signed = await signMaybeSss(input.privateKey, input.publicKey, cfg.networkByte, () => signTransfer(input.privateKey, cfg.generationHash, params));
   await announceSigned(signed);
   return { hash: signed.hash };
 }

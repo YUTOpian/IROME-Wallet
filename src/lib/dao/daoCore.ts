@@ -17,7 +17,17 @@ export const DAO_KEY = {
   /** 投票箱 E・F（選択肢を 6 つまでに広げたときに足した）。以前に作った DAO には無く、E・F を使う投票を作るときに書き足す。 */
   VOTE_E: 8n,
   VOTE_F: 9n,
+  /** 会員の手数料の負担（'admin:<開始ブロック>' のとき管理者が後から返金。無ければ本人の負担）。DAO 自身が付ける。 */
+  FEE_PAYER: 10n,
 } as const;
+
+export type DaoFeePayer = 'member' | 'admin';
+
+/** 手数料の負担の値を読む。知らない値は本人の負担。 */
+export function parseDaoFee(value: string | undefined | null): { feePayer: DaoFeePayer; feeFromHeight: bigint } {
+  const m = /^admin:([1-9][0-9]{0,18})$/.exec(value?.trim() ?? '');
+  return m ? { feePayer: 'admin', feeFromHeight: BigInt(m[1]) } : { feePayer: 'member', feeFromHeight: 0n };
+}
 
 /** DAO のページに入る条件。id = DAO の ID（公開鍵）だけで入れる（既定）/ token = ID に加えてガバナンストークンの保有が要る。管理者は常に入れる。 */
 export type DaoAccess = 'id' | 'token';

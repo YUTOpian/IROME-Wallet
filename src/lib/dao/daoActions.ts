@@ -4,7 +4,7 @@ import type { SymbolFacade } from 'symbol-sdk/symbol';
 import { aggregateMosaicId } from '../symbol/aggregate';
 import type { AggregateSigner } from '../symbol/aggregate';
 import { resolveSigner } from '../symbol/aggregateApi';
-import { fetchMosaicRentalFee, fetchNamespaceRentalFees } from '../symbol/api';
+import { fetchMosaicRentalFee, nodeRequest, fetchNamespaceRentalFees } from '../symbol/api';
 import type { NamespaceRentalFees, OwnedNamespace } from '../symbol/api';
 import { isRenewableRoot, validateRenewDays } from '../symbol/namespaceRenew';
 import { addressFromPublicKey, facadeFor } from '../symbol/crypto';
@@ -19,7 +19,7 @@ import type { DaoInfo, Holder, VoteView } from './daoApi';
 import {
   DAO_FLAGS, DAO_KEY, GOVERNANCE_SUPPLY, MOSAIC_META, MAX_VOTE_OPTIONS, THEME_META_KEY, VOTE_BOX_KEYS, VOTE_CLOSED_KEY, VOTE_INDEX_FIRST_KEY, buildVoteDoc, daoDeposit,
 } from './daoCore';
-import type { DaoAccess, DaoMosaicKind } from './daoCore';
+import type { DaoAccess, DaoFeePayer, DaoMosaicKind } from './daoCore';
 import {
   MAX_DAO_INNER, embAccountMetadata, embMosaicAlias, embMosaicDefinition, embMosaicMetadata, embMultisigAdd, embNamespaceRegistration, embRevoke, embSupplyIncrease, embTransfer, encodeText,
 } from './daoTx';
@@ -139,6 +139,18 @@ export function planSendMosaicBatches(actor: Actor, dao: DaoInfo, signer: Aggreg
 export function planRevokeBatches(actor: Actor, dao: DaoInfo, signer: AggregateSigner, mosaicId: string, sources: string[], amount: bigint): DaoPlan[] {
   if (sources.length === 0 || sources.length > MAX_DAO_ITEMS) throw new Error('too_many_items');
   return chunk(sources, MAX_DAO_INNER).map((part) => planRevoke(actor, dao, signer, mosaicId, part, amount));
+}
+
+// --- 会員に手数料用の XYM を配る ------------------------------------------------------------------
+
+/** 会員それぞれに同じ額の XYM を送る（100 件ずつ）。signer があれば DAO アカウントから、null なら自分のウォレットから。 */
+export function planFundMembers(actor: Actor, dao: DaoInfo, signer: AggregateSigner | null, recipients: string[], amount: bigint): DaoPlan[] {
+  if (recipients.length === 0 || recipients.length > MAX_DAO_ITEMS) throw new Error('too_many_items');
+  const currency = getNetworkConfig().currencyMosaicId;
+  return chunk(recipients, MAX_DAO_INNER).map((part): DaoPlan => {
+    const build = (f: SymbolFacade): Embedded[] => part.map((to) => embTransfer(f, signer ? dao.id : actor.publicKey, to, currency, amount));
+    return { input: { publicKey: actor.publicKey, build, ...(signer ? { dao: signer } : {}) }, spend: signer ? 0n : amount * BigInt(part.length) };
+  });
 }
 
 // --- ネームスペースの紐付け ----------------------------------------------------------------------------
@@ -283,6 +295,17 @@ export function planRequestExchange(actor: Actor, dao: DaoInfo, signer: Aggregat
 export async function planSetAccess(actor: Actor, dao: DaoInfo, signer: AggregateSigner, access: DaoAccess): Promise<DaoPlan> {
   const previous = await fetchDaoMetadataValue({ sourceAddress: dao.address, targetAddress: dao.address, key: DAO_KEY.ACCESS_MODE });
   const build = (f: SymbolFacade): Embedded[] => [embAccountMetadata(f, dao.id, dao.address, DAO_KEY.ACCESS_MODE, encodeText(access), previous)];
+  return { input: { publicKey: actor.publicKey, build, dao: signer }, spend: 0n };
+}
+
+/** 会員の手数料の負担を変える（DAO 自身のメタデータ key 10）。管理者の負担は、いまのブロックより後の操作が対象。署名者は DAO。 */
+export async function planSetFeePayer(actor: Actor, dao: DaoInfo, signer: AggregateSigner, payer: DaoFeePayer): Promise<DaoPlan> {
+  const [previous, chain] = await Promise.all([
+    fetchDaoMetadataValue({ sourceAddress: dao.address, targetAddress: dao.address, key: DAO_KEY.FEE_PAYER }),
+    nodeRequest<{ height: string }>('/chain/info'),
+  ]);
+  const value = encodeText(payer === 'admin' ? `admin:${chain.height}` : 'member');
+  const build = (f: SymbolFacade): Embedded[] => [embAccountMetadata(f, dao.id, dao.address, DAO_KEY.FEE_PAYER, value, previous)];
   return { input: { publicKey: actor.publicKey, build, dao: signer }, spend: 0n };
 }
 

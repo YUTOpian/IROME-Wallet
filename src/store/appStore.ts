@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { Environment } from '../lib/environment';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { DEFAULT_LIVE_SOUND_THEME, isLiveSoundTheme, type LiveSoundTheme } from '../lib/liveSound';
 import i18n from '../i18n';
@@ -31,7 +32,12 @@ export type { AppLanguage };
 // Home from the address book picker / the send confirmation screen shows the same section.
 export type HomePanel = 'mosaics' | 'invoice' | 'send' | 'history' | 'network' | null;
 
-// Colour scheme of the whole app. 'dark' (the IROME stage, the default), 'light' (white),
+/** ホームで最初に開いておくもの。スマホはタイル一覧、PC は履歴。 */
+export function defaultHomePanel(): HomePanel {
+  return Environment.isMobile() ? null : 'history';
+}
+
+// Colour scheme of the whole app. 'dark' (the Symne stage, the default), 'light' (white),
 // 'blossom', 'irome' (色目: the colourful five-colour theme, the same for Symbol and NEM) or 'custom' (the person's own CSS, see theme/customTheme.ts).
 export type ThemeMode = 'dark' | 'light' | 'blossom' | 'tomatina' | 'irome' | 'yoi' | 'custom';
 // 'yoi' (宵 🌙): 以前のダーク（くすんだ紫がかった炭色の背景に、ライム寄りのクリーム色の文字）。'dark' は Symbolダーク。
@@ -52,7 +58,7 @@ interface AppState {
   chain: ChainKey;
   // Optional hand-entered REST node per network ('' = pick one automatically).
   customNodes: Record<SymbolNetwork, string>;
-  // Symbol: the registered nodes per network (設定 > ノード管理). customNodes above is the one picked.
+  // Symbol: the registered nodes per network (ノード選択パネル). customNodes above is the one picked.
   symbolNodeLists: Record<SymbolNetwork, string[]>;
   // Symbol: switch to another node by itself when the picked one stops answering.
   autoSwitchNode: boolean;
@@ -99,14 +105,12 @@ interface AppState {
   // Play the sounds for new transactions (the one for a new transaction and the one for a confirmed one together; on by default).
   // Kept per chain: Symbol and NEM each have their own switch (設定 changes the one of the chain that is open).
   liveSoundByChain: Record<ChainKey, boolean>;
-  // Which sounds: the new IROME ones ('default'), 'soft' or the former ones ('classic'). Per chain, like the switch.
+  // Which sounds: the new Symne ones ('default'), 'soft' or the former ones ('classic'). Per chain, like the switch.
   liveSoundThemeByChain: Record<ChainKey, LiveSoundTheme>;
   // Symbol: also list the transactions of the multisig accounts this wallet cosigns in 履歴 (off by default).
   showMultisigHistory: boolean;
   // Symbol: may signature requests (cosign) from addresses that are not in the address book be signed? true = yes, with a warning (as before).
   allowUnknownSigners: boolean;
-  // Ledger のプロファイル：送金先をマイ連絡先（と自分のアカウント）に限るか。false = 初めての宛先は警告と再確認だけ（lib/ledgerGuard.ts）。
-  ledgerStrictRecipients: boolean;
 
   setReceiverAddress: (address: string) => void;
   clearReceiverAddress: () => void;
@@ -155,7 +159,6 @@ interface AppState {
   setLiveSoundTheme: (chain: ChainKey, theme: LiveSoundTheme) => void;
   setShowMultisigHistory: (on: boolean) => void;
   setAllowUnknownSigners: (on: boolean) => void;
-  setLedgerStrictRecipients: (on: boolean) => void;
 }
 
 // カスタムテーマの画像は IndexedDB に置く（theme/themeImageStore.ts）。ここは、その置き場と画面の状態をつなぐ部分。
@@ -182,7 +185,7 @@ export const useAppStore = create<AppState>()(
       symbolNodeLists: { mainnet: [], testnet: [], mijin: [] },
       autoSwitchNode: true,
       language: 'ja',
-      themeMode: 'irome', // 初期テーマは「色目」。すでにテーマを選んだ人は、その選択のまま
+      themeMode: 'yoi', // 初期テーマは「宵」。すでにテーマを選んだ人は、その選択のまま
       customThemes: [],
       customThemeId: null,
       profileThemes: {},
@@ -197,14 +200,13 @@ export const useAppStore = create<AppState>()(
       defaultFeeSpeed: FEE_SPEED_FALLBACK,
       fontScale: 1,
       setFontScale: (scale) => { if (isFontScale(scale)) set({ fontScale: scale }); },
-      homePanel: 'history',
+      homePanel: defaultHomePanel(),
       liveTick: 0,
       accountRev: 0,
       liveSoundByChain: { symbol: true, nem: true },
       liveSoundThemeByChain: { symbol: DEFAULT_LIVE_SOUND_THEME, nem: DEFAULT_LIVE_SOUND_THEME },
       showMultisigHistory: false,
       allowUnknownSigners: true,
-      ledgerStrictRecipients: false,
 
       setReceiverAddress: (address) => set({ receiverAddress: address }),
       clearReceiverAddress: () => set({ receiverAddress: '' }),
@@ -217,7 +219,7 @@ export const useAppStore = create<AppState>()(
         // Pick this network's node right away, so the first screen after the switch does not wait for it.
         if (network !== 'mijin' && (leaveNem || get().chain === 'symbol')) void resolveNode().catch(() => undefined);
         // Cached lists belong to the previous network.
-        set({ network, ...(leaveNem ? { chain: 'symbol' as const, homePanel: 'history' as const } : {}), receiverAddress: '', sendAmount: '', sendMessage: '', sendEncrypt: false, sendExtraMosaics: [], sendNoMosaics: false, sendMosaicId: '' });
+        set({ network, ...(leaveNem ? { chain: 'symbol' as const, homePanel: defaultHomePanel() } : {}), receiverAddress: '', sendAmount: '', sendMessage: '', sendEncrypt: false, sendExtraMosaics: [], sendNoMosaics: false, sendMosaicId: '' });
       },
       setCustomNode: (network, url) => {
         setCustomNodeUrl(network, url);
@@ -270,7 +272,7 @@ export const useAppStore = create<AppState>()(
         if (chain === 'nem' && get().network === 'mijin') return; // NEM has no mijin v2
         setModuleChain(chain);
         // Everything of the transfer being composed and the cached history belong to one chain.
-        set({ chain, receiverAddress: '', sendAmount: '', sendMessage: '', sendEncrypt: false, sendExtraMosaics: [], sendNoMosaics: false, sendMosaicId: '', sendFeeSpeed: null, homePanel: 'history' });
+        set({ chain, receiverAddress: '', sendAmount: '', sendMessage: '', sendEncrypt: false, sendExtraMosaics: [], sendNoMosaics: false, sendMosaicId: '', sendFeeSpeed: null, homePanel: defaultHomePanel() });
       },
       setLanguage: (language) => {
         i18n.changeLanguage(language);
@@ -338,11 +340,10 @@ export const useAppStore = create<AppState>()(
       })),
       setShowMultisigHistory: (showMultisigHistory) => set({ showMultisigHistory }),
       setAllowUnknownSigners: (allowUnknownSigners) => set({ allowUnknownSigners }),
-      setLedgerStrictRecipients: (ledgerStrictRecipients) => set({ ledgerStrictRecipients }),
     }),
     {
       name: 'vintage-symbol-wallet-app-store',
-      // v2: the default theme became dark (IROME). Saved v1 data still holds the old default
+      // v2: the default theme became dark (Symne). Saved v1 data still holds the old default
       // ('light'), so move it to dark once; the choice in 設定 > テーマ is kept from then on.
       // v3: the 'mijin' network (mijin v2 / Catapult) was added next to mainnet / testnet.
       version: 3,
@@ -424,7 +425,6 @@ export const useAppStore = create<AppState>()(
         liveSoundThemeByChain: state.liveSoundThemeByChain,
         showMultisigHistory: state.showMultisigHistory,
         allowUnknownSigners: state.allowUnknownSigners,
-        ledgerStrictRecipients: state.ledgerStrictRecipients,
         defaultFeeSpeed: state.defaultFeeSpeed,
         fontScale: state.fontScale,
       }),

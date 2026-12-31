@@ -9,6 +9,7 @@ import { getChain } from './chain';
 import type { ChainKey } from './chain';
 import { addressBody } from './watchAddress';
 import { nemAccountFromMnemonic } from './nem/hd';
+import { externalSigner } from './sss';
 import { MnemonicHelper, SYMBOL_TESTNET_COIN_TYPE } from './symbol/hd';
 import { purgeAccountData } from './accountPurge';
 import { encryptString, decryptString, isLegacyCipher } from './secretCrypto';
@@ -65,7 +66,7 @@ export class Storage {
       version     : 1.0,
       size        : 4980736, // Size of database, in bytes. WebSQL-only for now.
       storeName   : 'symbol_wallet_data', // Should be alphanumeric, with underscores.
-      description : 'IROME Wallet for Symbol'
+      description : 'Symne Wallet for Symbol'
     });
   }
 
@@ -147,7 +148,9 @@ export class Storage {
       // アカウント名は、メインネットとテストネットで別々（テストネットを選んでいるときは、テストネットの名前を出す）。
       wallet.applyNetworkName(getNetwork());
       return wallet;
-    });
+    })
+      // 署名する手段が無いアカウント（秘密鍵が無く、閲覧用でも SSS でもないもの）は読み込まない。
+      .filter((w) => w.watchOnly || w.sss || w.encryptedSecret !== '');
     return wallets;
   }
 
@@ -517,6 +520,10 @@ export class WalletsHelper {
       await Storage.saveWallets(stored);
       return 'shown';
     }
+    // Kusabit のプロファイルにはパスワードが無い。鍵を追加すると空のパスワードで暗号化されるので、受け付けない。
+    if (externalSigner() === 'kusabit' && stored.getProfileWallets(profileWalletId).some((w) => w.sss)) {
+      throw new Error('cannot import a key into an external wallet profile');
+    }
     const wallet = await Wallet.createWithKeys(target.name, publicKey, privateKey, password, chain);
     while (stored.get(wallet.id) !== null) {
       wallet.id = Wallet.createId();
@@ -582,7 +589,7 @@ export class WalletsHelper {
    * （作成時にあらかじめ導出してあるのは 0〜9 だけ。10 以降はこれで作る）。パスワードでニーモニックを開く。
    * プロファイルが持っているチェーン（Symbol / NEM）すべてに同じインデックスで作り、チェーンを切り替えても
    * 同じ番号が並ぶようにする。テストネット用の鍵（コイン種別 1）を持つプロファイルは、それも導出して持たせる。
-   * 'no-mnemonic': 秘密鍵・Ledger のプロファイルなど、ニーモニックが無く導出できない。
+   * 'no-mnemonic': 秘密鍵のプロファイルなど、ニーモニックが無く導出できない。
    */
   static async addNextDerivedAccount(
     profileWalletId: string,
@@ -749,9 +756,11 @@ export class WalletsHelper {
     return (await this.getActiveAny())?.watchOnly === true;
   }
 
-  /** Ledger のプロファイルか（アクティブなアカウントの確認用）。 */
-  static async isActiveLedger(): Promise<boolean> {
-    return (await this.getActiveAny())?.ledger === true;
+  /** いまのプロファイルに、外部ウォレット（SSS / Kusabit）のアカウントがあるか。 */
+  static async isActiveExternalProfile(): Promise<boolean> {
+    const stored = await Storage.loadWallets();
+    const active = stored.getActive() ?? stored.getActive('symbol') ?? stored.getActive('nem');
+    return active !== null && stored.getProfileWallets(active.id).some((wallet) => wallet.sss);
   }
 
   /** SSS Extension のプロファイルか（アクティブなアカウントの確認用）。 */
@@ -761,7 +770,7 @@ export class WalletsHelper {
 
   /**
    * 秘密鍵だけでインポートしたプロファイルか（アクティブなアカウントの確認用）。
-   * 秘密鍵を端末に持ち（閲覧用・Ledger・SSS ではない）、同じプロファイルの中にニーモニックを持つアカウントが無いもの。
+   * 秘密鍵を端末に持ち（閲覧用・SSS ではない）、同じプロファイルの中にニーモニックを持つアカウントが無いもの。
    */
   static async isActivePrivateKey(): Promise<boolean> {
     const stored = await Storage.loadWallets();
@@ -805,32 +814,6 @@ export class WalletsHelper {
   }
 
   /**
-   * Ledger のプロファイルを作る。`accounts` はデバイスから読んだ公開鍵（インデックス順）。先頭の1つだけを
-   * 表示し、残りは非表示で持つ（アカウント画面から表示できる）。パスワードは設定しない（守る秘密が無い）。
-   */
-  static async addLedgerProfile(name: string, chain: ChainKey, accounts: Array<{ index: number; publicKey: string }>): Promise<Wallet> {
-    if (accounts.length === 0) throw new Error('no ledger accounts');
-    const stored = await Storage.loadWallets();
-    const profileId = Wallet.createId();
-    const wallets = accounts.map((a, i) => {
-      const wallet = Wallet.createLedger(name, chain, a.publicKey, a.index);
-      wallet.profileId = profileId;
-      wallet.hidden = i !== 0;
-      wallet.isDefault = i === 0;
-      return wallet;
-    });
-    for (const wallet of wallets) {
-      while (stored.get(wallet.id) !== null || wallets.some((o) => o !== wallet && o.id === wallet.id)) {
-        wallet.id = Wallet.createId();
-      }
-      stored.add(wallet);
-    }
-    stored.setActive(wallets[0].id);
-    await Storage.saveWallets(stored);
-    return wallets[0];
-  }
-
-  /**
    * Deletes a profile: the given wallet and every other account of the same profile - its
    * recovery phrase, the keys derived from it, and any private keys imported into the profile.
    * @param {string} id Wallet ID (any account of the profile)
@@ -858,7 +841,8 @@ export class WalletsHelper {
    * time (see delete()).
    */
   static async deleteAll() {
-    const removed = (await Storage.loadWallets()).gets().map((w) => ({ id: w.id, profileKey: w.profileKey }));
+    const all = (await Storage.loadWallets()).gets();
+    const removed = all.map((w) => ({ id: w.id, profileKey: w.profileKey }));
     await Storage.saveWallets(new Wallets());
     purgeAccountData(removed, { profileRemoved: true });
   }

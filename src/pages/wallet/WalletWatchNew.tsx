@@ -47,7 +47,7 @@ export default function WalletWatchNew() {
   };
 
   return (
-    <IromeStage back="/wallet/new" title={t('watch.create_title')} maxWidth={560} panel>
+    <IromeStage onBack={() => navigate('/wallet/select', { replace: true })} back="/wallet/select" title={t('watch.create_title')} maxWidth={560} panel>
       <Box component="form" onSubmit={onSubmit} noValidate sx={{ width: '100%', mt: 2 }}>
         <Typography align="center" sx={{ mx: 2, lineHeight: 1.8 }}>
           {(t('watch.create_message', { returnObjects: true }) as string[]).map((line, i) => (

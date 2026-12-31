@@ -46,7 +46,7 @@ check('profile created', r1 === 'added');
 const wallets = await WalletsHelper.gets();
 check('exactly one wallet saved', wallets.length === 1);
 const w = wallets[0];
-check('key-only: no index, no mnemonic, not watch / ledger', w.accountIndex === null && !w.hasMnemonic() && !w.watchOnly && !w.ledger);
+check('key-only: no index, no mnemonic, not watch', w.accountIndex === null && !w.hasMnemonic() && !w.watchOnly);
 check('profile name is the given one', w.name === 'バックアップ');
 check('own profile (profileKey = id)', w.profileKey === w.id);
 check('public key and address match the file', w.publicKey === symAccount.publicKey && w.address === symAccount.address, w.address);

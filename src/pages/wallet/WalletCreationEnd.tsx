@@ -5,6 +5,7 @@ import { clearPendingCreation } from '../../lib/pendingCreation';
 import { getPendingProfile, saveProfile } from '../../lib/pendingProfile';
 import { markBackupDone } from '../../lib/onboarding';
 import { markLoginUnlocked } from '../../lib/loginLock';
+import { finishNewPurpose } from '../../lib/profilePurpose';
 import { useAppStore } from '../../store/appStore';
 
 // After the recovery phrase screen: the safe-storage notice, then Home. The profile is NOT on the device yet:
@@ -34,7 +35,8 @@ export default function WalletCreationEnd() {
         // 作ったばかりで、パスワードはいま入力した。起動設定が「前回のプロファイル」でも、ホームでもう一度は求めない。
         markLoginUnlocked(active.profileKey);
         clearPendingCreation();
-        navigate('/top', { replace: true });
+        if (active.profileKey) useAppStore.getState().setActiveProfileKey(active.profileKey);
+        navigate(finishNewPurpose(active.profileKey, pending.chain, pending.network ?? useAppStore.getState().network), { replace: true });
       }}
     />
   );

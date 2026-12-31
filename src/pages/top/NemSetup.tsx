@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Avatar, Box, Button, Card, Typography } from '@mui/material';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PasswordDialog from '../../components/PasswordDialog';
+import ImportKeyDialog from '../account/ImportKeyDialog';
+import { useAppStore } from '../../store/appStore';
 import ErrorSnackbar from '../../components/ErrorSnackbar';
 import { WalletsHelper } from '../../lib/storage';
 import type { Wallet } from '../../lib/storage';
 import { NEM_ICON } from '../../lib/chainIcons';
+import { externalSigner } from '../../lib/sss';
+import { useNavigate } from 'react-router-dom';
+import { setNewPurpose } from '../../lib/profilePurpose';
 
 interface NemSetupProps {
   // Called once the NEM accounts exist, so Home loads them.
@@ -22,6 +26,7 @@ export default function NemSetup({ onDone }: NemSetupProps) {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<Wallet | null>(null);
   const [canDerive, setCanDerive] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -57,6 +62,25 @@ export default function NemSetup({ onDone }: NemSetupProps) {
     }
   };
 
+  // Kusabit Wallet のプロファイルには、NEM アカウントを足さない。通常のニーモニックのプロファイルを作る。
+  if (profile?.sss && externalSigner() === 'kusabit') {
+    return (
+      <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, mt: 4 }}>
+        <Card sx={{ px: 3, py: 4, textAlign: 'center' }}>
+          <Avatar src={NEM_ICON} sx={{ width: 72, height: 72, mx: 'auto', bgcolor: 'transparent' }} />
+          <Typography variant="h6" sx={{ fontWeight: 700, mt: 2 }}>{t('nem_setup.title')}</Typography>
+          <Typography color="text.secondary" sx={{ mt: 1.5, lineHeight: 1.7 }}>{t('nem_setup.kusabit_message')}</Typography>
+          <Button variant="contained" size="large" onClick={() => { setNewPurpose('wallet'); navigate('/wallet/creation/name'); }} sx={{ mt: 3 }}>
+            {t('wallet.new_create_title')}
+          </Button>
+          <Button size="large" onClick={() => { setNewPurpose('wallet'); navigate('/wallet/login/name'); }} sx={{ mt: 1, display: 'block', mx: 'auto' }}>
+            {t('wallet.new_import_title')}
+          </Button>
+        </Card>
+      </Box>
+    );
+  }
+
   return (
     <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, mt: 4 }}>
       <Card sx={{ px: 3, py: 4, textAlign: 'center' }}>
@@ -70,12 +94,21 @@ export default function NemSetup({ onDone }: NemSetupProps) {
             {t('nem_setup.button')}
           </Button>
         ) : (
-          <Button variant="contained" size="large" onClick={() => navigate('/account')} sx={{ mt: 3 }}>
+          <Button variant="contained" size="large" onClick={() => setShowImport(true)} sx={{ mt: 3 }}>
             {t('nem_setup.import_button')}
           </Button>
         )}
       </Card>
       <PasswordDialog open={showPassword} mode="check" popup onClose={() => setShowPassword(false)} onPass={onPassword} />
+      {profile && showImport && (
+        <ImportKeyDialog
+          open
+          profileId={profile.id}
+          profileKey={profile.profileKey}
+          onClose={() => setShowImport(false)}
+          onImported={async (id) => { await WalletsHelper.setActive(id); useAppStore.getState().bumpAccountRev(); onDone(); }}
+        />
+      )}
       <ErrorSnackbar message={errorMessage} onClose={() => setErrorMessage('')} />
     </Box>
   );

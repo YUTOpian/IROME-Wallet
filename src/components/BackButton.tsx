@@ -26,7 +26,7 @@ export default function BackButton({ onBack, back }: BackButtonProps) {
   };
 
   return (
-    <Box sx={{ px: { xs: 1, md: 3 }, pt: 1.5 }}>
+    <Box className="app-back" sx={{ px: { xs: 1, md: 3 }, pt: 1.5 }}>
       <Button onClick={goBack} startIcon={<ArrowBackIcon />} color="primary" sx={{ fontWeight: 'bold' }}>
         {t('common.back')}
       </Button>

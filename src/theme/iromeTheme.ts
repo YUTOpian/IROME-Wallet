@@ -4,8 +4,8 @@ import type { ThemeMode } from '../store/appStore';
 import { resolveCustomValues } from './customTheme';
 import type { CustomImages, CustomThemeData, CustomValues, LookValues } from './customTheme';
 
-// IROME design for every screen of the app (the stored data, QR / file formats and the --kasane-* custom-theme variables keep their original "kasane" names, so that saved data still opens).
-// Taken from the IROME logo: a muted mauve-grey stage, the coral -> pink -> lavender -> aqua -> mint
+// Symne design for every screen of the app (the stored data, QR / file formats and the --kasane-* custom-theme variables keep their original "kasane" names, so that saved data still opens).
+// Taken from the Symne logo: a muted mauve-grey stage, the coral -> pink -> lavender -> aqua -> mint
 // layers of the mark, and the pale yellow-green of the thin geometric wordmark.
 //
 // （「シンプル」テーマ（内部名 'business'）は廃止した。保存されていた選択は、起動時に「色目」へ置き換える。）
@@ -97,7 +97,7 @@ export interface IromeMenuTokens {
 
 // Everything chain / mode dependent that is not a plain MUI palette entry. Read it with
 // `useTheme().irome` (or `(t) => t.irome...` inside sx).
-// 'base' = the neutral IROME look of the first-run screens (no Symbol / NEM tint).
+// 'base' = the neutral Symne look of the first-run screens (no Symbol / NEM tint).
 export type DesignKey = ChainKey | 'base' | 'mijin';
 
 export interface IromeTokens {
@@ -106,14 +106,14 @@ export interface IromeTokens {
   stageBg: string; // page / stage background (radial glow)
   gradient: string; // horizontal chain gradient: buttons, pills, bar underline
   gradientV: string; // vertical chain gradient
-  hero: string; // the balance card (deeper IROME gradient so white text stays readable)
+  hero: string; // the balance card (deeper Symne gradient so white text stays readable)
   heroText: string; // text on the balance card
   ink: string; // text on top of any gradient
   heroTextSoft: string; // secondary text on the balance card
   heroTextShadow: string; // text shadow on the balance card
   heroChipBg: string; // small chips on the balance card
   stageText: { fontWeight: number; textShadow: string }; // 模様のある背景の上に直接置く文字（「まだ〜していません」など）を読みやすくする太さと影
-  wordmark: string; // colour of the IROME wordmark / thin titles
+  wordmark: string; // colour of the Symne wordmark / thin titles
   accent: string; // chain accent (selected borders, glows)
   line: string; // hairlines
   cardShadow: string;
@@ -543,7 +543,7 @@ export function createIromeTheme(requestedMode: ThemeMode, chain: DesignKey = 's
       textDarkGray: text.primary,
       textLightGray: text.disabled,
       // Names kept from the earlier theme so existing screens keep working; the hues are now the
-      // IROME gradient's coral / mint / lavender.
+      // Symne gradient's coral / mint / lavender.
       nemOrange: dark ? IROME_LOGO.coral : '#D9534A',
       nemGreen: dark ? IROME_LOGO.mint : '#23915F',
       nemBlue: dark ? IROME_LOGO.lavender : '#7C5FA3',
@@ -565,7 +565,7 @@ export function createIromeTheme(requestedMode: ThemeMode, chain: DesignKey = 's
       MuiSnackbar: {
         defaultProps: { anchorOrigin: { vertical: 'top', horizontal: 'right' } },
         styleOverrides: {
-          root: { top: 'calc(16px + env(safe-area-inset-top, 0px))', right: 16, left: 'auto', maxWidth: 'calc(100vw - 32px)' },
+          root: { top: 'calc(16px + var(--node-bar-height, env(safe-area-inset-top, 0px)))', right: 16, left: 'auto', maxWidth: 'calc(100vw - 32px)' },
         },
       },
       MuiCssBaseline: {

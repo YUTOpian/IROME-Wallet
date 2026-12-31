@@ -50,7 +50,7 @@ export default function NemNetworkStatsPanel() {
   const blockTime = stats.avgBlockSeconds === null ? '–' : `${stats.avgBlockSeconds.toFixed(1)} ${t('harvest.net_seconds')}`;
   return (
     <Box sx={{ px: 2, py: 2 }}>
-      <StatGrid columns={4}>
+      <StatGrid columns={4} rows>
         <StatTile label={t('harvest.net_height')}>{num(stats.height)}</StatTile>
         <StatTile label={t('harvest.nem_net_nodes')}>{num(stats.peers)}</StatTile>
         <StatTile label={t('harvest.net_block_time')}>{blockTime}</StatTile>
@@ -60,7 +60,7 @@ export default function NemNetworkStatsPanel() {
       </StatGrid>
 
       <Typography sx={{ fontSize: '1.05rem', mb: 1 }}>{t('harvest.net_node_title')}</Typography>
-      <StatGrid columns={4}>
+      <StatGrid columns={4} rows>
         <StatTile label={t('harvest.net_node_name')}><Box component="span" sx={{ fontSize: '0.95rem' }}>{stats.nodeName ?? '–'}</Box></StatTile>
         <StatTile label={t('harvest.net_node_version')}>{stats.nodeVersion ?? '–'}</StatTile>
         <StatTile label={t('harvest.nem_net_platform')}><Box component="span" sx={{ fontSize: '0.92rem' }}>{stats.nodePlatform ?? '–'}</Box></StatTile>

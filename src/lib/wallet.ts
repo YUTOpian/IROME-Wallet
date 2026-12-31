@@ -61,11 +61,7 @@ export class Wallet {
   // 今選んでいるネットワークのアドレスに変換して返す。
   watchOnly: boolean = false;
   watchAddress: string = "";
-  // Ledger（ハードウェアウォレット）のアカウント：公開鍵だけを持ち、秘密鍵・ニーモニック・パスワードは持たない
-  // （encryptedSecret は空）。署名はそのつどデバイスで行う。デバイス内のパスは accountIndex から決まる
-  // （Symbol: m/44'/4343'/<n>'/0'/0'、NEM: m/44'/43'/<n>'/0'/0'）。
-  ledger: boolean = false;
-  // SSS Extension のアカウント：Ledger と同じく公開鍵だけを持ち、秘密鍵・ニーモニック・パスワードは持たない
+  // SSS Extension のアカウント：公開鍵だけを持ち、秘密鍵・ニーモニック・パスワードは持たない
   // （encryptedSecret は空）。署名はそのつど SSS Extension に頼む。Symbol のみ。1つの SSS アカウントが1つのプロファイル。
   sss: boolean = false;
   encryptedSecret: string = "";
@@ -143,18 +139,6 @@ export class Wallet {
     return wallet;
   }
 
-  /** Ledger のアカウント（公開鍵だけ）。`index` はデバイス内のアカウント番号。 */
-  static createLedger(name: string, chain: ChainKey, publicKey: string, index: number): Wallet {
-    const wallet = new Wallet();
-    wallet.createdAt = Date.now();
-    wallet.chain = chain;
-    wallet.name = name;
-    wallet.ledger = true;
-    wallet.publicKey = publicKey.toUpperCase();
-    wallet.accountIndex = index;
-    return wallet;
-  }
-
   /** SSS Extension のアカウント（公開鍵だけ）。Symbol のみ。 */
   static createSss(name: string, publicKey: string): Wallet {
     const wallet = new Wallet();
@@ -167,14 +151,9 @@ export class Wallet {
     return wallet;
   }
 
-  /** 署名できないアカウントか（閲覧用、または対応していない Ledger）。SSS は署名できる側。 */
-  get noSigner(): boolean {
-    return this.watchOnly || this.ledger;
-  }
-
-  /** 秘密鍵をこの端末に持たないアカウントか（閲覧用・Ledger・SSS）。 */
+  /** 秘密鍵をこの端末に持たないアカウントか（閲覧用・SSS）。 */
   get keyless(): boolean {
-    return this.watchOnly || this.ledger || this.sss;
+    return this.watchOnly || this.sss;
   }
 
   static createId(): string {
@@ -197,7 +176,7 @@ export class Wallet {
 
   /** テストネットを選んでいて、公式互換の鍵を使う設定のアカウントは、publicKey / encryptedSecret をその鍵に差し替える。 */
   applyNetworkKeys(network: string): void {
-    if (network !== 'testnet' || !this.hasTestnetKeys() || this.ledger || this.sss || this.watchOnly || this.stash !== null) {
+    if (network !== 'testnet' || !this.hasTestnetKeys() || this.sss || this.watchOnly || this.stash !== null) {
       return;
     }
     this.stash = { publicKey: this.publicKey, encryptedSecret: this.encryptedSecret };
@@ -232,7 +211,7 @@ export class Wallet {
     return out;
   }
 
-  /** 暗号化された値のどれかが、旧形式（CryptoJS のパスフレーズ方式）のままか。閲覧用・Ledger のアカウントは鍵を持たないので false。 */
+  /** 暗号化された値のどれかが、旧形式（CryptoJS のパスフレーズ方式）のままか。閲覧用のアカウントは鍵を持たないので false。 */
   hasLegacyCipher(): boolean {
     return [this.encryptedSecret, this.encryptedMnemonic ?? '', this.encryptedTestnetSecret, this.encryptedHarvestKeys, this.stash?.encryptedSecret ?? '']
       .some(isLegacyCipher);
@@ -495,7 +474,7 @@ export class Wallets {
     return true;
   }
 
-  // 秘密鍵だけでインポートしたプロファイルか：ニーモニックを持つアカウントが1つも無く、閲覧用・Ledger・SSS でもないもの。
+  // 秘密鍵だけでインポートしたプロファイルか：ニーモニックを持つアカウントが1つも無く、閲覧用・SSS でもないもの。
   // 導出元のニーモニックが無く、インデックス番号も無いので、インデックスのアカウントは追加できない（秘密鍵のインポートは追加できる）。
   isKeyProfile(id: string): boolean {
     const members = this.getProfileWallets(id);

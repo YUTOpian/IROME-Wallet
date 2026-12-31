@@ -21,11 +21,9 @@ import {
   signAccountRestriction, signNamespaceRegistration, signTransfer, transferSize, signVotingKeyLinks, votingLinkSize,
 } from './tx';
 import { signTransferWith } from './tx';
-import { signWithLedger } from '../ledger/session';
 import { signWithSss } from '../sss';
 import { signMaybeSss, signWithAny } from './sssSign';
 import type { KeylessSigner } from './sssSign';
-import { verifySignature } from './crypto';
 import type { HarvestLink, MetadataChange, MetadataTarget, MosaicAmount, SignedTransaction, SupplyAction, AliasAction, AliasTarget } from './tx';
 import { AGGREGATE_BASE_SIZE, METADATA_TYPE_CODE, decodeValueText, keyToHex, metadataAggregateSize, metadataEmbeddedSize } from './metadata';
 import type { MetadataItem, MetadataTargetType } from './metadata';
@@ -878,9 +876,7 @@ export async function announceSigned(signed: SignedTransaction, opts: AnnounceOp
 }
 
 export interface SendTransferInput {
-  /** Ledger のアカウントなら空文字にして `ledgerIndex` を入れる（鍵はデバイスの外に出ない）。 */
   privateKey: string;
-  ledgerIndex?: number;
   /** SSS Extension のアカウントなら true にして `privateKey` は空文字（署名は拡張が行う）。 */
   sss?: boolean;
   publicKey: string;
@@ -901,8 +897,8 @@ async function buildSignedTransfer(input: SendTransferInput): Promise<{ signed: 
   const cfg = getNetworkConfig();
   if (!decodeAddress(input.recipient)) throw new SymbolSendError('invalid_recipient');
   let encryptedMessage: Uint8Array | undefined;
-  // 暗号化メッセージは送り手の秘密鍵で暗号化するので、Ledger（秘密鍵を持ち出せない）では作れない。
-  if ((input.ledgerIndex !== undefined || input.sss) && input.encrypt && input.message) throw new SymbolSendError('ledger_encrypt_unsupported');
+  // 暗号化メッセージは送り手の秘密鍵で暗号化するので、SSS Extension（秘密鍵を持ち出せない）では作れない。
+  if (input.sss && input.encrypt && input.message) throw new SymbolSendError('sss_encrypt_unsupported');
   if (input.encrypt && input.message && !input.rawMessage) {
     const { publicKey } = await fetchAccountPublicKey(input.recipient);
     if (!publicKey) throw new SymbolSendError('recipient_public_key_missing');
@@ -925,16 +921,9 @@ async function buildSignedTransfer(input: SendTransferInput): Promise<{ signed: 
     deadline,
     allowNoMosaics: input.allowNoMosaics,
   };
-  const ledgerIndex = input.ledgerIndex;
   const signed = input.sss
     ? await signTransferWith(
       (signingPayload, serializedTx) => signWithSss({ expectedPublicKey: input.publicKey, networkByte: cfg.networkByte, serializedTx, signingPayload }),
-      cfg.generationHash,
-      params,
-    )
-    : ledgerIndex !== undefined
-    ? await signTransferWith(
-      (payload) => signWithLedger('symbol', ledgerIndex, input.publicKey, cfg.networkByte, payload, verifySignature),
       cfg.generationHash,
       params,
     )
@@ -1894,7 +1883,7 @@ export interface StartHarvestingInput {
   publicKey: string;
   nodePublicKey: string;
   keyStore?: HarvestKeyStore;
-  /** SSS Extension / Ledger のアカウントなら、その署名者（このとき `privateKey` は空文字）。 */
+  /** SSS Extension のアカウントなら、その署名者（このとき `privateKey` は空文字）。 */
   keyless?: KeylessSigner;
 }
 
@@ -1933,7 +1922,7 @@ export async function startHarvesting(input: StartHarvestingInput): Promise<{ li
     // 外で署名するときは同じトランザクションを2回作るので、乱数の入る暗号文は先に1回だけ作る。
     message: input.keyless ? encodeHarvestDelegationMessage({ nodePublicKey: input.nodePublicKey, remotePrivateKey: remote.privateKey, vrfPrivateKey: vrf.privateKey }) : undefined,
   };
-  // SSS / Ledger は、署名のたびに確認が出る（リンクの署名と、委任リクエストの署名の2回）。
+  // SSS は、署名のたびに確認が出る（リンクの署名と、委任リクエストの署名の2回）。
   const links = await signWithAny(input.privateKey, input.keyless, input.publicKey, cfg.networkByte, () => signHarvestLinks(input.privateKey, cfg.generationHash, linkParams));
   const delegation = await signWithAny(input.privateKey, input.keyless, input.publicKey, cfg.networkByte, () => signHarvestDelegation(input.privateKey, cfg.generationHash, delegationParams));
   if (input.keyStore) await input.keyStore.save({ remotePrivateKey: remote.privateKey, vrfPrivateKey: vrf.privateKey });

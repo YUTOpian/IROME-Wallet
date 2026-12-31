@@ -12,7 +12,7 @@ import SignerTrustNotice from '../../components/SignerTrustNotice';
 import SocialMetadataCard from '../../components/SocialMetadataView';
 import { useOwnAddresses } from '../../hooks/useAddressBook';
 import { plainAddress } from '../../lib/addressBook';
-import { useNoKey } from '../../hooks/useWatchOnly';
+import { useNoKey, useSssProfile } from '../../hooks/useWatchOnly';
 import { WalletsHelper } from '../../lib/storage';
 import { chainExplorerTxUrl, currencySymbol, prettyChainAddress } from '../../lib/chainApi';
 import { fetchAccountPublicKey } from '../../lib/symbol/api';
@@ -61,6 +61,7 @@ function TransferBody({ recipient, mosaics, message, encryptedMessage, encrypted
   const [failed, setFailed] = useState('');
   // 閲覧用プロファイルには復号に使う秘密鍵が無い。
   const watchOnly = useNoKey();
+  const sssProfile = useSssProfile();
 
   const onPassword = async (password: string) => {
     setPasswordOpen(false);
@@ -96,7 +97,7 @@ function TransferBody({ recipient, mosaics, message, encryptedMessage, encrypted
           {!encryptedMessage ? message : decrypted !== null ? decrypted : t('transaction.message_is_encrypted')}
         </Row>
       )}
-      {encryptedMessage && decrypted === null && encryptedPayload && !watchOnly && (
+      {encryptedMessage && decrypted === null && encryptedPayload && !watchOnly && !sssProfile && (
         <Button size="small" variant="outlined" startIcon={<LockOpenOutlinedIcon />} onClick={() => setPasswordOpen(true)} sx={{ mt: 0.5 }}>
           {t('transaction.decrypt_button')}
         </Button>

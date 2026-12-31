@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, Card, Checkbox, CircularProgress, FormControlLabel, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CircularProgress, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import CalculateOutlinedIcon from '@mui/icons-material/CalculateOutlined';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
+import BackButton from '../../components/BackButton';
+import { useKusabitProfile } from '../../hooks/useKusabitProfile';
+import TaxAccountPicker from './TaxAccountPicker';
 import TextField from '../../components/TextField';
-import { Storage, WalletsHelper } from '../../lib/storage';
+import { parseTaxAddresses } from '../../lib/tax/addresses';
 import { useAppStore } from '../../store/appStore';
 import { taxAvailable } from '../../lib/tax/availability';
 import { collectNem, collectSymbol } from '../../lib/tax/collect';
@@ -15,7 +18,7 @@ import type { TaxAsset, TaxEvent, TaxKind, TaxMethod, TaxRow } from '../../lib/t
 import { cardRadius } from '../../theme/cardRadius';
 
 // 「確定申告（税計算）」: NEM メインネットの XEM と、Symbol メインネットの XYM の、1 年分の雑所得の計算の目安。
-// 日本語で使っているときだけ出す（日本国内の確定申告向けのため）。サービスの一覧（/service）から開く。
+// 日本語で使っているときだけ出す（日本国内の確定申告向けのため）。「新規プロファイル」の画面から開く。プロファイルは要らず、入力した（またはプロファイルから選んだ）アドレスの履歴を読む（メインネットだけ）。
 // 価格は、NEM は Zaif、Symbol は Bitbank の日足の終値（lib/tax/priceApi.ts）。数字の計算は lib/tax/taxCalc.ts。
 // 区分は、一覧の表で 1 件ずつ直せる。単価は API（Zaif / Bitbank、取れなければ CoinGecko）の価格だけを使い、手では直せない。
 
@@ -41,38 +44,33 @@ type TaxView = 'all' | 'harvest' | 'in';
 const shorten = (s: string) => (s.length > 14 ? `${s.slice(0, 6)}…${s.slice(-4)}` : s);
 
 export default function TaxPage() {
+  const navigate = useNavigate();
+  const kusabit = useKusabitProfile();
   const language = useAppStore((s) => s.language);
-  const network = useAppStore((s) => s.network);
-  const chain = useAppStore((s) => s.chain);
-  const asset: TaxAsset = chain === 'nem' ? 'xem' : 'xym';
+  const setNetwork = useAppStore((s) => s.setNetwork);
+  // 入力したアドレス（1行に1つ）。Symbol（39文字）か NEM（40文字）かは、長さで見分ける。保存はしない。
+  const [input, setInput] = useState('');
+  const parsed = useMemo(() => parseTaxAddresses(input), [input]);
+  const asset: TaxAsset = parsed.chain === 'nem' ? 'xem' : 'xym';
   const symbol = asset === 'xem' ? 'XEM' : 'XYM';
   const thisYear = new Date().getFullYear();
-  const [year, setYear] = useState(thisYear - 1);
+  const [selectedYear, setYear] = useState(thisYear - 1);
+  const year = Math.max(selectedYear, asset === 'xem' ? 2016 : 2021);
   const [method, setMethod] = useState<TaxMethod>('total');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState<{ asset: TaxAsset; events: TaxSourceEvent[]; notes: string[]; accounts: number; failedYears: number[]; fallbackYears: number[] } | null>(null);
-  // 同じプロファイルの、ほかのアカウントも合算するか（初期設定は、開いているアカウントだけ。ほかのプロファイルとは合算しない）
-  const [siblings, setSiblings] = useState(0);
-  const [mergeAll, setMergeAll] = useState(false);
   const [sort, setSort] = useState<{ key: 'date' | 'qty'; dir: 'asc' | 'desc' }>({ key: 'date', dir: 'asc' });
   const [view, setView] = useState<TaxView>('all');
   const [kindOv, setKindOv] = useState<Record<string, TaxKind>>({});
 
+  // ノードへの問い合わせはメインネットで行う。画面を離れたら、元のネットワークに戻す。
   useEffect(() => {
-    let alive = true;
-    void (async () => {
-      const active = await WalletsHelper.getActive(chain);
-      const all = (await Storage.loadWallets()).gets(chain);
-      const addrs = new Set(all.filter((w) => active && w.profileKey === active.profileKey && w.address !== active.address).map((w) => w.address));
-      if (!alive) return;
-      setSiblings(addrs.size);
-      setMergeAll(false);
-      setLoaded(null);
-    })();
-    return () => { alive = false; };
-  }, [chain]);
+    const before = useAppStore.getState().network;
+    if (before !== 'mainnet') setNetwork('mainnet');
+    return () => { if (before !== 'mainnet') useAppStore.getState().setNetwork(before); };
+  }, [setNetwork]);
 
   const run = useCallback(async () => {
     setBusy(true);
@@ -80,13 +78,8 @@ export default function TaxPage() {
     setLoaded(null);
     setKindOv({});
     try {
-      const active = await WalletsHelper.getActive(chain);
-      if (!active) throw new Error('no account');
-      // 初期設定は開いているアカウントだけ。合算を選んだときは、同じプロファイルの、このチェーンのアカウントすべて（アカウント同士の移動を、損益の対象外にするため）。ほかのプロファイルは含めない。
-      const accounts = mergeAll
-        ? (await Storage.loadWallets()).gets(chain).filter((w) => w.profileKey === active.profileKey)
-        : [active];
-      const addresses = [...new Set(accounts.map((w) => w.address))];
+      // 入力したアドレスをすべてまとめて計算する（アドレス同士の移動は、損益の対象外にする）。
+      const { addresses } = parsed;
       const found = asset === 'xem' ? await collectNem(addresses, setProgress) : await collectSymbol(addresses, setProgress);
       setProgress(`${PRICE_SOURCE[asset].name} から価格を読み込み中…`);
       const first = found.events.reduce((min, e) => Math.min(min, jstYear(e.timeMs)), year);
@@ -105,7 +98,7 @@ export default function TaxPage() {
       setBusy(false);
       setProgress('');
     }
-  }, [asset, chain, year, mergeAll]);
+  }, [asset, parsed, year]);
 
   // 区分の直しを反映した、計算に使う一覧。
   const effective = useMemo<Array<TaxEvent & PriceMeta & { source: TaxSourceEvent['source']; counterparty: string }>>(() => (loaded?.events ?? []).map((e) => ({
@@ -170,7 +163,7 @@ export default function TaxPage() {
     URL.revokeObjectURL(url);
   };
 
-  if (!taxAvailable(language, network)) return <Navigate to="/service" replace />;
+  if (!taxAvailable(language)) return <Navigate to="/wallet/select" replace />;
 
   const s = result?.summary;
   const years: number[] = [];
@@ -180,12 +173,12 @@ export default function TaxPage() {
 
   return (
     <Box sx={{ minHeight: '100vh', pb: 4 }}>
+      {!kusabit && <BackButton onBack={() => navigate('/wallet/select')} back="/wallet/select" />}
       <Box sx={{ width: '100%', px: { xs: 2, md: 4 }, py: 2, boxSizing: 'border-box', textAlign: 'left' }}>
         <Typography component="h1" sx={{ fontSize: '1.4rem', fontWeight: 400 }}>税計算</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, mb: 2, lineHeight: 1.8 }}>
-          {asset === 'xem' ? 'NEM メインネットの XEM' : 'Symbol メインネットの XYM'}の、1年分の雑所得の計算の目安です。ハーベストの報酬や受け取った分を「収入」、売った分・支払いに使った分・手数料を「譲渡」として、
-          {PRICE_SOURCE[asset].name}の{PRICE_SOURCE[asset].pair}の日足の終値（日本時間）で円に直します。
-          もう一方（{asset === 'xem' ? 'Symbol の XYM' : 'NEM の XEM'}）は、そのチェーンに切り替えて計算してください。
+          NEM メインネットの XEM か、Symbol メインネットの XYM の、1年分の雑所得の計算の目安です。ハーベストの報酬や受け取った分を「収入」、売った分・支払いに使った分・手数料を「譲渡」として、
+          日足の終値（XEM は {PRICE_SOURCE.xem.name}、XYM は {PRICE_SOURCE.xym.name}。日本時間）で円に直します。
         </Typography>
 
         <Alert severity="warning" sx={{ mb: 2 }}>
@@ -194,6 +187,13 @@ export default function TaxPage() {
         </Alert>
 
         <Box sx={{ ...card, mb: 2 }}>
+          <TaxAccountPicker selected={parsed} disabled={busy} onChange={(next) => { setInput(next); setLoaded(null); setError(''); }} />
+          <TextField
+            label="アドレス" value={input} multiline minRows={2} fullWidth sx={{ mb: 2 }} disabled={busy}
+            onChange={(e) => { setInput(e.target.value); setLoaded(null); setError(''); }}
+            error={parsed.error !== ''}
+            helperText={parsed.error || '自分のアドレスが複数あるときは、1行に1つずつ入力するとまとめて計算します（同じチェーンだけ）。'}
+          />
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '180px 200px max-content' }, justifyContent: { md: 'start' }, gap: 2, alignItems: 'end' }}>
             <TextField select label="対象の年" value={year} onChange={(e) => setYear(Number(e.target.value))} fullWidth>
               {years.map((y) => <MenuItem key={y} value={y}>{y} 年</MenuItem>)}
@@ -202,33 +202,21 @@ export default function TaxPage() {
               <MenuItem value="total">総平均法</MenuItem>
               <MenuItem value="moving">移動平均法</MenuItem>
             </TextField>
-            <Button variant="contained" onClick={() => { void run(); }} disabled={busy} startIcon={busy ? <CircularProgress size={18} color="inherit" /> : <CalculateOutlinedIcon />} sx={{ height: 56, px: 4, whiteSpace: 'nowrap' }}>
+            <Button variant="contained" onClick={() => { void run(); }} disabled={busy || parsed.addresses.length === 0} startIcon={busy ? <CircularProgress size={18} color="inherit" /> : <CalculateOutlinedIcon />} sx={{ height: 56, px: 4, whiteSpace: 'nowrap' }}>
               {busy ? '読み込み中…' : loaded ? '読み込み直す' : '取引を読み込んで計算'}
             </Button>
           </Box>
           <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 1.5, lineHeight: 1.7 }}>
             年は1月〜12月（日本時間）です。総平均法は1年の合計から平均を出し、移動平均法は買うたびに平均を出し直します。
-            開いている{asset === 'xem' ? 'NEM' : 'Symbol'}のアカウントの履歴を、最初から読み込みます（取引が多いと時間がかかります）。年や計算方法を変えるだけなら、読み込み直しは要りません。
-            閲覧用のプロファイルでも使えます。
+            入力したアドレスの履歴を、最初から読み込みます（取引が多いと時間がかかります）。年や計算方法を変えるだけなら、読み込み直しは要りません。
           </Typography>
-          {siblings > 0 && (
-            <Box sx={{ mt: 1.5 }}>
-              <FormControlLabel
-                control={<Checkbox checked={mergeAll} onChange={(e) => { setMergeAll(e.target.checked); setLoaded(null); }} />}
-                label={`このプロファイルの他のアカウント（${siblings}個）も合算する`}
-              />
-              <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', lineHeight: 1.7 }}>
-                初期設定は、開いているアカウントだけです。チェックすると、同じプロファイルの他のアカウントもまとめて計算し、アカウント同士の移動は初期設定で対象外になります。ほかのプロファイルとは合算しません。
-              </Typography>
-            </Box>
-          )}
           {busy && progress !== '' && <Typography variant="body2" sx={{ mt: 1.5, color: 'primary.main' }}>{progress}</Typography>}
           {error !== '' && <Alert severity="error" sx={{ mt: 1.5 }}>{error}</Alert>}
         </Box>
 
         {loaded && s && result && (
           <>
-            {loaded.accounts > 1 && <Alert severity="info" sx={{ mb: 1.5 }}>このプロファイルの{loaded.accounts}個のアカウントをまとめて計算しています（アカウント同士の移動は、初期設定で対象外です）。</Alert>}
+            {loaded.accounts > 1 && <Alert severity="info" sx={{ mb: 1.5 }}>入力した{loaded.accounts}個のアドレスをまとめて計算しています（アドレス同士の移動は、初期設定で対象外です）。</Alert>}
             {loaded.fallbackYears.length > 0 && (
               <Alert severity="info" sx={{ mb: 1.5 }}>
                 {PRICE_SOURCE[asset].name}の価格を取れなかったため、{loaded.fallbackYears.join('、')}年は CoinGecko の価格（1日1回の円建て価格）で代わりにしています。取引所の終値とは少し違うことがあります。

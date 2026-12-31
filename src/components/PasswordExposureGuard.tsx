@@ -49,7 +49,7 @@ export default function PasswordExposureGuard({ children }: { children: ReactNod
         const activeWallet = await WalletsHelper.getActiveAny();
         let next: GuardState = 'ok';
         if (activeWallet != null) {
-          // 閲覧用・Ledger・SSS のプロファイルは守る秘密（鍵）がこの端末に無いので、パスワードは要らない。
+          // 閲覧用・SSS のプロファイルは守る秘密（鍵）がこの端末に無いので、パスワードは要らない。
           const keyless = activeWallet.keyless;
           if (!keyless) {
             if (!(await PinCodeHelper.hasSavedCode(activeWallet.profileKey))) {

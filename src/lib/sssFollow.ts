@@ -20,6 +20,8 @@ export interface SssFollowInput {
   profile: { sss?: boolean; watchOnly?: boolean } | null;
   /** SSS のネットワークが、いま分かった・切り替わったところか（SSS のプロファイル以外の判断に使う）。 */
   sssNetworkJustChanged: boolean;
+  /** このプロファイルで NEM も使える（Kusabit Wallet）。true なら、チェーンは Symbol に戻さない。 */
+  canUseNem?: boolean;
 }
 
 export interface SssFollowResult {
@@ -32,7 +34,7 @@ export interface SssFollowResult {
 export function sssFollow(input: SssFollowInput): SssFollowResult {
   const { sssNetwork, appNetwork, appChain, profile, sssNetworkJustChanged } = input;
   if (profile?.sss) {
-    return { network: appNetwork !== sssNetwork ? sssNetwork : null, switchChainToSymbol: appChain !== 'symbol' };
+    return { network: appNetwork !== sssNetwork ? sssNetwork : null, switchChainToSymbol: !input.canUseNem && appChain !== 'symbol' };
   }
   const none: SssFollowResult = { network: null, switchChainToSymbol: false };
   if (!sssNetworkJustChanged) return none;

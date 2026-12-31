@@ -130,7 +130,7 @@ function expectKind(label: string, kind: string, fn: () => unknown) {
   expectKind('deadline changed', 'hash_mismatch', () => rebuildPartialPayload(tweak((j) => { j.transaction.deadline = '987654321001'; }), cfg.networkByte, hash));
   expectKind('fee changed', 'hash_mismatch', () => rebuildPartialPayload(tweak((j) => { j.transaction.maxFee = '1'; }), cfg.networkByte, hash));
   expectKind('different hash expected', 'hash_mismatch', () => rebuildPartialPayload(json, cfg.networkByte, 'AB'.repeat(32)));
-  expectKind('unsupported inner type', 'unsupported_type', () => rebuildPartialPayload(tweak((j) => { j.transaction.transactions![0].transaction.type = 0x4143; }), cfg.networkByte, hash));
+  expectKind('unsupported inner type', 'unsupported_type', () => rebuildPartialPayload(tweak((j) => { j.transaction.transactions![0].transaction.type = 0x9999; }), cfg.networkByte, hash));
   expectKind('broken address', 'bad_json', () => rebuildPartialPayload(tweak((j) => { j.transaction.transactions![0].transaction.recipientAddress = 'XYZ'; }), cfg.networkByte, hash));
   expectKind('no inner transactions', 'bad_json', () => rebuildPartialPayload(tweak((j) => { j.transaction.transactions = []; }), cfg.networkByte, hash));
   expectKind('wrong network', 'bad_json', () => rebuildPartialPayload(tweak((j) => { j.transaction.network = 104; }), cfg.networkByte, hash));

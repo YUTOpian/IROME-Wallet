@@ -1,7 +1,7 @@
 // QR codes for passing transactions between people and devices: a signed transaction, a request to
 // cosign, a finished cosignature, and a multisig transfer template.
 //
-// These four are IROME's own formats (the Symbol QR v3 types 0-3 stay exactly as lib/symbol/qr.ts reads
+// These four are Symne's own formats (the Symbol QR v3 types 0-3 stay exactly as lib/symbol/qr.ts reads
 // them). They share one JSON envelope so a scanner can tell them apart and refuse another network:
 //   { "kasane": 1, "kind": "...", "network_id": 104, "chain_id": "<generation hash>", "data": { ... } }
 // What `data` holds is the standard Symbol material (serialized transaction hex, aggregate hash,

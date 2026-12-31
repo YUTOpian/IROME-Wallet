@@ -157,7 +157,7 @@ ok(kind === 'account_mismatch' && asked === askedBefore, 'wrong account in the e
   ok(await attempt() === 'rebuild:hash_mismatch' && cosignAsked === 0 && puts.length === 0, 'cosign via SSS: content that does not match the hash never reaches the extension');
   reset();
   nodeJson = JSON.parse(JSON.stringify(goodJson));
-  (nodeJson as RestPartialAggregate).transaction.transactions![0].transaction.type = 0x4143;
+  (nodeJson as RestPartialAggregate).transaction.transactions![0].transaction.type = 0x9999;
   ok(await attempt() === 'rebuild:unsupported_type' && cosignAsked === 0 && puts.length === 0, 'cosign via SSS: an unsupported inner type is refused before asking');
 
   // 別のアカウントなら頼まない。
@@ -177,12 +177,13 @@ ok(kind === 'account_mismatch' && asked === askedBefore, 'wrong account in the e
   let privResult = 'signed';
   try { await cosignPartialWith(priv, undefined, pub, aggHash); } catch (e) { privResult = e instanceof PartialRebuildError ? `rebuild:${e.kind}` : 'other'; }
   ok(privResult === 'rebuild:hash_mismatch' && puts.length === 0, 'cosign with a private key: content that does not match the hash is never signed');
-  // 組み立てに対応していない種類は、検算できないので従来どおり署名できる。
+  // 組み立てに対応していない種類は、検算できないので署名しない（秘密鍵でも同じ）。
   reset();
   nodeJson = JSON.parse(JSON.stringify(goodJson));
-  (nodeJson as RestPartialAggregate).transaction.transactions![0].transaction.type = 0x4143;
-  await cosignPartialWith(priv, undefined, pub, aggHash);
-  ok(puts.length === 1, 'cosign with a private key: an unsupported inner type cannot be checked, so it is signed as before');
+  (nodeJson as RestPartialAggregate).transaction.transactions![0].transaction.type = 0x9999;
+  let unknownResult = 'signed';
+  try { await cosignPartialWith(priv, undefined, pub, aggHash); } catch (e) { unknownResult = e instanceof PartialRebuildError ? `rebuild:${e.kind}` : 'other'; }
+  ok(unknownResult === 'rebuild:unsupported_type' && puts.length === 0, 'cosign with a private key: an unsupported inner type is never signed');
 }
 
 console.log(fails === 0 ? `ALL OK (${checks} checks)` : `${fails} FAILED of ${checks}`);

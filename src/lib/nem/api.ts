@@ -8,14 +8,12 @@ import { getNemCustomNode, getNemNetworkConfig, onNemNodeSettingsChange } from '
 import { NEM_NODE_LIST_PAGE_URL, NEM_SUPERNODE_LIST_URL, NEM_CURRENCY_DIVISIBILITY, NEM_CURRENCY_SYMBOL, NEM_EPOCH_SECONDS, NEM_NATIVE_ID, NEM_TX_TYPE_MULTISIG, NEM_TX_TYPE_TRANSFER } from './constants';
 import type { NemNetworkConfig } from './constants';
 import type { SymbolNetwork } from '../symbol/constants';
-import { nemAddressFromPublicKey, normalizeNemAddress, verifyNemSignature } from './crypto';
-import { signWithLedger } from '../ledger/session';
+import { nemAddressFromPublicKey, normalizeNemAddress } from './crypto';
 import { encryptNemMessage } from './message';
 import {
   NEM_NAMESPACE_DURATION_BLOCKS, NEM_XEM_FEE_INFO, NEM_XEM_MOSAIC_ID, nemSendFee, nemTransferFee, normalizeNemTransferMosaics, signNemMosaicCreation,
   signNemMosaicSupplyChange, signNemNamespaceRegistration, signNemTransfer,
 } from './tx';
-import { signNemTransferWith } from './tx';
 import { saveKnownNemBalances, saveKnownNemMosaics } from '../mosaicCache';
 import { notifyNemAnnounced } from './liveSignal';
 import { isDeviceOffline, isNetworkFailure, issueNemTransactions, readNemAnnounceBody } from '../offline/issue';
@@ -536,14 +534,12 @@ export async function fetchNemAccountPublicKey(address: string): Promise<string 
 }
 
 export interface SendNemTransferInput {
-  /** Ledger のアカウントなら空文字にして `ledgerIndex` を入れる。 */
   privateKey: string;
-  ledgerIndex?: number;
   publicKey: string;
   recipient: string;
   amount: bigint; // micro-XEM (ignored when `mosaics` is given)
   message?: string;
-  /** Send `message` encrypted for the recipient (needs `privateKey`, so not for a Ledger account, and the recipient's public key on the network). */
+  /** Send `message` encrypted for the recipient (needs `privateKey`, and the recipient's public key on the network). */
   encrypt?: boolean;
   /** Mosaics to send (XEM as "nem:xem" in micro-XEM). When given, `amount` is not used. */
   mosaics?: NemMosaicAmount[];
@@ -556,7 +552,7 @@ export async function sendNemTransfer(input: SendNemTransferInput): Promise<{ ha
   const encrypt = !!input.encrypt && !!input.message;
   let encryptedMessage: Uint8Array | undefined;
   if (encrypt) {
-    if (input.ledgerIndex !== undefined || input.privateKey === '') throw new SymbolSendError('encrypt_needs_key', 'an encrypted message needs the private key');
+    if (input.privateKey === '') throw new SymbolSendError('encrypt_needs_key', 'an encrypted message needs the private key');
     const recipientKey = await fetchNemAccountPublicKey(recipient);
     if (recipientKey === null) throw new SymbolSendError('recipient_public_key_missing', 'the recipient has no public key on the network');
     encryptedMessage = encryptNemMessage(input.privateKey, recipientKey, input.message as string);
@@ -583,10 +579,7 @@ export async function sendNemTransfer(input: SendNemTransferInput): Promise<{ ha
     encryptedMessage,
     fee,
   };
-  const ledgerIndex = input.ledgerIndex;
-  const payload = ledgerIndex !== undefined
-    ? await signNemTransferWith((serialized) => signWithLedger('nem', ledgerIndex, input.publicKey, cfg.networkByte, serialized, verifyNemSignature), params)
-    : signNemTransfer(input.privateKey, params);
+  const payload = signNemTransfer(input.privateKey, params);
   return announceNemPayload(payload);
 }
 
